@@ -2,6 +2,7 @@
 // ağır projede (kat bazlı, geniş ağ) sayfa donmaz. calisma.js kurar: new Worker(new URL('./hesap-isci.js', import.meta.url), { type: 'module' }).
 // İleti: { id, g } (girdiOku çıktısı, girdiDenetle'den geçmiş). Yanıt: { id, sonuc } ya da motor hata verirse { id, hata }.
 import { zincirHesap } from './zincir.js';
+import { metrajli } from './metraj.js';
 
 // Yapılandırılmış kopyaya sığmayan değerleri (işlev, simge) ayıklar; ortak başvurular ve döngüler korunur. Saf: Node'da sınanır.
 export function aktarilabilir(x, gorulen = new Map()) {
@@ -20,6 +21,6 @@ export function aktarilabilir(x, gorulen = new Map()) {
 
 if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope) globalThis.onmessage = ({ data: { id, g } }) => {
   let sonuc;
-  try { sonuc = zincirHesap(g); } catch (e) { postMessage({ id, hata: String(e?.stack ?? e) }); return; }
+  try { sonuc = metrajli(zincirHesap(g), g); } catch (e) { postMessage({ id, hata: String(e?.stack ?? e) }); return; }
   try { postMessage({ id, sonuc }); } catch { postMessage({ id, sonuc: aktarilabilir(sonuc) }); } // DataCloneError: işlevler ayıklanır
 };

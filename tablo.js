@@ -64,7 +64,7 @@ addEventListener('beforeprint', () => {
   K.kesinlestir(); // sonuç güncel değilse eşzamanlı hesap (tarayıcı menüsünden yazdırma)
   $('#z-tarih').textContent = `${projeAdi()} · ${new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}`;
   $('#z-girdi-ozet').innerHTML = girdiOzet(K.d, K.sonuc);
-  $('#baski-zincir').innerHTML = K.sonuc ? K.gorunur().filter(s => !s.girdi).map((s, i) => `<section class="baski-sayfa"><h2>${i + 1}. ${s.baslik}${K.sonuc.aktifKat && s.adim !== 'temel' ? ` · ${K.sonuc.aktifKat}. kat` : ''}</h2>${tabloHtml(s, K.sonuc, K.d, true)}</section>`).join('') : '';
+  $('#baski-zincir').innerHTML = K.sonuc ? K.gorunur().filter(s => !s.girdi).map((s, i) => `<section class="baski-sayfa"><h2>${i + 1}. ${s.baslik}${K.sonuc.aktifKat && s.adim !== 'temel' && !s.ozet ? ` · ${K.sonuc.aktifKat}. kat` : ''}</h2>${tabloHtml(s, K.sonuc, K.d, true)}</section>`).join('') : '';
   $('#z-baski-notlar').innerHTML = (K.sonuc?.notlar ?? Object.values(K.hata)).map(n => `<li>${simge(n)}</li>`).join('');
 });
 // Döşemeden temele sayfası başka sekmede aynı projeyi değiştirince

@@ -97,7 +97,6 @@ export function binaModeli(r, g) {
 }
 
 // ── Temsili donatı: [{ a: [x, y, z], b: [x, y, z], r, tur: 'boyuna' | 'etriye' }] (r: çubuk yarıçapı, m)
-const sinirli = l => l.slice(0, 4000); // ponytail: çok büyük radyede çizim sınırı
 const cubukEkle = (l, a, b, phi, tur = 'boyuna') => l.push({ a, b, r: m(phi) / 2, tur });
 const dortgen = (l, k, phi) => { for (let i = 0; i < 4; i++) cubukEkle(l, k[i], k[(i + 1) % 4], phi, 'etriye'); };
 const yay = (n, ua, ub) => Array.from({ length: n }, (_, i) => n > 1 ? ua + (ub - ua) * i / (n - 1) : (ua + ub) / 2);
@@ -217,12 +216,13 @@ function radyeDonati({ geo }) {
     izgara(l, geo, yon, alt, geo.z0 + m(50 + (alt?.phi ?? 12) * (k + 0.5)));
     izgara(l, geo, yon, ust, geo.z1 - m(50 + (ust?.phi ?? 12) * (k + 0.5)));
   }
-  return sinirli(l);
+  return l;
 }
 
-export function donatiCubuklari(el) {
+// sinir: çizimde en çok çubuk (ponytail: çok büyük radyede çizim sınırı); metraj sınırsız ister
+export function donatiCubuklari(el, { sinir = 4000 } = {}) {
   const f = { kolon: kolonDonati, kiris: kirisDonati, doseme: dosemeDonati, perde: perdeDonati, radye: radyeDonati }[el.tip];
-  return f ? sinirli(f(el)) : [];
+  return f ? f(el).slice(0, sinir) : [];
 }
 
 // ── Bilgi kartı: { baslik, alt, satirlar: [[ad, değer]], gecti, kosul, not }

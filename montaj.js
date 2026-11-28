@@ -94,6 +94,9 @@ export function kur(kap, g, { adim = () => {}, hata = () => {} } = {}) {
   const r = zincirHesap(g), model = binaModeli(r, g), OZ = ozetler(r, g, model), ag = r.ag;
   const W = ag.xs.at(-1), L = ag.ys.at(-1), a = r.radye.a ?? 0, yD = -(a + .55), xB = -(a + .55), xD = W + a + .55, zUst = model.z.at(-1);
   const sag = [Math.cos(AZ[1]), Math.sin(AZ[1])]; // son bakışta ekranın sağı (plan): kat ölçüsünün yazı ve çentik doğrultusu
+  const UZA = 1; // aks çizgisi balon tarafında 1 m daha uzar: balonlar ölçü yazılarının dışında kalsın, üst üste binmesin
+  const akslar = model.aks.map(x => { const dx = x.q[0] - x.p[0], dy = x.q[1] - x.p[1], l = Math.hypot(dx, dy), u = [dx / l, dy / l];
+    return { ...x, u, p: [x.p[0] - u[0] * UZA, x.p[1] - u[1] * UZA] }; });
   const GRUP = [ // tip → grup; n: süpürme doğrultusu (plan), görünen kısım n·p ≤ c
     { ad: 'Döşeme', tipler: ['doseme'], t: T.doseme, n: [Math.SQRT1_2, Math.SQRT1_2, 0], ozet: OZ.doseme },
     { ad: 'Kiriş', tipler: ['kiris'], t: T.kiris, n: [1, 0, 0], ozet: OZ.kiris },
@@ -145,32 +148,31 @@ export function kur(kap, g, { adim = () => {}, hata = () => {} } = {}) {
   const yari = [0, 0], v = new THREE.Vector3();
   for (let i = 0; i <= 8; i++) {
     bakis(AZ[0] + (AZ[1] - AZ[0]) * i / 8);
-    for (const x of [s.x0 - .9, s.x1 + .9]) for (const y of [s.y0 - .9, s.y1 + .9]) for (const z of [s.z0, s.z1]) {
+    for (const x of [s.x0 - .9 - UZA, s.x1 + .9]) for (const y of [s.y0 - .9 - UZA, s.y1 + .9]) for (const z of [s.z0, s.z1]) {
       v.copy(P(x, y, z)).applyMatrix4(kam.matrixWorldInverse); yari[0] = Math.max(yari[0], Math.abs(v.x)); yari[1] = Math.max(yari[1], Math.abs(v.y));
     }
   }
-  let gen = 0, yuk = 0, oran = 1, cy = 0, kayEn = 0;
+  const darMi = matchMedia('(max-width: 640px)'); // index.html'deki telefon düzeniyle aynı ölçüt (figür değil, ekran genişliği)
+  let gen = 0, yuk = 0, oran = 1, oranSon = 1, cy = 0, kayEn = 0;
   function boyut() {
     gen = alan.clientWidth; yuk = alan.clientHeight; if (!gen || !yuk) return false;
     cizici.setSize(gen, yuk, false);
-    const dar = gen < 640, [ust, alt, yan] = dar ? [92, 14, 14] : [40, 28, 32]; // dar ekranda üstte not ve antet payı
+    const dar = darMi.matches, [ust, alt, yan] = dar ? [92, 14, 14] : [40, 28, 32]; // dar ekranda üstte not ve antet payı
     oran = Math.min((gen - 2 * yan) / (2 * yari[0]), (yuk - ust - alt) / (2 * yari[1])); cy = ust + (yuk - ust - alt) / 2;
-    // 03'te bina, sağ alt köşedeki antete yer açacak kadar sola kayar (dar ekranda antet üstte, kayma yok)
-    kayEn = dar ? 0 : Math.min(Math.max(0, (gen - 2 * yan) / 2 - yari[0] * oran), Math.max(0, yari[0] * oran + antet.offsetWidth + 30 - gen / 2));
+    // 03'te bina, sağ alt köşedeki antete yer açacak kadar sola kayar; yer yetmezse küçülür (dar ekranda antet üstte, kayma yok)
+    oranSon = dar ? oran : Math.min(oran, (gen - yan - antet.offsetWidth - 30) / (2 * yari[0]));
+    kayEn = dar ? 0 : Math.max(0, yari[0] * oranSon + antet.offsetWidth + 30 - gen / 2);
     return true;
   }
   function pafta(k) { // k: 0 ortada, 1 antete yer açılmış
-    const cx = gen / 2 - kayEn * k;
-    kam.left = -cx / oran; kam.right = (gen - cx) / oran; kam.top = cy / oran; kam.bottom = -(yuk - cy) / oran; kam.updateProjectionMatrix();
+    const cx = gen / 2 - kayEn * k, o = oran + (oranSon - oran) * k;
+    kam.left = -cx / o; kam.right = (gen - cx) / o; kam.top = cy / o; kam.bottom = -(yuk - cy) / o; kam.updateProjectionMatrix();
   }
 
   // ── Üst katman: aks balonları, ölçü yazıları, not, çerçeve, antet (hepsi aria-hidden; metin karşılığı alan'ın aria-label'ı)
   const katman = el('div', 'kurgu-katman'), etiketler = [];
   const etiket = (sinif, yazi, p, op, { olcek = false, sola = false } = {}) => { const e = el('span', sinif, yazi); katman.append(e); etiketler.push({ e, p, op, olcek, hiza: sola ? 'translate(0, -50%)' : 'translate(-50%, -50%)' }); };
-  model.aks.forEach((x, i) => {
-    const dx = x.q[0] - x.p[0], dy = x.q[1] - x.p[1], l = Math.hypot(dx, dy);
-    etiket('kurgu-balon', x.yazi, P(x.p[0] - dx / l * .5, x.p[1] - dy / l * .5, 0), t => ara(t, i * 90 + 320, 240), { olcek: true });
-  });
+  akslar.forEach((x, i) => etiket('kurgu-balon', x.yazi, P(x.p[0] - x.u[0] * .5, x.p[1] - x.u[1] * .5, 0), t => ara(t, i * 90 + 320, 240), { olcek: true }));
   ag.ax.forEach((d, i) => etiket('kurgu-olcu', olc(d), P((ag.xs[i] + ag.xs[i + 1]) / 2, yD - .45, 0), t => ara(t, T.olcu + 250 + i * 70, 240)));
   ag.ay.forEach((d, j) => etiket('kurgu-olcu', olc(d), P(xB - .45, (ag.ys[j] + ag.ys[j + 1]) / 2, 0), t => ara(t, T.olcu + 400 + j * 70, 240)));
   model.z.slice(1).forEach((z, k) => etiket('kurgu-olcu', olc(z - model.z[k]), P(xD + .3 * sag[0], yD + .3 * sag[1], (z + model.z[k]) / 2), t => ara(t, T.kat + 700 + k * 60, 240), { sola: true }));
@@ -196,7 +198,7 @@ export function kur(kap, g, { adim = () => {}, hata = () => {} } = {}) {
     const tc = Math.min(t, T.kat + 900); // 01 çizgileri bu andan sonra değişmez
     if (tc !== cizgiT) {
       cizgiT = tc;
-      aksCizgi.yaz(model.aks.map((x, i) => [x, cik(ara(t, i * 90, 700))]).filter(([, e]) => e > 0)
+      aksCizgi.yaz(akslar.map((x, i) => [x, cik(ara(t, i * 90, 700))]).filter(([, e]) => e > 0)
         .map(([x, e]) => [[x.p[0], x.p[1], .004], [x.p[0] + (x.q[0] - x.p[0]) * e, x.p[1] + (x.q[1] - x.p[1]) * e, .004]]));
       const p = [], eX = cik(ara(t, T.olcu, 600)), eY = cik(ara(t, T.olcu + 150, 600)), eK = cik(ara(t, T.kat, 900));
       if (eX > 0) { p.push([[0, yD, 0], [W * eX, yD, 0]]); for (const x of ag.xs) if (x <= W * eX + 1e-6) p.push(tikPlan(x, yD)); }
@@ -240,13 +242,28 @@ export function kur(kap, g, { adim = () => {}, hata = () => {} } = {}) {
     if (yeni && !az() && t > 0) not.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.16, 1, .3, 1)' });
   }
   function katmanCiz(t) {
+    const balonlar = [];
     for (const l of etiketler) {
       const op = l.op(t);
       l.e.style.opacity = op; l.e.style.visibility = op > 0 ? 'visible' : 'hidden';
-      if (!op) continue;
-      v.copy(l.p).project(kam);
-      l.e.style.transform = `translate(${((v.x + 1) / 2 * gen).toFixed(1)}px, ${((1 - v.y) / 2 * yuk).toFixed(1)}px) ${l.hiza}${l.olcek ? ` scale(${(.7 + .3 * cik(op)).toFixed(3)})` : ''}`;
+      l.acik = op > 0; if (!l.acik) continue;
+      v.copy(l.p).project(kam); l.x = (v.x + 1) / 2 * gen; l.y = (1 - v.y) / 2 * yuk;
+      if (l.olcek) { l.s = .7 + .3 * cik(op); balonlar.push(l); }
     }
+    for (const l of etiketler) {
+      if (!l.acik) continue;
+      if (!l.olcek) for (let i = 0; i < 2; i++) for (const b of balonlar) itBalondan(l, b);
+      l.e.style.transform = `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px) ${l.hiza}${l.olcek ? ` scale(${l.s.toFixed(3)})` : ''}`;
+    }
+  }
+  // Küçük çizimde yazılar metreye göre büyük kalır: ölçü yazısı bir balona değiyorsa ekranda balondan uzağa itilir (en az 3 px boşluk).
+  function itBalondan(l, b) {
+    if (!l.w) { l.w = l.e.offsetWidth; l.h = l.e.offsetHeight; }
+    const yw = l.w / 2, yh = l.h / 2, cx = l.x + (l.hiza.startsWith('translate(0') ? yw : 0), cy = l.y, r = b.e.offsetWidth / 2 * b.s + 3;
+    const d = Math.hypot(b.x - Math.min(Math.max(b.x, cx - yw), cx + yw), b.y - Math.min(Math.max(b.y, cy - yh), cy + yh)); // kutunun balona en yakın noktası
+    if (d >= r) return;
+    const ux = cx - b.x, uy = cy - b.y, n = Math.hypot(ux, uy) || 1;
+    l.x += ux / n * (r - d); l.y += uy / n * (r - d);
   }
 
   // ── Oynatma: bir kez oynar ve durur; ekran dışındayken saat işlemez

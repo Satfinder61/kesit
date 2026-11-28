@@ -156,7 +156,7 @@ depo.setItem(ANAHTAR, '{bozuk'); assert.deepEqual(durumYukle(depo), yeniDurum())
 // Excel'e aktarma verisi: sayfa adları, ham sayılar, düz başlıklar, Türkçe metin, bütün koşullar, kolon listesi
 const liste = { veri: [['S1', '400', '500', '', '', '876', '1262'], ['', '', '', '', '', '', ''], ['P1', '250', '1800', '', 'C35', '2400', '']], ayar: { beton: 'C30', H: '3000', kirissiz: '' } };
 const s = excelSayfalar(d2, r3, { liste });
-assert.deepEqual(s.map(x => x.ad), ['Girdiler', 'Döşeme', 'Kiriş', 'Kolon', 'Kat kolon yükleri', 'Radye', 'Radye zımbalama', 'Koşullar', 'Notlar', 'Kolon listesi']);
+assert.deepEqual(s.map(x => x.ad), ['Girdiler', 'Döşeme', 'Kiriş', 'Kolon', 'Kat kolon yükleri', 'Radye', 'Radye zımbalama', 'Metraj', 'Koşullar', 'Notlar', 'Kolon listesi']);
 const gi = s[0].satirlar, sat = ad => gi.find(x => x[1] === ad);
 assert.deepEqual([sat('Kat yüksekliği')[2], sat('X aks aralıkları')[2], sat('Temel derinliği')[2], sat('Beton')[2], sat('Döşemelerde bölme duvar var')[2], sat('Döşeme türü')[2]],
   [3000, '4 5 4', 1.5, 'C30', true, 'Kirişli plak']);
@@ -205,16 +205,16 @@ assert.ok(!ks.some(x => x.ad === 'Kat kolon yükleri'));
 const ra = s[5], rc = b => ra.sutunlar.findIndex(c => c.baslik === b);
 assert.deepEqual([ra.satirlar[0][rc('ℓ1 · h')], ra.satirlar[0][rc('ℓ2 · taşma')], ra.satirlar[1][rc('ℓ1 · h')]], [700, 1.25, r3.radyeSerit[0].l1]);
 const tumu = [...r3.dosemeler, ...r3.kirisler, ...r3.kolonlar, r3.radye, ...r3.radyeSerit, ...r3.radyeZimb];
-assert.equal(s[7].satirlar.length, tumu.reduce((t, e) => t + e.maddeler.length, 0));
-const k0 = s[7].satirlar.find(x => x[0] === 'K1' && x[3] === 'Kiriş yüksekliği');
+assert.equal(s.find(x => x.ad === 'Koşullar').satirlar.length, tumu.reduce((t, e) => t + e.maddeler.length, 0));
+const k0 = s.find(x => x.ad === 'Koşullar').satirlar.find(x => x[0] === 'K1' && x[3] === 'Kiriş yüksekliği');
 assert.deepEqual([k0[2], k0[4], k0[5], k0[9]], ['Kiriş', 600, 'mm', 'Sağlıyor']);
-assert.ok(s[7].satirlar.every(x => x[9] === 'Sağlıyor' || x[9] === 'Sağlamıyor' || x[9] === 'Not') && s[7].satirlar.some(x => typeof x[4] === 'string'));
-assert.deepEqual(s[8].satirlar.map(x => x[1]), r3.notlar); assert.ok(r3.notlar.some(n => n.startsWith('Elle verilen boyutlar')));
-assert.deepEqual(s[9].satirlar.map(x => [x[0], x[1], x[3], x[4], x[7], x[13]]), [['S1', 400, 3000, 'C30', 'Kolon', 'Uygun'], ['P1', 250, 3000, 'C35', 'Perde', 'Uygun']]);
+assert.ok(s.find(x => x.ad === 'Koşullar').satirlar.every(x => x[9] === 'Sağlıyor' || x[9] === 'Sağlamıyor' || x[9] === 'Not') && s.find(x => x.ad === 'Koşullar').satirlar.some(x => typeof x[4] === 'string'));
+assert.deepEqual(s.find(x => x.ad === 'Notlar').satirlar.map(x => x[1]), r3.notlar); assert.ok(r3.notlar.some(n => n.startsWith('Elle verilen boyutlar')));
+assert.deepEqual(s.find(x => x.ad === 'Kolon listesi').satirlar.map(x => [x[0], x[1], x[3], x[4], x[7], x[13]]), [['S1', 400, 3000, 'C30', 'Kolon', 'Uygun'], ['P1', 250, 3000, 'C35', 'Perde', 'Uygun']]);
 assert.ok(xlsxYap(s).length > 10000);
 // Kirişsiz ve perdeli: Şeritler, Zımbalama, Perde sayfaları; girdi hatasında yalnız Girdiler ve Notlar (hata iletisiyle)
 const dk = yeniDurum(); Object.assign(dk.form, { dosemeTuru: 'kirissiz', perdeler: 'A/2–3' });
-assert.deepEqual(excelSayfalar(dk).map(x => x.ad), ['Girdiler', 'Döşeme', 'Şeritler', 'Zımbalama', 'Kolon', 'Kat kolon yükleri', 'Perde', 'Radye', 'Radye zımbalama', 'Koşullar', 'Notlar']);
+assert.deepEqual(excelSayfalar(dk).map(x => x.ad), ['Girdiler', 'Döşeme', 'Şeritler', 'Zımbalama', 'Kolon', 'Kat kolon yükleri', 'Perde', 'Radye', 'Radye zımbalama', 'Metraj', 'Koşullar', 'Notlar']);
 const dh = yeniDurum(); dh.form.ax = '4 x';
 const sh = excelSayfalar(dh);
 assert.deepEqual(sh.map(x => x.ad), ['Girdiler', 'Notlar']); assert.ok(sh[1].satirlar[0][1].startsWith('Girdi hatası: X aks') && sh[0].satirlar.find(x => x[1] === 'X aks aralıkları')[4].startsWith('Hata:'));

@@ -2,11 +2,12 @@
 // tekerlek (gömülüde Ctrl/⌘ ya da iki parmak) yakınlaştır, çift tık sığdır; tıklanan eleman yarı saydam + temsili donatı + bilgi kartı;
 // kat seçimi (seçilen parlak, diğerleri soluk ve tıklanmaz), döşemeleri gizle. Ekran yalnız değişince çizilir.
 // sira.html (Plan | 3B) ve bina.html (sunum) kurar; yalnız 3B açılınca yüklenir. binaResmi: yazdırma için kâğıt renkli resim.
+// P, SIRA, kutuGeo, kenarlar, temaRengi, isik dışa açık: ana sayfanın kendini kuran bina figürü (montaj.js) aynılarını kullanır.
 import * as THREE from './vendor/three.module.min.js';
 import { binaModeli, donatiCubuklari, kartBilgi } from './bina.js';
 
-const P = (x, y, z) => new THREE.Vector3(x, z, -y);       // plan (x doğu, y kuzey, z yukarı) → three (y yukarı)
-const SIRA = { kolon: 1, radye: 1, perde: 2, subasman: 2, kirisx: 3, kirisy: 4, doseme: 5 }; // çakışan yüzlerde öne geçen (polygonOffset)
+export const P = (x, y, z) => new THREE.Vector3(x, z, -y);       // plan (x doğu, y kuzey, z yukarı) → three (y yukarı)
+export const SIRA = { kolon: 1, radye: 1, perde: 2, subasman: 2, kirisx: 3, kirisy: 4, doseme: 5 }; // çakışan yüzlerde öne geçen (polygonOffset)
 const TON = { kolon: .8, perde: .66, subasman: .5, kiris: .54, doseme: .32, radye: .22 };    // zemin → mürekkep karışımı
 const BASKI = { arka: '#ffffff', kolon: '#7a7a7a', perde: '#8e8e8e', subasman: '#a6a6a6', kiris: '#a3a3a3', doseme: '#d6d6d6', radye: '#e4e4e4', kotu: '#5a5a5a', kenar: '#1a1a1a', aks: '#8a8a8a', yazi: '#111111', zemin: '#ffffff' };
 const ADLAR = [['kolon', 'Kolon'], ['kiris', 'Kiriş'], ['perde', 'Perde'], ['doseme', 'Döşeme'], ['radye', 'Temel']];
@@ -15,7 +16,7 @@ const ADLAR = [['kolon', 'Kolon'], ['kiris', 'Kiriş'], ['perde', 'Perde'], ['do
 const YUZ = [[0, 1, 2], [0, 2, 1], [1, 2, 0], [1, 0, 2], [2, 0, 1], [2, 1, 0]]; // [normal, t1, t2] eksen no (U, V, Z); işaret aşağıda
 const ISARET = [1, -1, 1, -1, 1, -1];
 function kutuEksen(k) { return [[k.u[0], k.u[1], 0], [-k.u[1], k.u[0], 0], [0, 0, 1]]; }
-function kutuGeo(kutular) {
+export function kutuGeo(kutular) {
   const n = kutular.length, pos = new Float32Array(n * 72), nor = new Float32Array(n * 72), uv = new Float32Array(n * 48), idx = [];
   let v = 0;
   for (const k of kutular) {
@@ -38,7 +39,7 @@ function kutuGeo(kutular) {
   g.setIndex(idx);
   return g;
 }
-function kenarlar(kutular, hedef) { // kutunun 12 kenarı (plan → three)
+export function kenarlar(kutular, hedef) { // kutunun 12 kenarı (plan → three)
   for (const k of kutular) {
     const E = kutuEksen(k), yari = [k.a, k.b, k.h], kose = s => [0, 1, 2].map(i => k.c[i] + E[0][i] * s[0] * yari[0] + E[1][i] * s[1] * yari[1] + E[2][i] * s[2] * yari[2]);
     for (const ek of [0, 1, 2]) for (const a of [-1, 1]) for (const b of [-1, 1]) {
@@ -60,7 +61,7 @@ function taramaDokusu() {
 }
 
 // ── Renk: tema belirteçlerinden (renk-karışımı dahil tarayıcı çözsün diye sınama öğesiyle)
-function temaRengi() {
+export function temaRengi() {
   const s = document.createElement('i'); s.style.display = 'none'; document.body.append(s);
   const oku = ad => { s.style.color = `var(${ad})`; return new THREE.Color().setStyle(getComputedStyle(s).color); };
   const zemin = oku('--levha'), murekkep = oku('--murekkep'), r = { zemin, kotu: oku('--kirmizi'), secim: oku('--turuncu'), yazi: murekkep };
@@ -108,7 +109,7 @@ function sahneKur(model, renk, tarama) {
   return { grup, aglar, kenarGrup, kenarMal, kenarSoluk, mal, malzeme, at() { grup.traverse(o => o.geometry?.dispose()); for (const m of malzeme.values()) m.dispose(); kenarMal.dispose(); kenarSoluk.dispose(); aksCizgi.material.dispose(); } };
 }
 
-function isik(sahne) {
+export function isik(sahne) {
   sahne.add(new THREE.HemisphereLight(0xffffff, 0xb9b4ad, 2.1));
   const d = new THREE.DirectionalLight(0xffffff, 1.1); d.position.set(.6, 1, .35); sahne.add(d);
 }

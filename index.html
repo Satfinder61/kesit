@@ -87,7 +87,53 @@ h1, h2 { font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
 .adimlar li p { color: var(--soluk); max-width: 32ch; }
 .ekran { margin: 4rem 0 0; border: 1px solid var(--cizgi-2); border-radius: 3px; overflow: hidden; }
 .ekran img { display: block; width: 100%; height: auto; }
-.ekran figcaption { padding: .75rem 1rem; border-top: 1px solid var(--cizgi); font-size: .8125rem; color: var(--soluk); }
+.ekran figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .75rem 1rem; border-top: 1px solid var(--cizgi); font-size: .8125rem; color: var(--soluk); }
+/* Kendini kuran bina (montaj.js): adım vurgusu, ölçülü çizim alanı, not, antet. Resim yalnız 3B olmazsa görünür. */
+.adimlar li { position: relative; }
+.adimlar li::before { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 2px; background: var(--turuncu); transform: scaleX(0); transform-origin: 0 50%; transition: transform 480ms cubic-bezier(.16, 1, .3, 1); }
+.adimlar li[aria-current="step"]::before { transform: none; }
+.adimlar li p { transition: color var(--hizli); }
+.adimlar li[aria-current="step"] p { color: var(--murekkep); }
+.ekran img[hidden], .kurgu[hidden], .kurgu [hidden], .kurgu-dugme[hidden] { display: none !important; }
+.kurgu-alan { position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; max-height: 78svh; background-color: var(--levha);
+  --izgara: color-mix(in srgb, var(--cizgi) 60%, transparent); /* geniş alanda ızgara çizimin önüne geçmesin */
+  background-image: linear-gradient(var(--izgara) 1px, transparent 1px), linear-gradient(90deg, var(--izgara) 1px, transparent 1px); background-size: 24px 24px; background-position: -1px -1px; }
+.kurgu-alan canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.kurgu-katman { position: absolute; inset: 0; pointer-events: none; }
+.kurgu-katman > span { position: absolute; left: 0; top: 0; white-space: nowrap; visibility: hidden; }
+.kurgu-balon { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--soluk); border-radius: 50%; background: var(--levha); color: var(--murekkep); font: 600 11px/1 var(--yazi); }
+.kurgu-olcu { font: 400 11px/1 var(--olcu); font-feature-settings: "tnum"; color: var(--soluk); }
+.kurgu-not { position: absolute; top: 1.25rem; left: 1.5rem; max-width: calc(100% - 3rem); pointer-events: none; }
+.kurgu-evre { display: flex; align-items: baseline; gap: .625rem; }
+.kurgu-evre i { font: 400 .8125rem var(--olcu); font-style: normal; color: var(--turuncu); }
+.kurgu-evre b { font-size: 1.375rem; font-weight: 600; letter-spacing: -.02em; }
+.kurgu-deger { margin-top: .25rem; font-size: .875rem; color: var(--soluk); }
+.kurgu-deger svg { width: 16px; height: 16px; margin-right: .375rem; vertical-align: -3px; }
+.kurgu-deger.sonuc { color: var(--nane); font-weight: 600; }
+.kurgu-deger.sonuc.degil { color: var(--kirmizi); }
+.kurgu .o { font-family: var(--olcu); font-size: .93em; font-feature-settings: "tnum"; color: var(--murekkep); }
+.kurgu-bar { display: flex; gap: 4px; margin-top: .75rem; }
+.kurgu-bar i { width: 28px; height: 2px; background: var(--cizgi-2); }
+.kurgu-bar i[data-d="etkin"] { background: var(--turuncu); }
+.kurgu-bar i[data-d="bitti"] { background: var(--murekkep); }
+.kurgu-cerceve { position: absolute; inset: 10px; border: 1px solid var(--cizgi-2); pointer-events: none; opacity: 0; }
+.kurgu-antet { position: absolute; right: 10px; bottom: 10px; width: min(25rem, calc(100% - 20px)); border-top: 1px solid var(--cizgi-2); border-left: 1px solid var(--cizgi-2); background: var(--panel); opacity: 0; transform-origin: 100% 100%; pointer-events: none; }
+.kurgu-antet-bas { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem 0; font-size: .8125rem; font-weight: 600; }
+.kurgu-antet-bas svg { flex: none; width: 18px; height: 18px; color: var(--turuncu); }
+.kurgu-antet-bas span { margin-left: auto; font: 400 .75rem var(--olcu); color: var(--soluk); }
+.kurgu-antet-alt { padding: .125rem .75rem .5rem 2.375rem; border-bottom: 1px solid var(--cizgi); font-size: .75rem; color: var(--soluk); }
+.kurgu-antet dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--cizgi); }
+.kurgu-antet dl div { min-width: 0; padding: .375rem .5rem .375rem .75rem; }
+.kurgu-antet dl div + div { border-left: 1px solid var(--cizgi); }
+.kurgu-antet dt { font-size: .6875rem; color: var(--soluk); }
+.kurgu-antet dd { margin: .125rem 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; }
+.kurgu-sonuc { display: flex; align-items: center; gap: .375rem; padding: .5rem .75rem; font-size: .8125rem; font-weight: 600; color: var(--nane); }
+.kurgu-sonuc.degil { color: var(--kirmizi); }
+.kurgu-sonuc svg { flex: none; width: 16px; height: 16px; }
+.kurgu-dugme { display: inline-flex; align-items: center; gap: .375rem; height: 32px; margin: -.25rem 0; padding: 0 .875rem 0 .75rem; border: 1px solid var(--cizgi-2); border-radius: 999px; background: transparent; color: var(--murekkep); font: 600 .8125rem var(--yazi); cursor: pointer; transition: border-color var(--hizli), transform var(--hizli); }
+.kurgu-dugme:hover { border-color: var(--murekkep); }
+.kurgu-dugme:active { transform: scale(.97); }
+.kurgu-dugme svg { width: 14px; height: 14px; }
 
 .kapanis { padding: 5rem var(--kenar) 6rem; border-top: 1px solid var(--cizgi); display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 2rem; }
 .kapanis h2 { font-size: clamp(2.25rem, 5vw, 4rem); line-height: 1; max-width: 14ch; }
@@ -100,6 +146,17 @@ h1, h2 { font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
   .ust .dugme { margin-left: auto; }
   .adimlar ol { grid-template-columns: 1fr; }
   .adimlar li, .adimlar li + li { padding: 1.25rem 0; border-left: 0; border-bottom: 1px solid var(--cizgi); }
+  .kurgu-antet { width: min(21rem, calc(100% - 20px)); }
+  .kurgu-antet dl { display: none; }
+}
+@media (max-width: 640px) { /* telefonda bina dikine alanda; antet notun yerine üste basılır */
+  .kurgu-alan { aspect-ratio: 4 / 5; }
+  .kurgu-not { top: 1rem; left: 1rem; max-width: calc(100% - 2rem); }
+  .kurgu-evre b { font-size: 1.125rem; }
+  .kurgu-balon { width: 18px; height: 18px; font-size: 10px; }
+  .kurgu-olcu { font-size: 10px; }
+  .kurgu-alan[data-evre="2"] .kurgu-not { visibility: hidden; }
+  .kurgu-antet { top: 10px; bottom: auto; left: 10px; width: auto; border-top: 0; border-left: 0; border-bottom: 1px solid var(--cizgi-2); transform-origin: 50% 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; scroll-behavior: auto !important; } }
 /* Sayfa geçişi izni satır içinde de olmalı: yalnız gecis.css'te kalınca önbelleksiz açılışta Chrome geçişi iptal ediyor */
@@ -158,8 +215,11 @@ h1, h2 { font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
       <li><i>03</i><h3>Raporu yazdırın</h3><p>Kat planı, Excel tarzı sayfalar ve her koşulun yönetmelik maddesi A4 rapora tek tıkla dökülür.</p></li>
     </ol>
     <figure class="ekran">
+      <div class="kurgu" id="kurgu" hidden><div class="kurgu-alan" role="img" aria-label="Örnek bina, hesap sırasıyla kendini kurar: aks ağı, döşeme, kiriş, kolon, radye ve rapor anteti."></div></div>
       <img src="img/zincir.webp" width="1440" height="900" loading="lazy" alt="Döşemeden temele ekranı: üstte Döşeme, Kiriş, Kolon, Temel adımları ve özetleri; solda aks ağı ve malzeme girdileri; sağda döşeme panoları, kirişler ve kolonlarla ölçülü kat planı.">
-      <figcaption>Döşemeden temele: 4 · 5 · 4 m × 5 · 4,5 m aks ağı, 5 kat, kirişli plak döşeme.</figcaption>
+      <script>/* 3B olacaksa resim, tarayıcı istemeden kalkar (src data-src'ye: yalnız gizlemek indirmeyi her zaman önlemiyor). Açılamazsa resmeDon geri koyar. */
+      { const k = document.getElementById('kurgu'), r = k.nextElementSibling; if ('IntersectionObserver' in window && 'WebGLRenderingContext' in window) { r.dataset.src = r.getAttribute('src'); r.removeAttribute('src'); r.hidden = true; k.hidden = false; } }</script>
+      <figcaption><span>Döşemeden temele: 4 · 5 · 4 m × 5 · 4,5 m aks ağı, 5 kat, kirişli plak döşeme.</span></figcaption>
     </figure>
   </section>
 
@@ -234,6 +294,20 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     if (document.documentElement.dataset.hareket === 'az') return; // görünüm panelinde "Hareketi azalt"
     goster(n = (n + 1) % ADIM.length);
   }, 2600);
+}
+
+// «Üç adım» figürü: aynı örnek proje kendini kurar (montaj.js). three.js ve hesap figür yakına gelince yüklenir;
+// WebGL ya da modül olmazsa ekran resmi geri gelir (figürün yanındaki satır betiği 3B'yi açtıysa). Oynarken üstteki adım (01–03) vurgulanır.
+const kurgu = $('kurgu'), resim = kurgu.nextElementSibling, adimlar = document.querySelectorAll('#nasil ol > li');
+const vurgula = i => adimlar.forEach((li, j) => j === i ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current'));
+const resmeDon = e => { if (e) console.warn('3B figür açılamadı, resim gösteriliyor:', e); kurgu.hidden = true; resim.src = resim.dataset.src; resim.hidden = false; vurgula(-1); };
+if (!kurgu.hidden) {
+  const yakin = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return;
+    yakin.disconnect();
+    import('./montaj.js').then(m => m.kur(kurgu, g, { adim: vurgula, hata: resmeDon })).catch(resmeDon);
+  }, { rootMargin: '250px 0px' });
+  yakin.observe(kurgu);
 }
 </script>
 </body>

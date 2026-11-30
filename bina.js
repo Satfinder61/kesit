@@ -16,11 +16,12 @@ export const hatKutu = (p, q, gen, z0, z1) => {
   return { c: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (z0 + z1) / 2], u: [dx / L, dy / L], a: L / 2, b: gen / 2, h: (z1 - z0) / 2 };
 };
 
-// "6φ14", "φ10/80", "tabla φ8/250", "2φ14 / 2φ14" (ilki), "3φ14/yüz (b, kare)" → { n, phi, s }; çubuk yoksa (0, '—') null
-const CUBUK = /(\d+)?\s*φ\s*(\d+)(?:\s*\/\s*(\d+)(?!\s*φ))?/;
+// "6φ14", "φ10/8", "tabla φ8/25", "2φ14 / 2φ14" (ilki), "3φ14/yüz (b, kare)" → { n, phi, s }; çubuk yoksa (0, '—') null.
+// Ekrandaki aralık cm (φ8/12,5); s mm döner (çizim ve metraj mm ile çalışır)
+const CUBUK = /(\d+)?\s*φ\s*(\d+)(?:\s*\/\s*(\d+(?:,\d+)?)(?!\s*φ))?/;
 export function cubukOku(y) {
   const t = String(y ?? '').match(CUBUK);
-  return t ? { n: t[1] ? +t[1] : 1, phi: +t[2], s: t[3] ? +t[3] : null } : null;
+  return t ? { n: t[1] ? +t[1] : 1, phi: +t[2], s: t[3] ? Math.round(+t[3].replace(',', '.') * 10) : null } : null;
 }
 
 const gecmez = l => (l ?? []).filter(e => e && e.gecti === false);
@@ -226,21 +227,21 @@ export function donatiCubuklari(el, { sinir = 4000 } = {}) {
 }
 
 // ── Bilgi kartı: { baslik, alt, satirlar: [[ad, değer]], gecti, kosul, not }
-const mm = v => `${tr(v, 0)} mm`;
+const c = v => tr(v / 10, 1), mm = v => `${c(v)} cm`, mc = v => tr(v * 100, 1); // ekranda cm (kesit mm, plan m)
 const yazi = v => typeof v === 'number' ? tr(v) : v ?? '—';
 const varsa = (...l) => l.filter(x => x && x !== '0' && x !== 0).join(' + ') || '—';
 export function kartBilgi(el, katli = true) {
   const e = el.e, s = [];
-  if (el.tip === 'kolon') s.push(['Kesit', `${tr(e.b, 0)} × ${mm(e.h)}`], ['Boyuna', e.boyuna ?? '—'], ['Etriye', `${e.etrSar ?? '—'} sarılma, ${e.etrOrta ?? '—'} orta${e.ciftEtriye ? ' (çift)' : ''}`], ['Birleşim', e.etrBirlesim ?? '—']);
-  else if (el.tip === 'kiris') s.push(['Kesit', `${tr(e.b, 0)} × ${mm(e.h)}`], ['Açıklık', `${tr(e.L)} m${e.konsol ? ' · konsol' : ''}`], ['Üst', `${e.ust ?? '—'} (sürekli ${e.surekliUst ?? '—'})`], ['Alt', varsa(e.alt, e.solAltEk, e.sagAltEk)], ['Etriye', `${e.etrSar ?? '—'} sarılma, ${e.etrOrta ?? '—'} orta`]);
+  if (el.tip === 'kolon') s.push(['Kesit', `${c(e.b)} × ${mm(e.h)}`], ['Boyuna', e.boyuna ?? '—'], ['Etriye', `${e.etrSar ?? '—'} sarılma, ${e.etrOrta ?? '—'} orta${e.ciftEtriye ? ' (çift)' : ''}`], ['Birleşim', e.etrBirlesim ?? '—']);
+  else if (el.tip === 'kiris') s.push(['Kesit', `${c(e.b)} × ${mm(e.h)}`], ['Açıklık', `${mc(e.L)} cm${e.konsol ? ' · konsol' : ''}`], ['Üst', `${e.ust ?? '—'} (sürekli ${e.surekliUst ?? '—'})`], ['Alt', varsa(e.alt, e.solAltEk, e.sagAltEk)], ['Etriye', `${e.etrSar ?? '—'} sarılma, ${e.etrOrta ?? '—'} orta`]);
   else if (el.tip === 'doseme') {
-    s.push(['Kalınlık', e.t ? `${mm(e.h)} (tabla ${mm(e.t)})` : mm(e.h)], ['Göz', `${tr(e.lx)} × ${tr(e.ly)} m · ${e.durum ?? ''}`]);
+    s.push(['Kalınlık', e.t ? `${mm(e.h)} (tabla ${mm(e.t)})` : mm(e.h)], ['Göz', `${mc(e.lx)} × ${mc(e.ly)} cm · ${e.durum ?? ''}`]);
     if (e.disAlt) s.push(['Diş', `alt ${e.disAlt}, üst ${e.disUst ?? '—'}, etriye ${e.disEtriye ?? '—'}`], ['Tabla', e.tabla ?? '—']);
     else if (e.kisaAlt) s.push(['Alt', `kısa ${e.kisaAlt}, uzun ${e.uzunAlt}`], ['Üst', `kısa ${e.kisaUst}, uzun ${e.uzunUst}`]);
     else if (el.geo.seritler) s.push(['Donatı', 'kolon ve orta şerit satırlarında (Döşeme şeritleri)']);
-  } else if (el.tip === 'perde') s.push(['Kesit', `${tr(e.bw, 0)} × ${mm(e.lw)}`], ['Uç bölgesi', `${e.ucBoyuna ?? '—'}, etriye ${e.ucEtriye ?? '—'} (H_cr üstü ${e.ucEtriyeUst ?? '—'})`], ['Gövde', `düşey ${e.govdeDusey ?? '—'}, yatay ${e.govdeYatay ?? '—'}`]);
-  else if (el.tip === 'radye') s.push(['Kalınlık', mm(e.h)], ['Boyut', `${tr(e.Bx)} × ${tr(e.By)} m`], ['Donatı', 'şerit satırlarında (Radye şeritleri)']);
-  else if (el.tip === 'subasman') s.push(['Kesit', `${tr(e.bw, 0)} × ${mm(e.h)}`], ['Net boy', `${tr(e.L)} m`]);
+  } else if (el.tip === 'perde') s.push(['Kesit', `${c(e.bw)} × ${mm(e.lw)}`], ['Uç bölgesi', `${e.ucBoyuna ?? '—'}, etriye ${e.ucEtriye ?? '—'} (H_cr üstü ${e.ucEtriyeUst ?? '—'})`], ['Gövde', `düşey ${e.govdeDusey ?? '—'}, yatay ${e.govdeYatay ?? '—'}`]);
+  else if (el.tip === 'radye') s.push(['Kalınlık', mm(e.h)], ['Boyut', `${mc(e.Bx)} × ${mc(e.By)} cm`], ['Donatı', 'şerit satırlarında (Radye şeritleri)']);
+  else if (el.tip === 'subasman') s.push(['Kesit', `${c(e.bw)} × ${mm(e.h)}`], ['Net boy', `${mc(e.L)} cm`]);
   const kotu = (e.maddeler ?? []).find(x => !x.gecti && !x.uyari), b = el.gecti ? e.belirleyici ?? e.maddeler?.[0] : kotu ?? e.belirleyici;
   const kosul = b ? `${b.ad}: ${yazi(b.deger)} ${b.sinir ?? ''}${b.kaynak ? ` · ${b.kaynak}` : ''}` : el.neden?.length ? '' : null;
   return {

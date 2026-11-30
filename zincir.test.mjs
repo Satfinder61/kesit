@@ -136,6 +136,13 @@ assert.equal(durumlar(zincirHesap({ ...G0, ax: [5, 5, 5], ay: [5] })), durumlar(
 assert.equal(zincirHesap({ ...G0, kolonOzel: { S6: { b: 300, h: 300 } } }).kolonlar[5].b, 300);
 assert.ok(girdiDenetle({ ...G0, ax: [4, -1] }).ax && girdiDenetle({ ...G0, katSayisi: 2.5 }).katSayisi && girdiDenetle({ ...G0, disAralik: 800, dosemeTuru: 'disli' }).disAralik);
 assert.ok(girdiDenetle({ ...G0, dosemeTuru: 'disli', disGen: 100 }).disGen && !girdiDenetle({ ...G0, dosemeTuru: 'disli', disGen: 105 }).disGen); // F8: 2φ12 sığmalı
+// Aks aralığı 0 < x ≤ 15 m (0: iki aks çakışır). Çok küçük aralıkta ve taşıyamayan elle kirişte hesap çökmez, sonuçta NaN/∞ yok (koşullar sağlanmayabilir)
+const sonlu = (o, gor = new Set()) => typeof o === 'number' ? Number.isFinite(o) : !o || typeof o !== 'object' || gor.has(o) ||
+  (gor.add(o), [...(o instanceof Map ? o.values() : Object.values(o))].every(v => sonlu(v, gor)));
+assert.ok(girdiDenetle({ ...G0, ax: [0, 5] }).ax && girdiDenetle({ ...G0, ay: [15.01] }).ay && !girdiDenetle({ ...G0, ax: [0.2, 5, 4], ay: [0.5, 4.5] }).ax);
+for (const dosemeTuru of ['plak', 'kirissiz', 'disli', 'kaset']) for (const [ax, ay] of [[[0.2, 5, 4], [0.5, 4.5]], [[0.3], [0.3]]]) for (const k of [{}, { katSayisi: 3, katYukseklikleri: [3000, 3200, 3000] }])
+  assert.ok(sonlu(zincirHesap({ ...G0, dosemeTuru, ax, ay, ...k })), `${dosemeTuru} ${ax} / ${ay} ${k.katSayisi ?? ''}`);
+assert.ok(sonlu(zincirHesap({ ...G0, ax: [8, 8], ay: [8], katSayisi: 1, q: 10, kirisOzel: { A: { b: 150, h: 200 } } }).kirisler));
 // Diş genişliği maddesi girdi sınırıyla aynı (≥ 105); 80 adım sınırında dönen h panoların tasarlandığı h (h + 10 dönüyordu)
 const r104 = zincirHesap({ ...G0, dosemeTuru: 'kaset', disGen: 104 });
 assert.ok(r104.dosemeler.every(d => d.h === r104.h && !d.maddeler.find(m => m.ad === 'Diş genişliği').gecti));
@@ -173,7 +180,8 @@ for (const c of zincirHesap({ ...G0, katSayisi: 3, ax: [4, 4, 4], ay: [4, 4] }).
 // F5 — TS 500 9.5.2 en küçük aralık (φ8/φ10 ≥ 40, φ12–16 ≥ 50 mm): geçen döşeme/şerit/radye şeridinde aralık kodda; radyede
 // φ16/0 ('sonsuz' çelik) geçiyordu; en az donatı sığmayınca kalınlaştırma durur (h sınırlı).
 import { sKod } from './donati.js';
-const kodda = xs => xs.every(x => { const [, p, a] = /φ(\d+)\/(\d+)/.exec(x).map(Number); return a >= sKod(p); });
+const cubukS = t => { const [p, a] = t.slice(1).split('/'); return [+p, Number(a.replace(',', '.')) * 10]; }; // φ8/15 (cm) → [8, 150] (mm)
+const kodda = xs => xs.every(x => { const [p, a] = cubukS(/φ\d+\/[\d,]+/.exec(x)[0]); return a >= sKod(p); });
 const r12 = zincirHesap({ ...G0, dosemeTuru: 'kirissiz', ax: [12, 12, 12], ay: [12, 12], q: 10, katSayisi: 8 });
 assert.ok([...r12.seritler, ...r12.radyeSerit].every(s => !s.gecti || kodda([s.csUst, s.csAlt, s.msUst, s.msAlt])) && r12.radyeSerit.some(s => !s.gecti) && r12.h <= 1200);
 // s = 0 (φ16/0) çubukta eğilme geçmez, kullanım sonlu (Eğilme kul = ∞ ile 'yeter' ve belirleyici görünüyordu)
@@ -222,7 +230,7 @@ assert.ok(zincirHesap(k8).kolonlar.every(c => /7\.3\.5\.3\(b\)/.test(c.maddeler.
 assert.ok(zincirHesap({ ...k8, kolonOzel: s350 }).kolonlar.every(c => c.maddeler.every(m => m.gecti || m.uyari || m.ad === 'Birleşim kesmesi')));
 // F6 — TBDY 7.4.5.1/7.4.5.3: kiriş orta bölge etriyesi V_e için (V_c = 0,8·V_cr); K5'te φ8/160 V_e'nin 1/1,31'ini karşılıyordu.
 for (const e of zincirHesap({ ...G0, ax: [6, 7, 6], ay: [6, 6], q: 3.5, duvarIc: 6 }).kirisler) {
-  const [phi, s] = e.etrOrta.slice(1).split('/').map(Number), d = e.h - 50;
+  const [phi, s] = cubukS(e.etrOrta), d = e.h - 50;
   assert.ok(0.8 * 0.65 * fctd30 * e.b * d / 1000 + 2 * Math.PI * phi * phi / 4 * mz30.fyd * d / s / 1000 >= Math.max(e.Vd, e.Ve) - 1e-6, `${e.ad}: orta bölge V_r < V_e`);
 }
 // Büyüme sınırı: yalnız etriye yetmeyen kirişte büyütme V_e'yi artırır; iyileşmeyince durur (1300×3150'ye koşuyordu), açıklama iz'de
@@ -237,7 +245,7 @@ const rD = zincirHesap({ ...G0, duvarDisTur: 'tugla19', duvarIcTur: 'gazbeton20'
 for (const e of rD.kirisler) { const dis = rD.ag.hatlar[e.hat].dis; yakin(e.duvar, (dis ? 2.7 : 1.8) * (3000 - e.h) / 1000); assert.ok(e.iz.some(x => x.includes('kN/m² ×'))); }
 assert.ok(!girdiDenetle({ ...G0, duvarDisTur: 'tugla19', duvarDis: NaN }).duvarDis && girdiDenetle({ ...G0, duvarIcTur: 'kerpic' }).duvarIcTur && girdiDenetle({ ...G0, kullanim: 'x' }).kullanim);
 const rDK = zincirHesap({ ...G0, dosemeTuru: 'kirissiz', duvarDisTur: 'tugla19' }), wD = 2.7 * (3000 - rDK.h) / 1000;
-assert.ok(rDK.zimbD[0].Nd >= rDK.dosemeler[0].pd * 2 * 2.5 + 1.4 * wD * 4.5 - 1e-6 && rDK.notlar.some(x => x.includes(`${tr2(2.7)} kN/m² × ${(3000 - rDK.h).toLocaleString('tr-TR')} mm`)));
+assert.ok(rDK.zimbD[0].Nd >= rDK.dosemeler[0].pd * 2 * 2.5 + 1.4 * wD * 4.5 - 1e-6 && rDK.notlar.some(x => x.includes(`${tr2(2.7)} kN/m² × ${((3000 - rDK.h) / 10).toLocaleString('tr-TR')} cm`)));
 // 4. Birleşim (TBDY 7.5): V_e = 1,25·fyk·(A_s1 + A_s2) (V_kol = 0), b_j = min(kolon genişliği; b_w + h), kuşatılmamış 1,0·b_j·h·√fck
 for (const c of zr.kolonlar) {
   const at = (yon, k) => zr.kirisler.find(e => e.hat === hatI(yon, yon === 'x' ? c.j : c.i) && e.k === k);
@@ -248,7 +256,7 @@ for (const c of zr.kolonlar) {
 }
 // 5. Kolon kesmesi (TBDY 7.3.7): V_e ≤ 0,85·A_w·√fck ve orta bölgede V_c + V_w ≥ V_e (X'i h boyunca ky kol, Y'yi kx kol taşır)
 for (const c of zr.kolonlar) {
-  const [phi, s] = c.etrOrta.slice(1).split('/').map(Number), A = Math.PI * phi * phi / 4, vc = (bw, d) => 0.8 * 0.65 * fctd30 * bw * d * (1 + 0.07 * c.Nd / 5 * 1000 / (c.b * c.h)) / 1000;
+  const [phi, s] = cubukS(c.etrOrta), A = Math.PI * phi * phi / 4, vc = (bw, d) => 0.8 * 0.65 * fctd30 * bw * d * (1 + 0.07 * c.Nd / 5 * 1000 / (c.b * c.h)) / 1000;
   assert.ok(vc(c.h, c.b - 45) + c.ky * A * 365.2 * (c.b - 45) / s / 1000 >= c.VeX - 0.5 && vc(c.b, c.h - 45) + c.kx * A * 365.2 * (c.h - 45) / s / 1000 >= c.VeY - 0.5, `${c.ad} kesme`);
   assert.ok(Math.max(c.VeX, c.VeY) <= 0.85 * c.b * c.h * Math.sqrt(30) / 1000 && c.maddeler.find(m => m.ad === 'Kolon kesmesi').gecti);
 }
@@ -312,8 +320,8 @@ assert.ok(rp.kirisler.find(e => e.ad === 'K1').iz.some(x => x.includes('ankastre
 // uç boyuna ≥ max(0,002·A_c; 4φ14), çaplar φ12/14/16, etriye φ8/10/12 ve s ≤ min(150; 6φ; b_w/3); gövde iki yüz ρ ≥ 0,0025, s ≤ 250;
 // V_r = A_ch·(0,65·fctd + ρsh·fywd) yalnız bilgi (not), deprem etkileri not
 for (const e of rp.perdeler) {
-  const m = ad => e.maddeler.find(x => x.ad === ad), [n, phi] = e.ucBoyuna.split('φ').map(Number), [pe, s] = e.ucEtriye.slice(1).split('/').map(Number);
-  const [pg, sg] = e.govdeDusey.slice(1).split('/').map(Number), fctd = 0.35 * Math.sqrt(30) / 1.5;
+  const m = ad => e.maddeler.find(x => x.ad === ad), [n, phi] = e.ucBoyuna.split('φ').map(Number), [pe, s] = cubukS(e.ucEtriye);
+  const [pg, sg] = cubukS(e.govdeDusey), fctd = 0.35 * Math.sqrt(30) / 1.5;
   assert.ok(e.lw === 5000 + e.bw && e.lw / e.bw >= 6 && e.bw >= Math.max(250, 3000 / 16, e.lw / 30) && e.Ndm <= 0.35 * 30 * e.bw * e.lw / 1000);
   assert.ok(e.lu >= Math.max(0.2 * e.lw, 2 * e.bw) && n * Math.PI * phi ** 2 / 4 >= Math.max(0.002 * e.bw * e.lw, 4 * Math.PI * 49) - 1e-6 && [12, 14, 16].includes(phi));
   assert.ok([8, 10, 12].includes(pe) && s <= Math.min(150, 6 * phi, e.bw / 3) && s >= 50 && 2 * Math.PI * pg ** 2 / 4 / (sg * e.bw) >= 0.0025 && sg <= 250);
@@ -323,7 +331,7 @@ for (const e of rp.perdeler) {
 }
 // Kalınlık koşulu sağlanmazsa büyür (150 → 250, TBDY 7.6.1.2), not iz'de; ℓw/b_w < 6 ise perde değil (açık madde, çökmez)
 const rk = zincirHesap({ ...GP, perdeKal: 150 });
-assert.ok(rk.perdeler.every(e => e.bw === 250 && e.iz.some(x => x.includes("150 mm'den 250 mm'ye"))));
+assert.ok(rk.perdeler.every(e => e.bw === 250 && e.iz.some(x => x.includes("15 cm'den 25 cm'ye"))));
 const r6 = zincirHesap({ ...G0, ax: [4, 1.2, 4], perdeler: 'A/2–3' }).perdeler[0];
 assert.ok(!r6.gecti && r6.tur !== 'perde' && r6.maddeler.some(m => m.ad === 'Perde tanımı' && !m.gecti));
 // Eksenel sınır: çok katta ince perde N_dm/(0,35·fck) için kalınlaşır (sınırlı döngü)
@@ -360,7 +368,7 @@ for (const ay of [[2], [5]]) { // Kısa açıklıkta tek ve çift doğrultu: pro
 }
 { const rH = zincirHesap({ ...G0, dosemeOzel: { h: 100 } });                     // kirişli plak: 100 < h_min
   assert.ok(rH.h === 100 && rH.dosemeler.every(d => d.h === 100 && d.ozel.h && !d.gecti && !d.maddeler.find(m => m.ad === 'Döşeme kalınlığı').gecti));
-  assert.ok([...rH.kirisler, ...rH.kolonlar, rH.radye].every(e => e.gecti) && rH.notlar.some(n => n.startsWith('Elle verilen boyutlar') && n.includes('döşeme h = 100 mm')));
+  assert.ok([...rH.kirisler, ...rH.kolonlar, rH.radye].every(e => e.gecti) && rH.notlar.some(n => n.startsWith('Elle verilen boyutlar') && n.includes('döşeme h = 10 cm')));
   assert.ok(zincirHesap({ ...G0, dosemeOzel: { h: 200 } }).dosemeler.every(d => d.h === 200 && d.gecti));
   const rT = zincirHesap({ ...G0, dosemeTuru: 'disli', dosemeOzel: { t: 60 } }), hD = zincirHesap({ ...G0, dosemeTuru: 'disli' }).h; // tabla < max(70; e/10): kalınlaştırma koşmaz
   assert.ok(rT.tabla === 60 && rT.h === hD && rT.dosemeler.every(d => d.ozel.t && !d.ozel.h && !d.maddeler.find(m => m.ad === 'Tabla kalınlığı').gecti && d.maddeler.every(m => m.gecti || m.uyari || m.ad === 'Tabla kalınlığı')));

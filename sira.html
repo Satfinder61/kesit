@@ -405,20 +405,20 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -.015em; text-wrap: ba
   <form id="f" class="giris" novalidate autocomplete="off">
     <fieldset class="grup">
       <legend>Aks ağı</legend>
-      <label class="alan">X aks aralıkları <span class="kutu"><input name="ax" type="text" value="4 5 4"><span>m</span></span></label>
-      <label class="alan">Y aks aralıkları <span class="kutu"><input name="ay" type="text" value="5 4,5"><span>m</span></span></label>
-      <p class="ipucu">Boşlukla ayır, ondalık virgülle: <span class="olcu">4,5 5 3,8</span>. X aksları 1, 2, 3…; Y aksları A, B, C…</p>
+      <label class="alan">X aks aralıkları <span class="kutu"><input name="ax" type="text" value="400 500 400"><span>cm</span></span></label>
+      <label class="alan">Y aks aralıkları <span class="kutu"><input name="ay" type="text" value="500 450"><span>cm</span></span></label>
+      <p class="ipucu">Boşlukla ayır: <span class="olcu">450 500 380</span>. Her aralık 0'dan büyük, en çok 1500 cm. X aksları 1, 2, 3…; Y aksları A, B, C…</p>
       <div class="satir">
         <label class="alan">Kat sayısı <span class="kutu"><input name="kat" type="text" inputmode="numeric" value="5"><span>kat</span></span></label>
-        <label class="alan">Ortak kat yüksekliği <span class="kutu"><input name="H" type="text" inputmode="decimal" value="3000"><span>mm</span></span></label>
+        <label class="alan">Ortak kat yüksekliği <span class="kutu"><input name="H" type="text" inputmode="decimal" value="300"><span>cm</span></span></label>
       </div>
-      <label class="alan">Kat yükseklikleri <span class="kutu"><input name="katYukseklikleri" type="text" placeholder="3000 3200 3000" aria-describedby="kat-yukseklik-ipucu"><span>mm</span></span></label>
+      <label class="alan">Kat yükseklikleri <span class="kutu"><input name="katYukseklikleri" type="text" placeholder="300 320 300" aria-describedby="kat-yukseklik-ipucu"><span>cm</span></span></label>
       <p class="ipucu" id="kat-yukseklik-ipucu">Katları ayrı hesaplamak için tabandan yukarı her katın yüksekliğini gir; boş bırakılırsa ortak kesit hesabı yapılır.</p>
     </fieldset>
     <fieldset class="grup">
       <legend>Perdeler</legend>
       <label class="alan">Perdeli açıklıklar <span class="kutu"><input name="perdeler" type="text" spellcheck="false" placeholder="A/1–2; 3/A–B" aria-describedby="perde-ipucu"></span></label>
-      <label class="alan"><span>Perde kalınlığı b<sub>w</sub></span> <span class="kutu"><input name="perdeKal" type="text" inputmode="decimal" value="250"><span>mm</span></span></label>
+      <label class="alan"><span>Perde kalınlığı b<sub>w</sub></span> <span class="kutu"><input name="perdeKal" type="text" inputmode="decimal" value="25"><span>cm</span></span></label>
       <p class="ipucu" id="perde-ipucu">Aks / açıklık yaz: <span class="olcu">A/1–2</span> A aksında 1–2 arası, <span class="olcu">3/A–B</span> 3 aksında A–B arası; noktalı virgülle ayır. Ya da planda <b>Perde ekle/kaldır</b> ile açıklığa tıkla (Alt/Shift + tık da olur). Otomatik perde açıklığı kaplar. Perde sekmesinde ℓw hücresine toplam uzunluğu mm olarak yazabilirsin. Kısa perde açıklığın ortasına yerleşir.</p>
       <label class="secim"><input name="yanalTutulu" type="checkbox"> <span>Yanal ötelenme önlenmiş say (plana çizilmeyen perdeler var)</span></label>
       <p class="ipucu">Kolon narinliğinde yanal ötelenme her doğrultuda o doğrultudaki perdelerin rijitliğinden denetlenir (TS 500 7.6.2.1, Denk. 7.13 φ ≤ 0,05). Kutu işaretliyse iki doğrultuda da önlenmiş sayılır.</p>
@@ -427,8 +427,8 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -.015em; text-wrap: ba
       <legend>Su basman perdeleri</legend>
       <label class="alan">Su basman açıklıkları <span class="kutu"><input name="subasman" type="text" spellcheck="false" placeholder="A/1–2; 3/A–B" aria-describedby="subasman-ipucu"></span></label>
       <div class="satir">
-        <label class="alan">Perde yüksekliği <span class="kutu"><input name="subasmanH" type="text" inputmode="decimal" value="900"><span>mm</span></span></label>
-        <label class="alan">Perde kalınlığı <span class="kutu"><input name="subasmanBw" type="text" inputmode="decimal" value="200"><span>mm</span></span></label>
+        <label class="alan">Perde yüksekliği <span class="kutu"><input name="subasmanH" type="text" inputmode="decimal" value="90"><span>cm</span></span></label>
+        <label class="alan">Perde kalınlığı <span class="kutu"><input name="subasmanBw" type="text" inputmode="decimal" value="20"><span>cm</span></span></label>
       </div>
       <p class="ipucu" id="subasman-ipucu">Açıklıkları yazabilir veya Temel planından seçebilirsin. Ölçüler tüm su basman perdelerine uygulanır. Kolonlar ve kirişler korunur. Radyeye perde öz ağırlığı eklenir.</p>
     </fieldset>
@@ -451,8 +451,8 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -.015em; text-wrap: ba
         </select>
       </label>
       <div class="satir" id="dis-alanlari">
-        <label class="alan">Diş aralığı e <span class="kutu"><input name="disAralik" type="text" inputmode="decimal" value="500"><span>mm</span></span></label>
-        <label class="alan">Diş genişliği <span class="kutu"><input name="disGen" type="text" inputmode="decimal" value="120"><span>mm</span></span></label>
+        <label class="alan">Diş aralığı e <span class="kutu"><input name="disAralik" type="text" inputmode="decimal" value="50"><span>cm</span></span></label>
+        <label class="alan">Diş genişliği <span class="kutu"><input name="disGen" type="text" inputmode="decimal" value="12"><span>cm</span></span></label>
         <label class="alan tam">Dolgu (asmolen) ağırlığı <span class="kutu"><input name="dolgu" type="text" inputmode="decimal" value="0"><span>kN/m²</span></span></label>
       </div>
       <label class="secim"><input name="dosemeDuvar" type="checkbox" checked> <span>Döşemelerde bölme duvar var (sehim ℓ<sub>n</sub>/480)</span></label>
@@ -480,8 +480,8 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -.015em; text-wrap: ba
         <label class="alan"><span>S<sub>DS</sub></span> <span class="kutu"><input name="sds" type="text" inputmode="decimal" value="1"><span>–</span></span></label>
         <label class="alan">Yatay deprem katsayısı <span class="kutu"><input name="kDeprem" type="text" inputmode="decimal" value="1"><span>×</span></span></label>
         <label class="alan"><span>Zemin taşıma gücü q<sub>k</sub></span> <span class="kutu"><input name="zemin" type="text" inputmode="decimal" value="400"><span>kN/m²</span></span></label>
-        <label class="alan">Temel derinliği <span class="kutu"><input name="Df" type="text" inputmode="decimal" value="1,5"><span>m</span></span></label>
-        <label class="alan tam">Radye taşması (aks dışına, en az) <span class="kutu"><input name="tasma" type="text" inputmode="decimal" value="0,75"><span>m</span></span></label>
+        <label class="alan">Temel derinliği <span class="kutu"><input name="Df" type="text" inputmode="decimal" value="150"><span>cm</span></span></label>
+        <label class="alan tam">Radye taşması (aks dışına, en az) <span class="kutu"><input name="tasma" type="text" inputmode="decimal" value="75"><span>cm</span></span></label>
       </div>
       <p class="ipucu">S<sub>DS</sub> kolonda düşey depremi (0,2·S<sub>DS</sub>·G) ekler. q<sub>k</sub> zemin etüdündeki karakteristik taşıma gücüdür; temel katsayılı yükle q<sub>t</sub> = q<sub>k</sub>/1,4'e göre boyutlanır (TBDY 16.8.3.1). TS 500'ün emniyet gerilmesi yaklaşımı TBDY ile çakıştığı için kullanılmaz.</p>
     </fieldset>
@@ -503,16 +503,16 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -.015em; text-wrap: ba
         <p class="ipucu">Planda veya listede bir kolon ya da kiriş seç. Aks kaydırma: aks üzerindeki bağlı elemanlar tüm katlarda birlikte taşınır.</p>
         <div class="yerlesim-satir">
           <label class="alan">Eleman <select id="yerlesim-eleman"></select></label>
-          <label class="alan" id="yerlesim-x-alan">Aks X kaydırma <span class="kutu"><input id="yerlesim-x" type="text" inputmode="decimal" value="0" aria-describedby="yerlesim-bilgi"><span>m</span></span></label>
-          <label class="alan" id="yerlesim-y-alan">Aks Y kaydırma <span class="kutu"><input id="yerlesim-y" type="text" inputmode="decimal" value="0" aria-describedby="yerlesim-bilgi"><span>m</span></span></label>
+          <label class="alan" id="yerlesim-x-alan">Aks X kaydırma <span class="kutu"><input id="yerlesim-x" type="text" inputmode="decimal" value="0" aria-describedby="yerlesim-bilgi"><span>cm</span></span></label>
+          <label class="alan" id="yerlesim-y-alan">Aks Y kaydırma <span class="kutu"><input id="yerlesim-y" type="text" inputmode="decimal" value="0" aria-describedby="yerlesim-bilgi"><span>cm</span></span></label>
           <button type="submit" class="dugme ana" id="yerlesim-uygula">Aksı kaydır</button>
         </div>
         <p class="ipucu" id="yerlesim-bilgi" role="status"></p>
         <fieldset class="tek-kolon" id="tek-kolon" hidden>
           <legend>Yalnız bu kolon <span class="soluk">· bütün katlarda, kendi kiriş aksı boyunca</span></legend>
           <div class="yerlesim-satir">
-            <label class="alan" id="kolon-dx-alan">X <span class="kutu"><input id="kolon-dx" type="text" inputmode="decimal" value="0" aria-describedby="kolon-bilgi"><span>m</span></span></label>
-            <label class="alan" id="kolon-dy-alan">Y <span class="kutu"><input id="kolon-dy" type="text" inputmode="decimal" value="0" aria-describedby="kolon-bilgi"><span>m</span></span></label>
+            <label class="alan" id="kolon-dx-alan">X <span class="kutu"><input id="kolon-dx" type="text" inputmode="decimal" value="0" aria-describedby="kolon-bilgi"><span>cm</span></span></label>
+            <label class="alan" id="kolon-dy-alan">Y <span class="kutu"><input id="kolon-dy" type="text" inputmode="decimal" value="0" aria-describedby="kolon-bilgi"><span>cm</span></span></label>
             <button type="button" class="dugme" id="kolon-kaydir">Yalnız bu kolonu kaydır</button>
             <button type="button" class="dugme" id="kolon-sil">Bu kolonu kaldır</button>
             <button type="button" class="dugme" id="kolon-geri" hidden>Geri al</button>

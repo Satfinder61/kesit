@@ -6,7 +6,7 @@ import { kesit, ief, aciklikSehim, sehimSinir, EC } from './sehim.js';
 import { panoGeo, GAMMA_BA, seritler, oz } from './doseme.js';
 import { duvarYuku } from './kurallar.js';
 import { yonlendirilir, dikAciklik } from './kolonduzen.js';
-import { bicim } from './bicim.js';
+import { bicim, cm, mcm, cm2, aralik } from './bicim.js';
 
 const TOL = 1e-9;
 const tr = (x, d = 2) => bicim(x, d); // bicim.js: biçimleyici ve sonuç önbellekte
@@ -25,7 +25,8 @@ const NET = 4 / 3 * 22; // TS 500 9.5.2, varsayılan en büyük agrega 22 mm
 // Kiriş yüzü boyunca aynı çap: sürekli çubuklar ile ilaveler tek bir düzen olarak sığar.
 function yuzDonati(b, h, mz, moment, enAzAs = 0) {
   const sec = (d, sira) => {
-    const gerekli = M => Math.max(egilmeAs(M, b, d, mz), rhoMinKiris(mz) * b * d);
+    // Kesit momenti taşıyamıyorsa (egilmeAs = ∞) a = d'deki alanla sınırlanır: donatı, V_e ve sehim sonlu kalır, 'Mesnet/Açıklık momenti' zaten sağlanmaz
+    const gerekli = M => Math.min(Math.max(egilmeAs(M, b, d, mz), rhoMinKiris(mz) * b * d), 0.85 * mz.fcd * b * d / mz.fyd);
     const gerek = Math.max(gerekli(moment), enAzAs);
     const c = kirisCubuk(gerek, b, { ortu: ORTU, etriye: ETR, sira, net: NET });
     return { ...c, d, gerekli };
@@ -165,24 +166,24 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
   const orta = etriyeSec(Math.max((Vo - Vc) * 1000 / (fywd * d), awsMin), Vo > 3 * Vcr ? d / 4 : d / 2); // TS 500 8.1.5 aralık sınırı
   const phiMin = Math.min(ust.phi, alt.phi, govdeDonati?.phi ?? Infinity);
   const sar = etriyeSec(Math.max(Ve * 1000 / (fywd * d), awsMin), Math.min(d / 4, 8 * phiMin, 150));
-  Object.assign(e, metin, { Ve, ust: durum ?? cn(ust), alt: durum ?? cn(altAcik), surekliUst: metin.montaj, yuksekKiris, etrSar: `φ${sar.phi}/${sar.s}`, etrOrta: `φ${orta.phi}/${orta.s}`,
+  Object.assign(e, metin, { Ve, ust: durum ?? cn(ust), alt: durum ?? cn(altAcik), surekliUst: metin.montaj, yuksekKiris, etrSar: aralik(sar.phi, sar.s), etrOrta: aralik(orta.phi, orta.s),
     AsUst: ust.As, AsAlt: alt.As, sarilma: 2 * h,
     etrKul: Math.max(Ve * 1000 / (fywd * d), (Vo - Vc) * 1000 / (fywd * d)) / (2 * alan(ETR) / 50) }); // > 1: iki kollu φ10/50 yetmez
   // Boyut koşulları (TBDY 7.4.1.1)
-  madde(e, 'Gövde genişliği', b, '≥ 250 mm', b >= 250, 'TBDY 7.4.1.1(a)');
-  if (uclar.length) madde(e, 'Gövde genişliği üst sınırı', b, `≤ h + kolon genişliği = ${tr(h + dik)} mm`, b <= h + dik, 'TBDY 7.4.1.1(a)');
+  madde(e, 'Gövde genişliği', b / 10, '≥ 25 cm', b >= 250, 'TBDY 7.4.1.1(a)');
+  if (uclar.length) madde(e, 'Gövde genişliği üst sınırı', b / 10, `≤ h + kolon genişliği = ${cm(h + dik)} cm`, b <= h + dik, 'TBDY 7.4.1.1(a)');
   const hAlt = Math.max(300, 3 * tSlab, tur === 'disli' || tur === 'kaset' ? dos.h : 0);
-  madde(e, 'Kiriş yüksekliği', h, `≥ max(300; 3·t${tur === 'disli' || tur === 'kaset' ? '; diş yüksekliği' : ''}) = ${tr(hAlt)} mm`, h >= hAlt, 'TBDY 7.4.1.1(b)');
-  madde(e, 'Kiriş yüksekliği üst sınırı', h, `≤ 3,5·b = ${tr(3.5 * b)} mm`, h <= 3.5 * b + TOL, 'TBDY 7.4.1.1(b)');
-  if (ln <= TOL) madde(e, 'Net açıklık', `ℓn = ${tr(ln)} m`, 'ℓn = L − (c₁ + c₂)/2 > 0: kolon yüzleri arasında açıklık kalmalı (kolonlar bu açıklığa sığmıyor)', false, 'geometri', 2);
+  madde(e, 'Kiriş yüksekliği', h / 10, `≥ max(30; 3·t${tur === 'disli' || tur === 'kaset' ? '; diş yüksekliği' : ''}) = ${cm(hAlt)} cm`, h >= hAlt, 'TBDY 7.4.1.1(b)');
+  madde(e, 'Kiriş yüksekliği üst sınırı', h / 10, `≤ 3,5·b = ${cm(3.5 * b)} cm`, h <= 3.5 * b + TOL, 'TBDY 7.4.1.1(b)');
+  if (ln <= TOL) madde(e, 'Net açıklık', `ℓn = ${mcm(ln)} cm`, 'ℓn = L − (c₁ + c₂)/2 > 0: kolon yüzleri arasında açıklık kalmalı (kolonlar bu açıklığa sığmıyor)', false, 'geometri', 2);
   // Dayanım
   const MkU = mMax(b, ust.d, mz), MkA = mMax(b, alt.d, mz);
   madde(e, 'Mesnet momenti', e.MdMesnet, `ρ ≤ min(0,02; 0,85ρb) → M ≤ ${tr(MkU, 1)} kNm`, e.MdMesnet <= MkU, 'TBDY 7.4.2.4; TS 500 Denk. 7.4, 7.5', e.MdMesnet / MkU);
   madde(e, 'Açıklık momenti', e.MdAcik, `ρ ≤ min(0,02; 0,85ρb) → M ≤ ${tr(MkA, 1)} kNm`, e.MdAcik <= MkA, 'TBDY 7.4.2.4; TS 500 Denk. 7.4, 7.5', e.MdAcik / MkA);
-  madde(e, 'Donatı sığma', `${cn(ust)} / ${cn(alt)}`, `en çok iki sıra, net aralık ≥ ${tr(NET, 1)} mm`, sigar, 'TS 500 9.5.2');
+  madde(e, 'Donatı sığma', `${cn(ust)} / ${cn(alt)}`, `en çok iki sıra, net aralık ≥ ${cm(NET, 2)} cm`, sigar, 'TS 500 9.5.2');
   if (yuksekKiris) madde(e, 'Yüksek kiriş', 'Özel hesap gerekli', 'Gerilme dağılımı ve kesme yüksek kiriş olarak denetlenmeli', false, 'TS 500 7.3, 8.5', 2);
-  if (c.cikinti && ln > TOL && ln * 1000 < 1.5 * h - TOL) madde(e, 'Kısa çıkıntı', `ℓn = ${tr(ln)} m < 1,5·h`, 'kolon yüzünden kısa taşma, ucunda kiriş oturmuyor: yalnız kendi yükü; bitişik açıklığın mesnet üst donatısı uca dek uzatılıp kenetlenir (yorum)', true, 'TS 500 7.3, 9.1', null, true);
-  if (govdeAs > TOL && ln > TOL && !yuksekKiris) madde(e, 'Gövde donatısı', metin.govde, `iki yüzde toplam ≥ ${tr(govdeAs, 1)} mm², düşey aralık ≤ 300 mm`, !!govdeDonati,
+  if (c.cikinti && ln > TOL && ln * 1000 < 1.5 * h - TOL) madde(e, 'Kısa çıkıntı', `ℓn = ${mcm(ln)} cm < 1,5·h`, 'kolon yüzünden kısa taşma, ucunda kiriş oturmuyor: yalnız kendi yükü; bitişik açıklığın mesnet üst donatısı uca dek uzatılıp kenetlenir (yorum)', true, 'TS 500 7.3, 9.1', null, true);
+  if (govdeAs > TOL && ln > TOL && !yuksekKiris) madde(e, 'Gövde donatısı', metin.govde, `iki yüzde toplam ≥ ${cm2(govdeAs)} cm², düşey aralık ≤ 30 cm`, !!govdeDonati,
     [tbd && 'TBDY 7.4.1.1(c)', ts && 'TS 500 7.3'].filter(Boolean).join(' / '), govdeDonati ? govdeAs / (2 * govdeDonati.n * alan(govdeDonati.phi)) : null);
   const rhoK = Math.max(ust.As / (b * ust.d), alt.As / (b * alt.d)), rM = rhoMax(mz); // seçilen çubuklarla (yuvarlama sonrası)
   madde(e, 'Konan donatı oranı', `%${tr(rhoK * 100, 2)}`, `ρ ≤ min(0,02; 0,85ρb) = %${tr(rM * 100, 2)}`, rhoK <= rM + TOL, 'TBDY 7.4.2.4; TS 500 Denk. 7.4', rhoK / rM);
@@ -190,7 +191,7 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
   madde(e, 'Kesme kuvveti', e.Vd, `≤ 0,22·fcd·b·d = ${tr(Vmax, 1)} kN`, e.Vd <= Vmax, 'TS 500 8.1.5, Denk. 8.7', e.Vd / Vmax);
   const VeMax = 0.85 * b * d * Math.sqrt(mz.fck) / 1000;
   madde(e, 'Deprem kesmesi (kapasite)', Ve, `≤ 0,85·b·d·√fck = ${tr(VeMax, 1)} kN`, Ve <= VeMax, 'TBDY 7.4.5.1–7.4.5.2, Denk. 7.9–7.10', Ve / VeMax);
-  madde(e, 'Etriye', `${e.etrSar} / ${e.etrOrta}`, 'φ8/φ10, aralık ≥ 50 mm', sar.yeter && orta.yeter, 'TBDY 7.4.4; TS 500 8.1.4–8.1.6');
+  madde(e, 'Etriye', `${e.etrSar} / ${e.etrOrta}`, 'φ8/φ10, aralık ≥ 5 cm', sar.yeter && orta.yeter, 'TBDY 7.4.4; TS 500 8.1.4–8.1.6');
   // Sehim: T (iç hat) ya da L (dış hat) kesit, TS 500 6.3.6 tabla genişliği
   const lp = c.lp * L * 1000;
   const bf = dis ? Math.min(b + 0.1 * lp, b + 6 * tSlab) : Math.min(b + 0.2 * lp, b + 12 * tSlab);
@@ -198,17 +199,17 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
   const kes = { m: kesit({ bw: b, h, bf, hf: tSlab, As: AsOrtaAlt, d: alt.d }, mz.fck, mz.fctd), s1: ucKesit(ustUclar[0]), s2: ucKesit(ustUclar[1]) };
   const sh = c.sehim(kes, lnH, { duvar: e.duvar > 0 || g.dosemeDuvar, fck: mz.fck, rhoP: Math.min(ust.As, alt.As) / (b * d) * 0 });
   e.sehim = sh;
-  madde(e, 'Sehim', sh.deger, `${sh.yazi.replace(/ ≤.*/, '')} ≤ ${tr(sh.sinir, 1)} mm`, sh.deger <= sh.sinir + TOL, `TS 500 13.2, Çizelge 13.3${sh.kaynak ?? ''}`, sh.deger / sh.sinir);
+  madde(e, 'Sehim', sh.deger / 10, `${sh.yazi.replace(/ ≤.*/, '')} ≤ ${cm(sh.sinir, 2)} cm`, sh.deger <= sh.sinir + TOL, `TS 500 13.2, Çizelge 13.3${sh.kaynak ?? ''}`, sh.deger / sh.sinir);
   e.iz.push(c.izBas,
     `Düşey yük uç momentleri (kNm): sol üst ${tr(e.MdSolUst, 1)}, sol alt ${tr(e.MdSolAlt, 1)}; sağ üst ${tr(e.MdSagUst, 1)}, sağ alt ${tr(e.MdSagAlt, 1)}. Açıklık ortası üst momenti ${tr(e.MdOrtaUst, 1)} kNm.`,
     `Donatı ön hesabı: orta üst/alt ${e.orta}; sol üst/alt ilave ${e.solUstEk} / ${e.solAltEk}; sağ üst/alt ilave ${e.sagUstEk} / ${e.sagAltEk}. Mesnet alt alanı aynı mesnette üst alanın en az %50’si. Sürekli üst alan en büyük mesnet üst alanının en az %25’i (TBDY 7.4.2–7.4.3).`,
     'Çubuk adetleri ve çapları düşey yük ön hesabına aittir. İlave çubuk uzatmaları, kenetlenme, donatı bindirmeleri ve deprem momentleri kesin hesapta belirlenir.',
     `Orta bölge: max(V_d ${tr(e.Vd, 1)}; V_e ${tr(Ve, 1)}) − V_c ${tr(Vc, 1)} = ${tr(Vo - Vc, 1)} kN (V_c = 0,8·V_cr, TBDY 7.4.5.3) → ${e.etrOrta}`,
-    c.mafsal === 2 ? `V_e = V_dy + (M_pi + M_pj)/ℓn = ${tr(Vdy, 1)} + (${tr(MpU, 1)} + ${tr(MpA, 1)})/${tr(lnH)} = ${tr(Ve, 1)} kN (M_p ≈ 1,4·M_r) → sarılma bölgesi (2h = ${tr(2 * h)} mm) ${e.etrSar}`
-      : c.mafsal === 1 ? `V_e = V_dy + M_pi/ℓn = ${tr(Vdy, 1)} + ${tr(Math.max(MpU, MpA), 1)}/${tr(lnH)} = ${tr(Ve, 1)} kN: kirişe oturan uçta kolon yok, deprem momenti ve mafsal yalnız kolon ucunda (TBDY Denk. 7.9, yorum) → kolon ucunda sarılma bölgesi (2h = ${tr(2 * h)} mm) ${e.etrSar}`
-      : `V_e = V_dy = ${tr(Ve, 1)} kN: konsolun serbest ucunda mafsal oluşmaz, (M_pi + M_pj)/ℓn terimi yok (TBDY Denk. 7.9, yorum); mesnette sarılma bölgesi (2h = ${tr(2 * h)} mm) ${e.etrSar}, serbest uçta gerekmez (TBDY 7.4.4 kolon yüzü)`,
-    `Sehim: tabla ${tr(bf, 0)} mm; δ_G ${tr(sh.dG)}, δ_G+Q ${tr(sh.dGQ)} → ${tr(sh.deger)} mm${sh.iz ? `; ${sh.iz}` : ''}`);
-  if (tbd && govdeDonati) e.iz.push('Gövde çirozlarının düşeyde en çok 600 mm ve kiriş boyunca en çok 400 mm aralıkla düzenlenmesi ve gövde çubuklarının kenetlenmesi kesin detayda denetlenir (TBDY 7.4.1.1(c)).');
+    c.mafsal === 2 ? `V_e = V_dy + (M_pi + M_pj)/ℓn = ${tr(Vdy, 1)} + (${tr(MpU, 1)} + ${tr(MpA, 1)}) kNm/ℓn = ${tr(Ve, 1)} kN (ℓn = ${mcm(lnH)} cm, M_p ≈ 1,4·M_r) → sarılma bölgesi (2h = ${cm(2 * h)} cm) ${e.etrSar}`
+      : c.mafsal === 1 ? `V_e = V_dy + M_pi/ℓn = ${tr(Vdy, 1)} + ${tr(Math.max(MpU, MpA), 1)} kNm/ℓn = ${tr(Ve, 1)} kN (ℓn = ${mcm(lnH)} cm): kirişe oturan uçta kolon yok, deprem momenti ve mafsal yalnız kolon ucunda (TBDY Denk. 7.9, yorum) → kolon ucunda sarılma bölgesi (2h = ${cm(2 * h)} cm) ${e.etrSar}`
+      : `V_e = V_dy = ${tr(Ve, 1)} kN: konsolun serbest ucunda mafsal oluşmaz, (M_pi + M_pj)/ℓn terimi yok (TBDY Denk. 7.9, yorum); mesnette sarılma bölgesi (2h = ${cm(2 * h)} cm) ${e.etrSar}, serbest uçta gerekmez (TBDY 7.4.4 kolon yüzü)`,
+    `Sehim: tabla ${cm(bf)} cm; δ_G ${cm(sh.dG, 2)}, δ_G+Q ${cm(sh.dGQ, 2)} → ${cm(sh.deger, 2)} cm${sh.iz ? `; ${sh.iz}` : ''}`);
+  if (tbd && govdeDonati) e.iz.push('Gövde çirozlarının düşeyde en çok 60 cm ve kiriş boyunca en çok 40 cm aralıkla düzenlenmesi ve gövde çubuklarının kenetlenmesi kesin detayda denetlenir (TBDY 7.4.1.1(c)).');
   return sonla(e);
 }
 
@@ -292,10 +293,10 @@ export function kirisBul(ag, g, mz, dos, kolonOlcu, { perde = new Set(), hEk = n
             break;
           }
         } else { enIyi = null; bos = 0; }
-        if (adim === 59) ilet(`Kesit 60 adımda ${b}×${h} mm'ye büyütüldü (büyütme sınırı); sağlanamayan koşullar yukarıda`);
+        if (adim === 59) ilet(`Kesit 60 adımda ${cm(b)}×${cm(h)} cm'ye büyütüldü (büyütme sınırı); sağlanamayan koşullar yukarıda`);
         // Elle verilen boyut sabit: yalnız öbürü büyür (b ≤ h, h ≤ 3,5b; aşılacaksa durur, koşullar sağlanmaz kalır)
         if (hS != null ? b + 50 > hS : bS != null && h + 50 > 3.5 * bS) {
-          ilet(`Elle verilen ${hS != null ? `h = ${hS} mm ile b ≤ h` : `b = ${bS} mm ile h ≤ 3,5·b`} sınırına ulaşıldı: büyütme durdu; sağlanamayan koşullar yukarıda`);
+          ilet(`Elle verilen ${hS != null ? `h = ${cm(hS)} cm ile b ≤ h` : `b = ${cm(bS)} cm ile h ≤ 3,5·b`} sınırına ulaşıldı: büyütme durdu; sağlanamayan koşullar yukarıda`);
           break;
         }
         if (hS != null) b += 50; else if (bS != null) h += 50;
@@ -304,10 +305,10 @@ export function kirisBul(ag, g, mz, dos, kolonOlcu, { perde = new Set(), hEk = n
       if (!bilinen) onb.set(key, { b: rb, h: rh, mesaj });
       for (const e of r.kirisler) {
         if (par.uc.some(Boolean)) e.iz.push(`Perdeye saplanan ${par.uc[0] && par.uc[1] ? 'iki' : par.uc[0] ? 'sol' : 'sağ'} uç ankastre alındı (perde düzlem içinde rijit; üç moment denkleminde sıfır boylu hayali açıklık)`);
-        if (hMin > hBas && hS == null) e.iz.push(`Kolon narinliği için kiriş yüksekliği en az ${hMin} mm alındı (yanal ötelenmesi önlenmemiş çerçeve: kiriş rijitliği α'yı küçültür, k ve λ azalır; TS 500 7.6.2.2, Denk. 7.15–7.16)`);
+        if (hMin > hBas && hS == null) e.iz.push(`Kolon narinliği için kiriş yüksekliği en az ${cm(hMin)} cm alındı (yanal ötelenmesi önlenmemiş çerçeve: kiriş rijitliği α'yı küçültür, k ve λ azalır; TS 500 7.6.2.2, Denk. 7.15–7.16)`);
         if (bS != null || hS != null) {
           e.ozel = { b: bS != null, h: hS != null };
-          e.iz.push(`${hat.aks} aksı boyunca ${[bS != null && `b = ${bS}`, hS != null && `h = ${hS}`].filter(Boolean).join(', ')} mm elle verildi: araç bu boyutu büyütmedi, koşullar bu kesitle denetlendi`);
+          e.iz.push(`${hat.aks} aksı boyunca ${[bS != null && `b = ${cm(bS)}`, hS != null && `h = ${cm(hS)}`].filter(Boolean).join(', ')} cm elle verildi: araç bu boyutu büyütmedi, koşullar bu kesitle denetlendi`);
         }
       }
       kirisler.push(...r.kirisler);
@@ -608,7 +609,7 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
       if (sg.onceki && sg.onceki.imza.length === imzaK.length && sg.onceki.imza.every((x, i) => x === imzaK[i])) { if (!sg.onceki.e.gizli) kirisler.push(sg.onceki.e); continue; }
       const iz = [...sg.izTaban];
       iz.push(`${H.hat.dis ? 'Dış' : 'İç'} duvar ${par.dv.yazi} + kiriş gövdesi ${tr(par.govde)} kN/m`);
-      for (const c of sg.yonl) { const e = Math.abs(c.dx || c.dy); iz.push(`Dik kiriş ${c.aks} kolonuna yönlendirildi (eksen kırıklığı e = ${tr(e)} m, açı ${tr(Math.atan(e / sg.L) * 180 / Math.PI, 1)}°; e ≤ L/10): kiriş kolona birleşir, hesapta aks boyu ${tr(sg.L)} m (eğik boy ${tr(Math.hypot(sg.L, e), 3)} m); kesin hesapta eğik kiriş geometrisiyle`); }
+      for (const c of sg.yonl) { const e = Math.abs(c.dx || c.dy); iz.push(`Dik kiriş ${c.aks} kolonuna yönlendirildi (eksen kırıklığı e = ${mcm(e)} cm, açı ${tr(Math.atan(e / sg.L) * 180 / Math.PI, 1)}°; e ≤ L/10): kiriş kolona birleşir, hesapta aks boyu ${mcm(sg.L)} cm (eğik boy ${mcm(Math.hypot(sg.L, e))} cm); kesin hesapta eğik kiriş geometrisiyle`); }
       const kr = { ad: sg.ad, aks: sg.aks, hat: H.hi, k: sg.k0, k1: sg.k1, L: sg.L, x0: sg.x0, x1: sg.x1, p0: sg.p0, p1: sg.p1, uclar: sg.uclar, konsol: sg.konsol, birlesik: sg.birlesik, par: par.no,
         b, h, duvar, gOrt, qOrt, MdMesnet, MdSolUst, MdSagUst, MdSolAlt, MdSagAlt, MdAcik: Math.max(0, MdAcik), MdOrtaUst, Vd, maddeler: [], iz };
       kirisTasarla(kr, { yon, uc, ucPay, mafsal, surekli: sg.kpN > 1 || par.uc.some(Boolean) || !!sg.konsol, lp: sg.lpK, Vdy, cikinti: sg.cikinti,
@@ -648,9 +649,9 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
           continue;
         }
       } else { par.enIyi = null; par.bos = 0; }
-      if (adim === 59) { par.mesaj.push(`Kesit 60 adımda ${par.b}×${par.h} mm'ye büyütüldü (büyütme sınırı); sağlanamayan koşullar yukarıda`); continue; }
+      if (adim === 59) { par.mesaj.push(`Kesit 60 adımda ${cm(par.b)}×${cm(par.h)} cm'ye büyütüldü (büyütme sınırı); sağlanamayan koşullar yukarıda`); continue; }
       if (hS != null ? par.b + 50 > hS : bS != null && par.h + 50 > 3.5 * bS) {
-        par.mesaj.push(`Elle verilen ${hS != null ? `h = ${hS} mm ile b ≤ h` : `b = ${bS} mm ile h ≤ 3,5·b`} sınırına ulaşıldı: büyütme durdu; sağlanamayan koşullar yukarıda`);
+        par.mesaj.push(`Elle verilen ${hS != null ? `h = ${cm(hS)} cm ile b ≤ h` : `b = ${cm(bS)} cm ile h ≤ 3,5·b`} sınırına ulaşıldı: büyütme durdu; sağlanamayan koşullar yukarıda`);
         par.kilit = true; continue;
       }
       if (hS != null) par.b += 50; else if (bS != null) par.h += 50;
@@ -665,10 +666,10 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
   for (const e of kirisler) {
     const par = parlar[e.par], { bS, hS } = par;
     if (par.uc.some(Boolean)) e.iz.push(`Perdeye saplanan ${par.uc[0] && par.uc[1] ? 'iki' : par.uc[0] ? 'sol' : 'sağ'} uç ankastre alındı (perde düzlem içinde rijit; ızgarada perde düğümünde dönme tutulu)`);
-    if (par.hMin > hBas && hS == null) e.iz.push(`Kolon narinliği için kiriş yüksekliği en az ${par.hMin} mm alındı (yanal ötelenmesi önlenmemiş çerçeve: kiriş rijitliği α'yı küçültür, k ve λ azalır; TS 500 7.6.2.2, Denk. 7.15–7.16)`);
+    if (par.hMin > hBas && hS == null) e.iz.push(`Kolon narinliği için kiriş yüksekliği en az ${cm(par.hMin)} cm alındı (yanal ötelenmesi önlenmemiş çerçeve: kiriş rijitliği α'yı küçültür, k ve λ azalır; TS 500 7.6.2.2, Denk. 7.15–7.16)`);
     if (bS != null || hS != null) {
       e.ozel = { b: bS != null, h: hS != null };
-      e.iz.push(`${par.H.hat.aks} aksı boyunca ${[bS != null && `b = ${bS}`, hS != null && `h = ${hS}`].filter(Boolean).join(', ')} mm elle verildi: araç bu boyutu büyütmedi, koşullar bu kesitle denetlendi`);
+      e.iz.push(`${par.H.hat.aks} aksı boyunca ${[bS != null && `b = ${cm(bS)}`, hS != null && `h = ${cm(hS)}`].filter(Boolean).join(', ')} cm elle verildi: araç bu boyutu büyütmedi, koşullar bu kesitle denetlendi`);
     }
     if (!e.gecti) for (const m of par.mesaj) e.iz.push(m);
   }
@@ -701,9 +702,9 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
     const As = Fd * 1000 / mz.fyd, t = durum.get(ad);
     kesisim.push({ aks: c.aks, ad, x: c.gx, y: c.gy, Fd, As, kirisler: ks.map(e => e.ad), kacik: !!t.kacik });
     for (const e of ks) {
-      e.iz.push(`${c.aks} kesişiminde kolon yok${t.kacik ? ` (kolon ${t.yon.toUpperCase()} doğrultusunda ${tr(t.e)} m kaydı: e > L/10 = ${tr(t.L / 10)} m, dik kiriş kolona yönlendirilmedi)` : ' (kaldırıldı)'}: ` +
-        `${ks.map(x => x.ad).join(' ile ')} birbirine oturur, yük rijitlikle paylaşılır; aktarılan F_d = ${tr(Fd, 1)} kN → askı donatısı A_s ≥ F_d/f_yd = ${tr(As, 0)} mm² (TS 500 8.1.2 dolaylı mesnet: kesme mesnet yüzünde; 8.1.6 askı donatısı)`);
-      madde(e, 'Askı donatısı', `${c.aks}: ${tr(As, 0)} mm²`, `kolonsuz kesişimde F_d/f_yd (F_d = ${tr(Fd, 1)} kN), kirişe oturan kirişin yükünü üst yüze taşır`, true, 'TS 500 8.1.2, 8.1.6', null, true);
+      e.iz.push(`${c.aks} kesişiminde kolon yok${t.kacik ? ` (kolon ${t.yon.toUpperCase()} doğrultusunda ${mcm(t.e)} cm kaydı: e > L/10 = ${mcm(t.L / 10)} cm, dik kiriş kolona yönlendirilmedi)` : ' (kaldırıldı)'}: ` +
+        `${ks.map(x => x.ad).join(' ile ')} birbirine oturur, yük rijitlikle paylaşılır; aktarılan F_d = ${tr(Fd, 1)} kN → askı donatısı A_s ≥ F_d/f_yd = ${cm2(As)} cm² (TS 500 8.1.2 dolaylı mesnet: kesme mesnet yüzünde; 8.1.6 askı donatısı)`);
+      madde(e, 'Askı donatısı', `${c.aks}: ${cm2(As)} cm²`, `kolonsuz kesişimde F_d/f_yd (F_d = ${tr(Fd, 1)} kN), kirişe oturan kirişin yükünü üst yüze taşır`, true, 'TS 500 8.1.2, 8.1.6', null, true);
       sonla(e);
     }
   }
@@ -724,7 +725,7 @@ function tepe(x, y, i) {
   return Math.max(y[i], ...kok.filter(u => u >= lo && u <= hi).map(p));
 }
 function izBaslik(sg, ag, durum) {
-  const H = sg.H, ad = sg.birlesik.length > 1 ? `${sg.birlesik.join(' + ')} birleşik (açıklık ${tr(sg.L)} m)` : `açıklık ${tr(sg.L)} m`;
+  const H = sg.H, ad = sg.birlesik.length > 1 ? `${sg.birlesik.join(' + ')} birleşik (açıklık ${mcm(sg.L)} cm)` : `açıklık ${mcm(sg.L)} cm`;
   const uc = sg.uclar.map(u => ({ kolon: 'kolon', perde: 'perde', kiris: 'kirişe oturan uç (dolaylı mesnet)', serbest: 'serbest uç' })[u]).join(' – ');
   return `Izgara kiriş sistemi (kolon düzeni değişti): ${ad}; uçlar ${uc}${sg.konsol ? '; konsol: mesnette yalnız üst çekme momenti, serbest uçta moment ve mafsal yok' : ''}. ` +
     '1,4G + 1,6Q; hareketli yük her döşeme panosu için ayrı çözülüp en elverişsiz biçimde toplandı (TS 500 6.3.3). Kesişen kirişlerde düşey yer değiştirme ortak, burulma ihmal';
@@ -749,5 +750,5 @@ function izgaraSehim(sg, kes, lnH, o, { sG, sGQ, b, h, EI }) {
   const Ief = M => sg.konsol ? ief(kok, sg.konsol === 'sol' ? M.M2 : M.M1) : 0.5 * ief(kes.m, M.Mm) + 0.25 * (ief(kes.s1, M.M1) + ief(kes.s2, M.M2));
   const dG = dGg * Ig / Ief(sG), dGQ = Math.max(dG, dGQg * Ig / Ief(sGQ));
   return { ...sehimSinir({ dG, dGQ, ln: lnH * 1000, rhoP: o.rhoP, duvar: o.duvar }), kaynak: sg.konsol ? ' (konsol: mesnet kesiti I_ef, 13.2.2)' : ' (ızgara çözümü, 13.2.2)',
-    iz: `ızgara çözümünden w'' = −M/EI tümlendi (brüt ${tr(Ig / 1e9, 2)}·10⁹ mm⁴ → I_ef oranıyla)${sg.konsol ? `; konsolda ℓn = serbest boy ${tr(lnH)} m (TS 500 Çizelge 13.3, güvenli yan)` : ''}` };
+    iz: `ızgara çözümünden w'' = −M/EI tümlendi (brüt ${tr(Ig / 1e9, 2)}·10⁵ cm⁴ → I_ef oranıyla)${sg.konsol ? `; konsolda ℓn = serbest boy ${mcm(lnH)} cm (TS 500 Çizelge 13.3, güvenli yan)` : ''}` };
 }

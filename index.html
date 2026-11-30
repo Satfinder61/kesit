@@ -219,7 +219,7 @@ h1, h2 { font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
       <img src="img/zincir.webp" width="1440" height="900" loading="lazy" alt="Döşemeden temele ekranı: üstte Döşeme, Kiriş, Kolon, Temel adımları ve özetleri; solda aks ağı ve malzeme girdileri; sağda döşeme panoları, kirişler ve kolonlarla ölçülü kat planı.">
       <script>/* 3B olacaksa resim, tarayıcı istemeden kalkar (src data-src'ye: yalnız gizlemek indirmeyi her zaman önlemiyor). Açılamazsa resmeDon geri koyar. */
       { const k = document.getElementById('kurgu'), r = k.nextElementSibling; if ('IntersectionObserver' in window && 'WebGLRenderingContext' in window) { r.dataset.src = r.getAttribute('src'); r.removeAttribute('src'); r.hidden = true; k.hidden = false; } }</script>
-      <figcaption><span>Döşemeden temele: 4 · 5 · 4 m × 5 · 4,5 m aks ağı, 5 kat, kirişli plak döşeme.</span></figcaption>
+      <figcaption><span>Döşemeden temele: 400 · 500 · 400 cm × 500 · 450 cm aks ağı, 5 kat, kirişli plak döşeme.</span></figcaption>
     </figure>
   </section>
 
@@ -267,12 +267,12 @@ $('ornek').innerHTML = svg;
 // Adım başına başlık, ayrıntı ve sonuç (gerçek hesaptan)
 const enBuyuk = (l, f) => l.reduce((m, e) => f(e) > f(m) ? e : m);
 const kr = enBuyuk(r.kirisler, e => e.h), ko = enBuyuk(r.kolonlar, e => e.b * e.h);
-const bad = l => l.filter(e => !e.gecti).length;
+const bad = l => l.filter(e => !e.gecti).length, cm = v => tr(v / 10, 1); // ekranda cm (motor mm)
 const ADIM = [
-  ['Döşeme', `Kirişli plak · h = ${r.h} mm`, bad(r.dosemeler)],
-  ['Kiriş', `${r.kirisler.length} kiriş · ${kr.b} × ${kr.h} mm, ${kr.ust}`, bad(r.kirisler)],
-  ['Kolon', `${r.kolonlar.length} kolon · ${ko.b} × ${ko.h} mm, ${ko.boyuna}`, bad(r.kolonlar)],
-  ['Temel', `Radye h = ${r.radye.h} mm · taşma ${tr(a, 2)} m`, bad([r.radye, ...r.radyeSerit, ...r.radyeZimb])],
+  ['Döşeme', `Kirişli plak · h = ${cm(r.h)} cm`, bad(r.dosemeler)],
+  ['Kiriş', `${r.kirisler.length} kiriş · ${cm(kr.b)} × ${cm(kr.h)} cm, ${kr.ust}`, bad(r.kirisler)],
+  ['Kolon', `${r.kolonlar.length} kolon · ${cm(ko.b)} × ${cm(ko.h)} cm, ${ko.boyuna}`, bad(r.kolonlar)],
+  ['Temel', `Radye h = ${cm(r.radye.h)} cm · taşma ${tr(a * 100, 1)} cm`, bad([r.radye, ...r.radyeSerit, ...r.radyeZimb])],
 ];
 function goster(n) {
   for (const k of document.querySelectorAll('#ornek .kat')) {

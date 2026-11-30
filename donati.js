@@ -1,5 +1,6 @@
 // Kesit hesabı ve donatı seçimi. Birimler: mm, mm², kN, kNm, MPa.
 // Eğilme: TS 500 7.1 eşdeğer dikdörtgen basınç bloğu (0,85·fcd, a = k1·c), tek donatılı dikdörtgen kesit.
+import { aralik } from './bicim.js';
 
 export const alan = phi => Math.PI * phi * phi / 4;
 
@@ -90,4 +91,4 @@ export function etriyeSec(aswS, sMax, { caplar = CAP.etriye, kol = 2, sAlt = 50 
 }
 
 export const cubukYaz = c => `${c.n}φ${c.phi}${c.sira === 2 ? ' (2 sıra)' : ''}`;
-export const aralikYaz = c => `φ${c.phi}/${c.s}`;
+export const aralikYaz = c => aralik(c.phi, c.s); // cm: φ8/15

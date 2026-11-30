@@ -289,8 +289,8 @@ kbd { font: 400 .8125rem var(--olcu); padding: 0 .375rem; border: 1px solid var(
 <div class="kitap" id="liste-kitap" hidden>
   <form class="serit" id="ayar" autocomplete="off" aria-label="Tablo varsayılanları">
     <label class="alan">Varsayılan beton <select name="beton"></select></label>
-    <label class="alan">Varsayılan kat yüksekliği, mm <input name="H" type="text" inputmode="decimal" value="3000"></label>
-    <label class="alan">Kirişsiz döşeme açıklığı, mm <input name="kirissiz" type="text" inputmode="decimal" placeholder="kirişli ise boş"></label>
+    <label class="alan">Varsayılan kat yüksekliği, cm <input name="H" type="text" inputmode="decimal" value="300"></label>
+    <label class="alan">Kirişsiz döşeme açıklığı, cm <input name="kirissiz" type="text" inputmode="decimal" placeholder="kirişli ise boş"></label>
     <label class="secim"><input name="tutulu" type="checkbox"> Perdeler iki ucundan tutulu</label>
     <label class="secim"><input name="yuksek" type="checkbox"> Yüksek bina (BYS = 1)</label>
     <label class="secim"><input name="yalniz" type="checkbox"> Yalnız perdeli sistem (Denk. 7.14)</label>
@@ -326,12 +326,13 @@ kbd { font: 400 .8125rem var(--olcu); padding: 0 .375rem; border: 1px solid var(
 
 <script type="module">
 import { BETON, SUTUNLAR, tabloSatiri, sayiOku } from './kurallar.js';
+import { listeOku, listeMm, listeAyarMm } from './calisma.js'; // ölçüler ekranda ve kayıtta cm, kurallar.js'e mm
 
 const $ = s => document.querySelector(s);
 const tr = (x, d = 2) => x.toLocaleString('tr-TR', { maximumFractionDigits: d });
 const kacis = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const simge = s => s.replace(/N_dm/g, 'N<sub>dm</sub>').replace(/N_d\b/g, 'N<sub>d</sub>').replace(/fck/g, 'f<sub>ck</sub>').replace(/fcd/g, 'f<sub>cd</sub>');
-const birim = sinir => sinir.endsWith('mm²') ? ' mm²' : sinir.endsWith('mm') ? ' mm' : '';
+const birim = sinir => { const b = sinir.match(/[cm]m²?$/)?.[0]; return b ? ' ' + b : ''; };
 const deger = x => typeof x.deger === 'string' ? x.deger : tr(x.deger) + birim(x.sinir);
 const TUR = { kolon: 'Kolon', perde: 'Perde', gecersiz: 'Geçersiz' };
 const IKON = {
@@ -343,19 +344,19 @@ const AZAMI = 1.2;
 const HARF = 'ABCDEFGHIJKLMN';
 // [başlık, ekran okuyucu adı, genişlik px, sayı mı]; ilk 7'si girdi (SUTUNLAR sırası), kalanı sonuç.
 const SUTUN = [
-  ['Eleman', 'Eleman adı', 120], ['b <small>mm</small>', 'b, mm', 72, 1], ['h <small>mm</small>', 'h, mm', 72, 1],
-  ['H <small>mm</small>', 'Kat yüksekliği H, mm', 72, 1], ['Beton', 'Beton sınıfı', 64],
+  ['Eleman', 'Eleman adı', 120], ['b <small>cm</small>', 'b, cm', 72, 1], ['h <small>cm</small>', 'h, cm', 72, 1],
+  ['H <small>cm</small>', 'Kat yüksekliği H, cm', 72, 1], ['Beton', 'Beton sınıfı', 64],
   ['N<sub>dm</sub> <small>kN</small>', 'N dm, kN', 84, 1], ['N<sub>d</sub> <small>kN</small>', 'N d, kN', 84, 1],
-  ['Tür', '', 84], ['Oran', '', 64, 1], ['A<sub>c</sub> <small>mm²</small>', '', 96, 1], ['Belirleyici koşul', '', 172],
-  ['Kullanım', '', 112], ['Sonuç', '', 124], ['En küçük kolon', '', 116, 1],
+  ['Tür', '', 84], ['Oran', '', 64, 1], ['A<sub>c</sub> <small>cm²</small>', '', 96, 1], ['Belirleyici koşul', '', 172],
+  ['Kullanım', '', 112], ['Sonuç', '', 124], ['En küçük kolon <small>cm</small>', '', 140, 1],
 ];
 const GIRDI = SUTUNLAR.length;
 const ORNEK = [
-  ['S1', '400', '500', '', '', '876', '1262'],
-  ['S2', '300', '300', '', '', '1500', '2100'],
-  ['S3', '300', '600', '', '', '900', '1300'],
-  ['P1', '250', '1800', '', '', '2400', ''],
-  ['P2', '200', '1500', '', 'C35', '1200', ''],
+  ['S1', '40', '50', '', '', '876', '1262'],
+  ['S2', '30', '30', '', '', '1500', '2100'],
+  ['S3', '30', '60', '', '', '900', '1300'],
+  ['P1', '25', '180', '', '', '2400', ''],
+  ['P2', '20', '150', '', 'C35', '1200', ''],
 ];
 const EN_AZ = 15;
 const ANAHTAR = 'kesit.tablo.v1';
@@ -370,14 +371,16 @@ $('#harfler').innerHTML = '<th class="no"></th>' + SUTUN.map((_, j) => `<th aria
 $('#adlar').innerHTML = '<th class="no" aria-hidden="true">1</th>' + SUTUN.map(([ad, , , sayi], j) =>
   `<th scope="col" class="${[sayi && 'sayi', j === GIRDI && 'sinir-sol'].filter(Boolean).join(' ')}">${ad}</th>`).join('');
 
+// Dönüş kurallar.js birimiyle (H, kirissiz mm); ekranda /10 ile cm yazılır
 function ayarOku() {
-  const H = sayiOku(f.H.value), k = f.kirissiz.value.trim() ? sayiOku(f.kirissiz.value) : null;
+  const am = listeAyarMm({ H: f.H.value, kirissiz: f.kirissiz.value });
+  const H = sayiOku(am.H), k = am.kirissiz.trim() ? sayiOku(am.kirissiz) : null;
   f.H.setAttribute('aria-invalid', !(H > 0));
   f.kirissiz.setAttribute('aria-invalid', k !== null && !(k > 0));
   return { beton: f.beton.value, H, kirissiz: k, tutulu: f.tutulu.checked, yuksek: f.yuksek.checked, yalniz: f.yalniz.checked };
 }
-const ayarYazi = () => [`Varsayılan beton ${ayar.beton}`, `varsayılan kat yüksekliği ${ayar.H > 0 ? tr(ayar.H) + ' mm' : '—'}`,
-  ayar.kirissiz > 0 ? `kirişsiz döşeme, l = ${tr(ayar.kirissiz)} mm` : 'kirişli döşeme',
+const ayarYazi = () => [`Varsayılan beton ${ayar.beton}`, `varsayılan kat yüksekliği ${ayar.H > 0 ? tr(ayar.H / 10) + ' cm' : '—'}`,
+  ayar.kirissiz > 0 ? `kirişsiz döşeme, l = ${tr(ayar.kirissiz / 10)} cm` : 'kirişli döşeme',
   `perdeler iki ucundan tutulu: ${ayar.tutulu ? 'evet' : 'hayır'}`, `yüksek bina (BYS = 1): ${ayar.yuksek ? 'evet' : 'hayır'}`,
   `yalnız perdeli sistem (Denk. 7.14): ${ayar.yalniz ? 'evet' : 'hayır'}`].join(' · ');
 
@@ -385,7 +388,7 @@ function satirEkle(s = Array(GIRDI).fill('')) {
   const i = veri.push(s) - 1;
   govde.insertRow().innerHTML = `<th scope="row" class="no">${i + 2}</th>` +
     s.map((v, j) => `<td${j === 0 || j === 4 ? ' class="metin"' : ''}><input size="1" value="${kacis(v)}" aria-label="${SUTUN[j][1]}"` +
-      `${j === 0 ? ' maxlength="60"' : j === 4 ? ` placeholder="${ayar.beton}"` : ` inputmode="decimal"${j === 3 && ayar.H > 0 ? ` placeholder="${tr(ayar.H)}"` : ''}`} spellcheck="false" autocomplete="off"></td>`).join('') +
+      `${j === 0 ? ' maxlength="60"' : j === 4 ? ` placeholder="${ayar.beton}"` : ` inputmode="decimal"${j === 3 && ayar.H > 0 ? ` placeholder="${tr(ayar.H / 10)}"` : ''}`} spellcheck="false" autocomplete="off"></td>`).join('') +
     SUTUN.slice(GIRDI).map((s, k) => `<td class="cikti${s[3] ? ' sayi' : ''}${k === 0 ? ' sinir-sol' : ''}" tabindex="-1"></td>`).join('');
   guncelle(i);
 }
@@ -397,14 +400,14 @@ function ciktilar(s, v) {
   if (!s) return ['', '', '', '', '', '', ''];
   if (!s.r) return ['<span class="soluk">—</span>', '', '', `<span class="soluk">${simge(Object.values(s.hata)[0])}</span>`, '', sonucYaz(false, 'Giriş hatası'), ''];
   const { r, oneri } = s, k = r.belirleyici?.kullanim;
-  return [TUR[r.tur], tr(r.oran, 3), tr(r.Ac), belirleyen(r).ad,
+  return [TUR[r.tur], tr(r.oran, 3), tr(r.Ac / 100), belirleyen(r).ad,
     k == null ? '' : `<i style="width:${Math.min(k, AZAMI) / AZAMI * 100}%"></i><span>%${Math.round(k * 100)}</span>`,
     sonucYaz(r.gecti, r.gecti ? 'Uygun' : 'Uygun değil'),
-    oneri ? `${oneri.b} × ${oneri.h}` : `<span class="soluk">${r.tur === 'perde' ? '—' : !v[6].trim() ? 'N<sub>d</sub> girin' : 'perde düşünün'}</span>`];
+    oneri ? `${tr(oneri.b / 10)} × ${tr(oneri.h / 10)}` : `<span class="soluk">${r.tur === 'perde' ? '—' : !v[6].trim() ? 'N<sub>d</sub> girin' : 'perde düşünün'}</span>`];
 }
 
 function guncelle(i) {
-  const s = sonuc[i] = tabloSatiri(veri[i], ayar), satir = govde.rows[i];
+  const s = sonuc[i] = tabloSatiri(listeMm(veri[i]), ayar), satir = govde.rows[i];
   satir.classList.toggle('bos', !s);
   SUTUNLAR.forEach((k, j) => {
     const el = satir.cells[j + 1].firstChild, h = s?.hata[k];
@@ -421,7 +424,7 @@ function formul(i, j) {
   const s = sonuc[i], v = veri[i][j];
   if (j < GIRDI) {
     const k = SUTUNLAR[j], h = s?.hata[k];
-    const yer = !v.trim() && (k === 'H' && ayar.H > 0 ? `= ${tr(ayar.H)} <span class="soluk">(varsayılan)</span>` : k === 'beton' ? `= ${ayar.beton} <span class="soluk">(varsayılan)</span>` : '');
+    const yer = !v.trim() && (k === 'H' && ayar.H > 0 ? `= ${tr(ayar.H / 10)} <span class="soluk">(varsayılan)</span>` : k === 'beton' ? `= ${ayar.beton} <span class="soluk">(varsayılan)</span>` : '');
     return (yer || kacis(v)) + (h ? ` <span class="hata-yazi">· ${simge(h)}</span>` : '');
   }
   if (!s) return '';
@@ -430,11 +433,11 @@ function formul(i, j) {
   const yaz = x => `${x.ad}: ${deger(x)}, ${simge(x.sinir)} · ${x.kaynak}${x.kullanim != null ? ` · kullanım %${Math.round(x.kullanim * 100)}` : ''}`;
   switch (j - GIRDI) {
     case 0: case 1: return `uzun / kısa = ${r.maddeler.find(x => typeof x.deger === 'string').deger} → kolon ≤ 1,5 · perde ≥ 6 <span class="soluk">(1 Mart kararnamesi, TBDY 7.6.1.2)</span>`;
-    case 2: return `A<sub>c</sub> = ${tr(r.kisa)} × ${tr(r.uzun)} = ${tr(r.Ac)} mm²`;
+    case 2: return `A<sub>c</sub> = ${tr(r.kisa / 10)} × ${tr(r.uzun / 10)} = ${tr(r.Ac / 100)} cm²`;
     case 3: case 4: return yaz(m);
     case 5: return r.gecti ? `${r.maddeler.length} koşulun tümü sağlanıyor` : 'Sağlamayan: ' + r.maddeler.filter(x => !x.gecti).map(yaz).join(' | ');
     default: return oneri
-      ? `En küçük kolon ${oneri.b} × ${oneri.h} mm: A<sub>c</sub> ${tr(oneri.Ac)} ≥ ${tr(Math.ceil(oneri.Agerek))} mm² · kısa kenar ≥ 300 · oran ≤ 1,5 · 50 mm adım`
+      ? `En küçük kolon ${tr(oneri.b / 10)} × ${tr(oneri.h / 10)} cm: A<sub>c</sub> ${tr(oneri.Ac / 100)} ≥ ${tr(Math.ceil(oneri.Agerek) / 100)} cm² · kısa kenar ≥ 30 cm · oran ≤ 1,5 · 5 cm adım`
       : r.tur === 'perde' ? 'Perdede kolon önerisi yapılmaz' : !veri[i][6].trim() ? 'Öneri için N<sub>d</sub> girin' : 'Oranı 1,5\'i aşmayan kolon bu yükü taşımıyor; perde düşünün';
   }
 }
@@ -457,7 +460,7 @@ function aktif(i, j) {
   $('#formul').innerHTML = formul(i, j);
   const s = sonuc[i], ad = veri[i][0].trim();
   $('#ayrinti-baslik').textContent = `Satır ${i + 2}${ad ? ' · ' + ad : ''} · koşullar`;
-  $('#ayrinti-not').textContent = s?.r ? `${TUR[s.r.tur]} · ${s.sinif} · H ${tr(s.H)} mm` : '';
+  $('#ayrinti-not').textContent = s?.r ? `${TUR[s.r.tur]} · ${s.sinif} · H ${tr(s.H / 10)} cm` : '';
   $('#ayrinti').innerHTML = maddeTablosu(s);
 }
 
@@ -476,13 +479,13 @@ function durum() {
 }
 
 const kaydet = () => {
-  try { localStorage.setItem(ANAHTAR, JSON.stringify({ veri, ayar: { beton: f.beton.value, H: f.H.value, kirissiz: f.kirissiz.value, tutulu: f.tutulu.checked, yuksek: f.yuksek.checked, yalniz: f.yalniz.checked } })); } catch {}
+  try { localStorage.setItem(ANAHTAR, JSON.stringify({ birim: 'cm', veri, ayar: { beton: f.beton.value, H: f.H.value, kirissiz: f.kirissiz.value, tutulu: f.tutulu.checked, yuksek: f.yuksek.checked, yalniz: f.yalniz.checked } })); } catch {}
 };
 function yukle() {
   try {
-    const k = JSON.parse(localStorage.getItem(ANAHTAR));
-    if (!Array.isArray(k?.veri)) return ORNEK.map(s => [...s]);
-    const a = k.ayar ?? {};
+    const k = listeOku(JSON.parse(localStorage.getItem(ANAHTAR))); // birim: 'cm' yoksa eski mm kaydı cm'ye çevrilir
+    if (!k) return ORNEK.map(s => [...s]);
+    const a = k.ayar;
     if (a.beton in BETON) f.beton.value = a.beton;
     for (const x of ['H', 'kirissiz']) if (typeof a[x] === 'string') f[x].value = a[x].slice(0, 20);
     for (const x of ['tutulu', 'yuksek', 'yalniz']) f[x].checked = a[x] === true;
@@ -544,7 +547,7 @@ f.addEventListener('submit', e => e.preventDefault());
 f.addEventListener('input', () => {
   ayar = ayarOku();
   for (const r of govde.rows) {
-    r.cells[4].firstChild.placeholder = ayar.H > 0 ? tr(ayar.H) : '';
+    r.cells[4].firstChild.placeholder = ayar.H > 0 ? tr(ayar.H / 10) : '';
     r.cells[5].firstChild.placeholder = ayar.beton;
   }
   veri.forEach((_, i) => guncelle(i)); durum(); aktif(secili.i, secili.j); kaydet();

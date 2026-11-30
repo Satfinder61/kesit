@@ -11,8 +11,9 @@ const tip = (M, t, k) => M.elemanlar.filter(e => e.tip === t && (k == null || e.
 
 // Çubuk yazısı
 assert.deepEqual(cubukOku('6φ14'), { n: 6, phi: 14, s: null });
-assert.deepEqual(cubukOku('φ10/80'), { n: 1, phi: 10, s: 80 });
-assert.deepEqual(cubukOku('tabla φ8/250'), { n: 1, phi: 8, s: 250 });
+assert.deepEqual(cubukOku('φ10/8'), { n: 1, phi: 10, s: 80 }); // aralık ekranda cm, mm döner
+assert.deepEqual(cubukOku('tabla φ8/25'), { n: 1, phi: 8, s: 250 });
+assert.deepEqual(cubukOku('φ8/12,5'), { n: 1, phi: 8, s: 125 });
 assert.deepEqual(cubukOku('2φ14 / 2φ14'), { n: 2, phi: 14, s: null });
 assert.deepEqual(cubukOku('3φ14/yüz (b, kare)'), { n: 3, phi: 14, s: null });
 assert.equal(cubukOku(0), null); assert.equal(cubukOku('—'), null);
@@ -65,7 +66,7 @@ assert.equal(cubukOku(0), null); assert.equal(cubukOku('—'), null);
 
 // Katlı: farklı kat yükseklikleri, her kat kendi ölçüsü; perde ve kaset döşeme (tabla + diş)
 {
-  const { r, g } = hesap({ kat: '3', katYukseklikleri: '3000 3200 3400', dosemeTuru: 'kaset', perdeler: '4/A–B' }), M = binaModeli(r, g);
+  const { r, g } = hesap({ kat: '3', katYukseklikleri: '300 320 340', dosemeTuru: 'kaset', perdeler: '4/A–B' }), M = binaModeli(r, g);
   assert.ok(M.katli);
   M.z.forEach((z, i) => yakin(z, [0, 3, 6.2, 9.6][i]));
   for (const k of [1, 2, 3]) {
@@ -85,7 +86,7 @@ assert.equal(cubukOku(0), null); assert.equal(cubukOku('—'), null);
 
 // Kolon düzeni: kaldırılan çizilmez, kaydırılan yeni yerinde; köşe kolonu kalkınca konsol kiriş
 {
-  const { r, g } = hesap({ kolonDuzen: '2B kaldırıldı; 3A X +0,40 m' }), M = binaModeli(r, g);
+  const { r, g } = hesap({ kolonDuzen: '2B kaldırıldı; 3A X +40 cm' }), M = binaModeli(r, g);
   const sil = r.ag.kolonlar.find(c => c.aks === '2B'), kay = r.ag.kolonlar.find(c => c.aks === '3A');
   assert.ok(!tip(M, 'kolon').some(e => e.ad === sil.ad));
   yakin(tip(M, 'kolon', 1).find(e => e.ad === kay.ad).kutular[0].c[0], r.ag.xs[2] + 0.4);
@@ -111,7 +112,7 @@ assert.equal(cubukOku(0), null); assert.equal(cubukOku('—'), null);
 // Gözden geçirmede bulunanlar: sıfır etriye aralığı ('φ10/0', kısa açıklık) döngüyü kilitlemez; birleşim bölgesi etrBirlesim aralığıyla;
 // diş üst donatısı adedi yazıdaki kadar
 {
-  const { r, g } = hesap({ ax: '1 12', kat: '5' }), M = binaModeli(r, g);
+  const { r, g } = hesap({ ax: '100 1200', kat: '5' }), M = binaModeli(r, g);
   assert.ok(r.kirisler.some(e => /\/0\b/.test(e.etrSar + e.etrOrta)), 'örnekte sıfır aralıklı kiriş var');
   for (const el of M.elemanlar) assert.ok(donatiCubuklari(el).length < 4000, el.ad);
 }

@@ -3,12 +3,14 @@
 import { perdeOku, perdeAciklik, perdeBirlestir, perdeYaz } from './perde.js';
 import { tr, simge, HARF, TUR_AD, ALANLAR, ANAHTAR, SECENEK, SAYFALAR, kitapKur, sekmeOk, girdiYaz, kullanimNot, tabloHtml, girdiOzet, durumYukle, excelIndir, aksKaymaSiniri, yerlesimKaydir, kolonDuzenDegistir, girdiOku } from './calisma.js';
 import { projeAdi } from './projeler.js';
-import { kolonDuzenOku, kolonKaymaSiniri, isaretli, uzunAciklikYazi } from './kolonduzen.js';
+import { kolonDuzenOku, kolonKaymaSiniri, uzunAciklikYazi } from './kolonduzen.js';
 import { girdiDenetle } from './zincir.js';
 
 const $ = s => document.querySelector(s);
 const f = $('#f');
-const olc = x => x.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const olc = x => (x * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 }); // plan ölçüsü: m → cm
+const cm = v => tr(v / 10, 1), mcm = (v, d = 1) => tr(v * 100, d); // ekranda cm (kesit mm, plan m)
+const isaretliCm = v => Math.abs(v) < 5e-5 ? '0' : `${v > 0 ? '+' : '−'}${tr(Math.abs(v) * 100, 1)}`; // kaydırma m → işaretli cm
 const PLAN_BASLIK = { doseme: 'Kat planı · döşeme', kiris: 'Kat planı · kirişler', kolon: 'Kat planı · kolonlar ve perdeler', temel: 'Temel planı · radye' };
 const FORM = { katSayisi: 'kat', gKaplama: 'g', perdeBoyOzel: 'perdeler' };
 const ISARET = { dosemeDuvar: 'duvar', yanalTutulu: 'tutulu' }; // onay kutusu → durum alanı
@@ -136,8 +138,8 @@ function ozetCiz() {
     const bad = K.gorunur().filter(s => s.adim === a && !s.yuk).flatMap(s => s.dizi(sonuc)).filter(e => !e.gecti).length;
     const yok = a === 'kiris' && sonuc.tur === 'kirissiz';
     const elle = x => x ? ' (elle)' : ''; // hücreye yazılan değer
-    el.textContent = (a === 'doseme' ? `${TUR_AD[sonuc.tur]} h = ${sonuc.h} mm${elle(sonuc.dosemeler[0]?.ozel?.h)}` : yok ? 'kirişsiz döşeme: kiriş yok'
-      : a === 'kiris' ? `${sonuc.kirisler.length} kiriş` : a === 'kolon' ? `${sonuc.kolonlar.length} kolon${sonuc.perdeler.length ? `, ${sonuc.perdeler.length} perde` : ''}` : `radye h = ${sonuc.radye.h} mm${elle(sonuc.radye.ozel?.h)}`)
+    el.textContent = (a === 'doseme' ? `${TUR_AD[sonuc.tur]} h = ${cm(sonuc.h)} cm${elle(sonuc.dosemeler[0]?.ozel?.h)}` : yok ? 'kirişsiz döşeme: kiriş yok'
+      : a === 'kiris' ? `${sonuc.kirisler.length} kiriş` : a === 'kolon' ? `${sonuc.kolonlar.length} kolon${sonuc.perdeler.length ? `, ${sonuc.perdeler.length} perde` : ''}` : `radye h = ${cm(sonuc.radye.h)} cm${elle(sonuc.radye.ozel?.h)}`)
       + (yok ? '' : ` · ${bad ? bad + ' uygun değil' : 'tümü uygun'}`);
     el.classList.toggle('degil', bad > 0);
   }
@@ -175,7 +177,7 @@ function planCiz() {
   if (adim === 'temel') {
     const rd = sonuc.radye;
     h += `<rect class="temel${durum(rd, ['radye'])}" data-ad="Radye" x="${X(-a)}" y="${Y(Hh + a)}" width="${(W + 2 * a) * s}" height="${(Hh + 2 * a) * s}"/>`;
-    h += `<text class="etiket" x="${X(-a)}" y="${Y(-a) + 16}">Radye h = ${rd.h} mm · ${tr(rd.Bx)} × ${tr(rd.By)} m</text>`;
+    h += `<text class="etiket" x="${X(-a)}" y="${Y(-a) + 16}">Radye h = ${cm(rd.h)} cm · ${mcm(rd.Bx)} × ${mcm(rd.By)} cm</text>`;
   }
   // Döşemeler: dişli = diş çizgileri, kaset = ızgara, plak = 45° yük çizgileri ya da tek doğrultu oku
   const ic = mm(sonuc.kirisler[0]?.b ?? 0, 0) / 2 + 1;
@@ -195,7 +197,7 @@ function planCiz() {
       h += x1 - x0 >= y0 - y1 ? `<path class="kirk5" d="M${x0} ${y0}L${x0 + aa} ${cy}L${x0} ${y1}M${x0 + aa} ${cy}H${x1 - aa}M${x1} ${y0}L${x1 - aa} ${cy}L${x1} ${y1}"/>`
         : `<path class="kirk5" d="M${x0} ${y0}L${cx} ${y0 - aa}L${x1} ${y0}M${cx} ${y0 - aa}V${y1 + aa}M${x0} ${y1}L${cx} ${y1 + aa}L${x1} ${y1}"/>`;
     }
-    h += `<text class="etiket" x="${cx}" y="${cy - 4}" text-anchor="middle">${d.ad}</text><text class="alt-etiket" x="${cx}" y="${cy + 9}" text-anchor="middle">h ${tr(d.h, 0)}</text>`;
+    h += `<text class="etiket" x="${cx}" y="${cy - 4}" text-anchor="middle">${d.ad}</text><text class="alt-etiket" x="${cx}" y="${cy + 9}" text-anchor="middle">h ${cm(d.h)}</text>`;
   }
   for (const k of sonuc.kirisler) {
     const hat = ag.hatlar[k.hat], bw = mm(k.b);
@@ -208,8 +210,8 @@ function planCiz() {
       const [ax, ay, bx, by] = [X(k.p0[0]), Y(k.p0[1]), X(k.p1[0]), Y(k.p1[1])], l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l * bw / 2, ny = (bx - ax) / l * bw / 2;
       h += `<polygon class="kiris${k.konsol ? ' konsol' : ''}${durum(k, ['kiris'])}" data-ad="${k.ad}" points="${[[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]].map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}">${baslik || `<title>${k.ad} · ${k.aks} · kaydırılan kolona yönlendirildi</title>`}</polygon>`;
     } else h += `<rect class="kiris${k.konsol ? ' konsol' : ''}${durum(k, ['kiris'])}" data-ad="${k.ad}" ${r(cx, cy, w, hh)}>${baslik}</rect>`;
-    if (adim === 'kiris') h += hat.yon === 'x' ? `<text class="alt-etiket" x="${cx}" y="${cy - bw / 2 - 4}" text-anchor="middle">${k.ad} ${k.b}×${k.h}</text>`
-      : `<text class="alt-etiket" x="${cx + bw / 2 + 10}" y="${cy}" text-anchor="middle" transform="rotate(-90 ${cx + bw / 2 + 10} ${cy})">${k.ad} ${k.b}×${k.h}</text>`;
+    if (adim === 'kiris') h += hat.yon === 'x' ? `<text class="alt-etiket" x="${cx}" y="${cy - bw / 2 - 4}" text-anchor="middle">${k.ad} ${cm(k.b)}×${cm(k.h)}</text>`
+      : `<text class="alt-etiket" x="${cx + bw / 2 + 10}" y="${cy}" text-anchor="middle" transform="rotate(-90 ${cx + bw / 2 + 10} ${cy})">${k.ad} ${cm(k.b)}×${cm(k.h)}</text>`;
   }
   // Perdeler: aks boyunca gerçek toplam uzunlukta taralı dikdörtgen; Perde satırına (P), temelde radye perde satırına (RP) bağlanır
   h += '<defs>' + ['tarama', 'tarama-k'].map(id => `<pattern id="${id}" class="tarama${id.endsWith('k') ? ' k' : ''}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5"/><line x1="0" y1="0" x2="0" y2="5"/></pattern>`).join('') + '</defs>';
@@ -217,7 +219,7 @@ function planCiz() {
     const hat = ag.hatlar[p.hi], t = mm(p.bw, 6), boy = p.lw / 1000 * s, ad = adim === 'temel' ? 'R' + p.ad : p.ad;
     const [cx, cy, w, hh] = hat.yon === 'x' ? [(X(ag.xs[p.k0]) + X(ag.xs[p.k1 + 1])) / 2, Y(ag.ys[hat.no]), boy, t] : [X(ag.xs[hat.no]), (Y(ag.ys[p.k0]) + Y(ag.ys[p.k1 + 1])) / 2, t, boy];
     const kotu = adim === 'temel' ? durum(sonuc.radyePerde.find(x => x.perde === p.ad), ['radye']) : durum(p, ['perde', 'kolon']);
-    h += `<rect class="perde${kotu}" data-ad="${ad}" ${r(cx, cy, w, hh)}><title>${ad} · uzunluk ${tr(p.lw, 3)} mm${p.kismi ? ' · kısmi perde' : ''}</title></rect>`;
+    h += `<rect class="perde${kotu}" data-ad="${ad}" ${r(cx, cy, w, hh)}><title>${ad} · uzunluk ${tr(p.lw / 10, 2)} cm${p.kismi ? ' · kısmi perde' : ''}</title></rect>`;
     if (adim === 'doseme') continue;
     const yazi = `${ad}${adim === 'kolon' ? ` · ${p.bw}` : ''}`;
     h += hat.yon === 'x' ? `<text class="etiket" x="${cx}" y="${cy - t / 2 - 5}" text-anchor="middle">${yazi}</text>`
@@ -227,25 +229,25 @@ function planCiz() {
     if (!(p.L > 0)) continue;
     const t = mm(p.bw, 6), boy = p.L * s, orta = (p.bas + p.son) / 2;
     const [cx, cy, w, hh] = p.yon === 'x' ? [X(orta), Y(ag.ys[p.no]), boy, t] : [X(ag.xs[p.no]), Y(orta), t, boy];
-    h += `<rect class="subasman${durum(p, ['subasman'])}" data-ad="${p.ad}" ${r(cx, cy, w, hh)}><title>${p.ad} · su basman · net boy ${tr(p.L, 3)} m</title></rect>`;
+    h += `<rect class="subasman${durum(p, ['subasman'])}" data-ad="${p.ad}" ${r(cx, cy, w, hh)}><title>${p.ad} · su basman · net boy ${mcm(p.L)} cm</title></rect>`;
     h += `<text class="etiket" x="${p.yon === 'x' ? cx : cx + t / 2 + 7}" y="${p.yon === 'x' ? cy - t / 2 - 5 : cy}" text-anchor="${p.yon === 'x' ? 'middle' : 'start'}">${p.ad}</text>`;
   }
   // Kolonlar: temelde radye zımbalama satırına (T), kirişsiz döşemede döşeme zımbalama satırına (Z) bağlanır
   const zimbOnek = adim === 'temel' ? 'T' : adim === 'doseme' && sonuc.tur === 'kirissiz' ? 'Z' : null;
   // Kolon düzeni: kaydırılan kolondan aks kesişimine ince kesikli çizgi ve kayma yazısı (kolon gerçek yerinde çizilir)
   for (const c of ag.kolonlar) if (!c.sil && (c.dx || c.dy)) {
-    const d = c.dx || c.dy, yz = `${c.dx ? 'X' : 'Y'} ${isaretli(d)}`;
-    h += `<path class="kayma" d="M${X(c.gx).toFixed(1)} ${Y(c.gy).toFixed(1)}L${X(c.x).toFixed(1)} ${Y(c.y).toFixed(1)}"/><circle class="kayma-ucu" cx="${X(c.gx).toFixed(1)}" cy="${Y(c.gy).toFixed(1)}" r="1.8"><title>${c.aks}: ${yz} m (aks kesişiminden)</title></circle>`;
+    const d = c.dx || c.dy, yz = `${c.dx ? 'X' : 'Y'} ${isaretliCm(d)}`;
+    h += `<path class="kayma" d="M${X(c.gx).toFixed(1)} ${Y(c.gy).toFixed(1)}L${X(c.x).toFixed(1)} ${Y(c.y).toFixed(1)}"/><circle class="kayma-ucu" cx="${X(c.gx).toFixed(1)}" cy="${Y(c.gy).toFixed(1)}" r="1.8"><title>${c.aks}: ${yz} cm (aks kesişiminden)</title></circle>`;
   }
   for (const c of sonuc.kolonlar) {
     const k = ag.kolonlar.find(x => x.ad === c.ad), w = mm(c.b, 6), hh = mm(c.h, 6);
     const ad = zimbOnek ? c.ad.replace('S', zimbOnek) : c.ad;
     const z = zimbOnek === 'T' ? sonuc.radyeZimb.find(t => t.ad === ad) : zimbOnek === 'Z' ? sonuc.zimbD.find(t => t.ad === ad) : c;
-    const kay = k.dx || k.dy ? `${k.dx ? 'X' : 'Y'} ${isaretli(k.dx || k.dy)}` : ''; // kaydırılan kolon: kayma yazısı ölçü satırında
-    h += `<rect class="kolon${durum(z, ['kolon', 'radyeZ', 'zimbD'])}" data-ad="${ad}" ${r(X(k.x), Y(k.y), w, hh)}>${kay ? `<title>${ad} · ${k.aks} · ${kay} m kaydırıldı</title>` : ''}</rect>`;
+    const kay = k.dx || k.dy ? `${k.dx ? 'X' : 'Y'} ${isaretliCm(k.dx || k.dy)}` : ''; // kaydırılan kolon: kayma yazısı ölçü satırında
+    h += `<rect class="kolon${durum(z, ['kolon', 'radyeZ', 'zimbD'])}" data-ad="${ad}" ${r(X(k.x), Y(k.y), w, hh)}>${kay ? `<title>${ad} · ${k.aks} · ${kay} cm kaydırıldı</title>` : ''}</rect>`;
     if (adim === 'kolon' || adim === 'temel') h += `<text class="etiket" x="${X(k.x) + w / 2 + 4}" y="${Y(k.y) - hh / 2 - 4}">${ad}</text>`;
     // Dar planda (telefon) kayma yazısı komşu etiketlerle çakışır: yalnız geniş ölçekte; kesikli çizgi ve ipucu her zaman var
-    if (adim === 'kolon') h += `<text class="alt-etiket" x="${X(k.x) + w / 2 + 4}" y="${Y(k.y) + hh / 2 + 12}">${c.b}×${c.h}${kay && s >= 36 ? ` · ${kay}` : ''}</text>`;
+    if (adim === 'kolon') h += `<text class="alt-etiket" x="${X(k.x) + w / 2 + 4}" y="${Y(k.y) + hh / 2 + 12}">${cm(c.b)}×${cm(c.h)}${kay && s >= 36 ? ` · ${kay}` : ''}</text>`;
   }
   // Kaldırılan kolon: aks kesişiminde soluk kesikli kare ve × (yerleşim kipinde seçilir, Geri al); kolonsuz kesişim: küçük halka
   for (const c of ag.kolonlar) if (c.sil) {
@@ -254,7 +256,7 @@ function planCiz() {
     if (adim === 'kolon') h += `<text class="alt-etiket" x="${X(c.x) + w / 2 + 4}" y="${Y(c.y) - w / 2 - 4}">${c.aks} ×</text>`;
   }
   if (adim !== 'temel') for (const k of sonuc.duzen?.kesisim ?? [])
-    h += `<circle class="kesisim" cx="${X(k.x).toFixed(1)}" cy="${Y(k.y).toFixed(1)}" r="${k.kacik ? 4 : (mm(300, 6) / 2 + 3).toFixed(1)}"><title>${k.aks}: kolonsuz kesişim · ${k.kirisler.join(' – ')} birbirine oturur · F_d ${tr(k.Fd, 1)} kN, askı donatısı ≥ ${tr(k.As, 0)} mm²</title></circle>`;
+    h += `<circle class="kesisim" cx="${X(k.x).toFixed(1)}" cy="${Y(k.y).toFixed(1)}" r="${k.kacik ? 4 : (mm(300, 6) / 2 + 3).toFixed(1)}"><title>${k.aks}: kolonsuz kesişim · ${k.kirisler.join(' – ')} birbirine oturur · F_d ${tr(k.Fd, 1)} kN, askı donatısı ≥ ${tr(k.As / 100, 2)} cm²</title></circle>`;
   // Perde ekle/kaldır kipi: her açıklıkta tıklanır hedef (kirişsizde de); perdeli açıklık tıklanınca kaldırılır
   if (perdeMod || subasmanMod) {
     const alan = subasmanMod ? 'subasman' : 'perdeler';
@@ -351,7 +353,7 @@ function yerlesimCiz() {
   $('#yerlesim-uygula').disabled = !akslar.length;
   const bilgi = akslar.map(([alan, i]) => {
     const [alt, ust] = aksKaymaSiniri(r.ag[alan], i), x = alan === 'ax';
-    return `${x ? 'X' : 'Y'} (${x ? i + 1 : HARF[i]} aksı) ${tr(alt, 6)} … ${tr(ust, 6)} m`;
+    return `${x ? 'X' : 'Y'} (${x ? i + 1 : HARF[i]} aksı) ${mcm(alt)} … ${mcm(ust)} cm`;
   }).join(' · ');
   const yazi = bilgi ? `${bilgi}. Pozitif X sağa, pozitif Y yukarı.` : 'Yerleşimi düzenlemek için geçerli bir aks ağı gir.';
   const el = $('#yerlesim-bilgi');
@@ -366,21 +368,21 @@ function tekKolonCiz() {
   if (!kolonMu) return;
   const duzen = kolonDuzenOku(K.d.form.kolonDuzen).duzen, o = duzen[c.aks] ?? {}, kirissiz = r.tur === 'kirissiz';
   const imza = JSON.stringify([ad, o]);
-  if (tekImza !== imza) { kolonD.dx.value = tr(o.dx ?? 0, 3); kolonD.dy.value = tr(o.dy ?? 0, 3); tekImza = imza; }
+  if (tekImza !== imza) { kolonD.dx.value = mcm(o.dx ?? 0); kolonD.dy.value = mcm(o.dy ?? 0); tekImza = imza; }
   for (const x of ['kolon-dx-alan', 'kolon-dy-alan', 'kolon-kaydir']) $('#' + x).hidden = !!o.sil;
   $('#kolon-sil').hidden = !!o.sil; $('#kolon-sil').disabled = kirissiz;
   $('#kolon-sil').title = kirissiz ? 'Kirişsiz döşemede kolon kaldırılamaz (TS 500 11.4.4: düzenli kolon ağı)' : '';
   $('#kolon-geri').hidden = !(o.sil || o.dx || o.dy);
-  const sn = kolonKaymaSiniri(girdiOku(K.d), c.aks, duzen), ara = ([a, b]) => `${isaretli(a)} … ${isaretli(b)}`;
+  const sn = kolonKaymaSiniri(girdiOku(K.d), c.aks, duzen), ara = ([a, b]) => `${isaretliCm(a)} … ${isaretliCm(b)}`;
   const yazi = o.sil ? `${c.aks} kaldırıldı (bütün katlarda): kirişler ızgara olarak çözülüyor, komşu açıklıklar birleşti${c.i === 0 || c.j === 0 || c.i === r.ag.nx || c.j === r.ag.ny ? ', uçta konsol ya da kirişe oturan kiriş oluştu' : ''}.`
-    : `${c.aks}: yalnız bir doğrultuda, X ${ara(sn.x)} m ya da Y ${ara(sn.y)} m (komşu kolonlara eksenden eksene en az 1 m)` +
-      (kirissiz ? `; kirişsizde en çok ±${tr(sn.kirissiz, 2)} m (TS 500 11.4.4.2(d)), kaldırma yok.` : `. Dik kiriş kolona yönlendirilir: X kaydırmasında en çok ±${tr(sn.yon.x, 2)} m, Y kaydırmasında ±${tr(sn.yon.y, 2)} m (komşu dik açıklığın 1/10'u); daha fazlasında kolona birleşmez, öbür kirişe oturur.`);
+    : `${c.aks}: yalnız bir doğrultuda, X ${ara(sn.x)} cm ya da Y ${ara(sn.y)} cm (komşu kolonların arasında)` +
+      (kirissiz ? `; kirişsizde en çok ±${mcm(sn.kirissiz)} cm (TS 500 11.4.4.2(d)), kaldırma yok.` : `. Dik kiriş kolona yönlendirilir: X kaydırmasında en çok ±${mcm(sn.yon.x)} cm, Y kaydırmasında ±${mcm(sn.yon.y)} cm (komşu dik açıklığın 1/10'u); daha fazlasında kolona birleşmez, öbür kirişe oturur.`);
   const el = $('#kolon-bilgi'); if (el.textContent !== yazi) el.textContent = yazi;
   // Uzun açıklık uyarısı: bu kolonun kaldırılmasıyla oluşan uzun birleşik açıklık ya da konsol (sonuçtan; bilgi, denetim değil)
   const uyari = o.sil && c.sil ? (r.duzen?.uzun ?? []).filter(u => u.sil.includes(c.aks)).map(u => uzunAciklikYazi(u, c.aks)).join('\n') : ''; // her kiriş ayrı satır
   const ue = $('#kolon-uyari'); ue.hidden = !uyari; if (ue.textContent !== uyari) ue.textContent = uyari;
 }
-const sayiOkuM = v => { const t = v.trim().replace(/[−–]/g, '-') || '0'; return /^[+-]?(?:\d+(?:[.,]\d{1,3})?|[.,]\d{1,3})$/.test(t) ? Number(t.replace(',', '.')) : NaN; };
+const sayiOkuM = v => { const t = v.trim().replace(/[−–]/g, '-') || '0'; return /^[+-]?(?:\d+(?:[.,]\d)?|[.,]\d)$/.test(t) ? Number(t.replace(',', '.')) / 100 : NaN; }; // cm yazılır, m döner
 async function kolonUygula(deger, odak) { // denetim eşzamanlı (girdiDenetle, ucuz); ileti hesap gelince
   K.bekleyeni();
   const c = K.sonuc?.ag.kolonlar.find(x => x.ad === yerlesimEleman.value); if (!c) return;
@@ -391,7 +393,7 @@ async function kolonUygula(deger, odak) { // denetim eşzamanlı (girdiDenetle, 
 }
 function kolonKaydir() {
   const dx = sayiOkuM(kolonD.dx.value), dy = sayiOkuM(kolonD.dy.value);
-  if (!Number.isFinite(dx) || !Number.isFinite(dy)) { const a = Number.isFinite(dx) ? 'dy' : 'dx'; yerlesimHata(`${a === 'dx' ? 'X' : 'Y'} kaydırmasını metre cinsinden, en çok üç ondalık basamakla gir (ör. 0,40).`, a); kolonD[a].focus(); return; }
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) { const a = Number.isFinite(dx) ? 'dy' : 'dx'; yerlesimHata(`${a === 'dx' ? 'X' : 'Y'} kaydırmasını cm cinsinden, en çok bir ondalık basamakla gir (ör. 40).`, a); kolonD[a].focus(); return; }
   kolonUygula(dx || dy ? { ...(dx ? { dx } : {}), ...(dy ? { dy } : {}) } : null, dx ? 'dx' : 'dy');
 }
 $('#kolon-kaydir').addEventListener('click', kolonKaydir);

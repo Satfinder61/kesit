@@ -2,7 +2,7 @@
 // Öncelik: 1 Mart kararnamesi > TBDY 2018 > TS 500. TS 500 ile TBDY çakışırsa TBDY esas;
 // çakışmayan TS 500 koşulları (ör. Denk. 7.7) ayrıca uygulanır.
 // Birimler: boyut mm, kuvvet kN, alan m², yük kN/m², fck MPa (N/mm²).
-import { bicim } from './bicim.js';
+import { bicim, cm, cm2 } from './bicim.js';
 
 export const KOLON_ORAN_MAX = 1.5; // 1 Mart kararnamesi (TBDY Bölüm 7'de üst sınır yok; 17.4.1.1'deki ≤ 2 yalnız Bölüm 17 tasarımında)
 export const PERDE_ORAN_MIN = 6;   // TBDY 7.6.1.2 (TS 500 12.2'deki 7 yerine)
@@ -62,7 +62,7 @@ export function duvarYuku(tur, elle, hNet) {
   const d = DUVAR[tur];
   if (!d) return { w: elle, yazi: `${tr(elle)} kN/m (elle)` };
   const w = d.q * Math.max(0, hNet) / 1000;
-  return { w, yazi: `${d.ad} ${tr(d.q)} kN/m² × ${tr(Math.max(0, hNet), 0)} mm = ${tr(w)} kN/m` };
+  return { w, yazi: `${d.ad} ${tr(d.q)} kN/m² × ${cm(Math.max(0, hNet))} cm = ${tr(w)} kN/m` };
 }
 
 // TS 498 Çizelge 8: taşınan kat sayısına göre hareketli yük azaltma değeri β (1..12 kat; 12 üstü son değer).
@@ -123,23 +123,23 @@ export function kontrol({ b, h, fck, Ndm, Nd, katYuksekligi = 3000, ikiUcTutulu 
   }
   const kisa = Math.min(b, h), uzun = Math.max(b, h), Ac = kisa * uzun;
   const { tur, oran } = sinifla(b, h);
-  const oranYazi = `${tr(uzun)}/${tr(kisa)} = ${tr(oran, 4)}`;
+  const oranYazi = `${cm(uzun)}/${cm(kisa)} = ${tr(oran, 4)}`;
   const m = [];
   // kullanim: gerekli/mevcut (≤ 1 sağlar); gösterge en büyüğünü (belirleyici koşulu) gösterir.
   const madde = (ad, deger, sinir, gecti, kaynak, kullanim = null) => m.push({ ad, deger, sinir, gecti, kaynak, kullanim });
 
   if (tur === 'kolon') {
-    madde('Kısa kenar', kisa, `≥ ${KOLON_KISA_MIN} mm`, kisa >= KOLON_KISA_MIN, 'TBDY 7.3.1.1, 7.7.1', KOLON_KISA_MIN / kisa);
+    madde('Kısa kenar', kisa / 10, `≥ ${cm(KOLON_KISA_MIN)} cm`, kisa >= KOLON_KISA_MIN, 'TBDY 7.3.1.1, 7.7.1', KOLON_KISA_MIN / kisa);
     if (kirissizAciklik > 0) {
       const cMin = Math.ceil(Math.max(KOLON_KISA_MIN, kirissizAciklik / 20) - TOL);
-      madde('Kirişsiz döşeme kolon genişliği', kisa, `≥ max(300, l/20) = ${tr(cMin)} mm`, kisa >= cMin, 'TS 500 11.4.2', cMin / kisa);
+      madde('Kirişsiz döşeme kolon genişliği', kisa / 10, `≥ max(30, l/20) = ${cm(cMin)} cm`, kisa >= cMin, 'TS 500 11.4.2', cMin / kisa);
     }
     madde('Uzun/kısa oranı', oranYazi, `≤ ${tr(KOLON_ORAN_MAX)}`, true, '1 Mart kararnamesi', oran / KOLON_ORAN_MAX);
     const A1 = gerekliAlan(Ndm, fck, 40);
-    madde('Brüt kesit alanı', Ac, `≥ N_dm/(0,40·fck) = ${tr(Math.ceil(A1))} mm²`, Ac >= A1, 'TBDY 7.3.1.2, 7.7.1', A1 / Ac);
+    madde('Brüt kesit alanı', Ac / 100, `≥ N_dm/(0,40·fck) = ${cm2(Math.ceil(A1))} cm²`, Ac >= A1, 'TBDY 7.3.1.2, 7.7.1', A1 / Ac);
     if (!yok(Nd)) {
       const A2 = gerekliAlan(Nd, fck, 60); // 0,9·fcd = 0,9·fck/1,5 (TS 500 Denk. 6.2, γmc = 1,5)
-      madde('Eksenel sınır (TS 500)', Ac, `≥ N_d/(0,9·fcd) = ${tr(Math.ceil(A2))} mm²`, Ac >= A2, 'TS 500 7.4.1 Denk. 7.7', A2 / Ac);
+      madde('Eksenel sınır (TS 500)', Ac / 100, `≥ N_d/(0,9·fcd) = ${cm2(Math.ceil(A2))} cm²`, Ac >= A2, 'TS 500 7.4.1 Denk. 7.7', A2 / Ac);
     }
   } else if (tur === 'perde') {
     madde('Uzun kenar/kalınlık', oranYazi, `≥ ${PERDE_ORAN_MIN}`, true, 'TBDY 7.6.1.2, 7.10', PERDE_ORAN_MIN / oran);
@@ -150,9 +150,9 @@ export function kontrol({ b, h, fck, Ndm, Nd, katYuksekligi = 3000, ikiUcTutulu 
     const tAlt = yuksekBina ? PERDE_T_YUKSEK : yalniz ? PERDE_T_YALNIZ : PERDE_T_MIN;
     const tMin = Math.ceil(Math.max(tAlt, katYuksekligi / (yalniz || ikiUcTutulu ? 20 : 16), uzun / 30) - TOL);
     const tKaynak = [yuksekBina && 'TBDY 13.1.6', yalniz ? 'TBDY 7.6.1.3, 7.6.1.2(b)' : ikiUcTutulu ? 'TBDY 7.6.1.2(b),(c)' : 'TBDY 7.6.1.2(a),(b)'].filter(Boolean).join(', ').replace(/, TBDY /g, ', ');
-    madde('Perde kalınlığı', kisa, `≥ ${tr(tMin)} mm`, kisa >= tMin, tKaynak, tMin / kisa);
+    madde('Perde kalınlığı', kisa / 10, `≥ ${cm(tMin)} cm`, kisa >= tMin, tKaynak, tMin / kisa);
     const A1 = gerekliAlan(Ndm, fck, 35);
-    madde('Net kesit alanı', Ac, `≥ N_dm/(0,35·fck) = ${tr(Math.ceil(A1))} mm²`, Ac >= A1, 'TBDY 7.6.1.1, 7.10', A1 / Ac);
+    madde('Net kesit alanı', Ac / 100, `≥ N_dm/(0,35·fck) = ${cm2(Math.ceil(A1))} cm²`, Ac >= A1, 'TBDY 7.6.1.1, 7.10', A1 / Ac);
   } else {
     madde('Uzun/kısa oranı', oranYazi,
       `kolon için ≤ ${tr(KOLON_ORAN_MAX)}, perde için ≥ ${PERDE_ORAN_MIN}`, false,
@@ -205,14 +205,14 @@ export function tabloSatiri(s, ayar) {
   const sinif = 'C' + (betonS || ayar.beton).toUpperCase().replace(/^C/, '');
   const fck = BETON[sinif];
   const hata = {};
-  if (!pozitif(b)) hata.b = 'b sayı ve > 0 mm olmalı';
-  if (!pozitif(h)) hata.h = 'h sayı ve > 0 mm olmalı';
-  if (!pozitif(H)) hata.H = 'Kat yüksekliği > 0 mm olmalı';
+  if (!pozitif(b)) hata.b = 'b sayı ve > 0 cm olmalı';
+  if (!pozitif(h)) hata.h = 'h sayı ve > 0 cm olmalı';
+  if (!pozitif(H)) hata.H = 'Kat yüksekliği > 0 cm olmalı';
   if (!fck) hata.beton = 'Beton C25 … C50 olmalı (TBDY 7.2.5.1)';
   if (!Number.isFinite(Ndm)) hata.Ndm = 'N_dm gerekli, ≥ 0 kN';
   if (Nd !== null && !Number.isFinite(Nd)) hata.Nd = 'N_d sayı ve ≥ 0 kN olmalı';
   if (Nd === null && !hata.b && !hata.h && sinifla(b, h).tur === 'kolon') hata.Nd = 'Kolonda N_d gerekli (TS 500 Denk. 7.7)';
-  if (ayar.kirissiz !== null && !pozitif(ayar.kirissiz)) hata.kirissiz = 'Kirişsiz döşeme açıklığı > 0 mm olmalı';
+  if (ayar.kirissiz !== null && !pozitif(ayar.kirissiz)) hata.kirissiz = 'Kirişsiz döşeme açıklığı > 0 cm olmalı';
   if (Object.keys(hata).length) return { hata, sinif, H };
   const r = kontrol({ b, h, fck, Ndm, Nd, katYuksekligi: H, ikiUcTutulu: ayar.tutulu, yuksekBina: ayar.yuksek,
     yalnizPerde: ayar.yalniz, kirissizAciklik: ayar.kirissiz });

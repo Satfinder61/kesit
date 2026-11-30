@@ -8,6 +8,7 @@ const tr = (x, d = 2) => x.toLocaleString('tr-TR', { maximumFractionDigits: d })
 const n = k => f[k].valueAsNumber;                  // boş alan NaN olur, 0 değil
 const nd = () => f.Nd.value === '' ? null : n('Nd');
 const kirissiz = () => f.kirissiz.value === '' ? null : n('kirissiz');
+const mm = cm => Math.round(cm * 1e4) / 1e3; // ekranda ölçüler cm, kurallar.js mm ister (kayan nokta artığı atılır)
 const ADLAR = { b: 'kısa kenar', h: 'uzun kenar', H: 'kat yüksekliği', kirissiz: 'kirişsiz döşeme açıklığı', Ndm: 'N_dm', Nd: 'N_d' };
 const TUR = { kolon: 'Kolon', perde: 'Perde', gecersiz: 'Geçersiz' };
 const KULLANIM = { konut: 'konut, büro', atolye: 'atölye, mağaza', depo: 'azaltma yok' };
@@ -73,11 +74,11 @@ function kesitCiz(g) {
     const hw = g.kisa * oran * s;
     return `<g class="sinir" opacity="${op}" style="color:var(--turuncu)">
       <rect x="${x0}" y="${y0}" width="${hw}" height="${h}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="6 5"/>
-      ${olcuYatay(x0, x0 + hw, y0 - 22 - i * 24, y0, `${ad} · ${tr(g.kisa, 0)} = ${tr(g.kisa * oran, 0)}`, '', true)}
+      ${olcuYatay(x0, x0 + hw, y0 - 22 - i * 24, y0, `${ad} · ${tr(g.kisa, 1)} = ${tr(g.kisa * oran, 1)}`, '', true)}
     </g>`;
   }).join('');
   $('#kesit').innerHTML = `
-    <desc id="kesit-aciklama">${tr(g.uzun, 0)} × ${tr(g.kisa, 0)} mm kesit</desc>
+    <desc id="kesit-aciklama">${tr(g.uzun, 1)} × ${tr(g.kisa, 1)} cm kesit</desc>
     <defs><pattern id="beton-tarama" width="26" height="26" patternUnits="userSpaceOnUse">
       <g fill="currentColor" opacity=".42"><circle cx="3" cy="4" r=".9"/><circle cx="14" cy="9" r=".7"/><circle cx="21" cy="3" r=".8"/><circle cx="8" cy="17" r=".8"/><circle cx="19" cy="20" r=".7"/><circle cx="24" cy="13" r=".6"/><circle cx="11" cy="24" r=".6"/><circle cx="2" cy="21" r=".5"/></g>
       <g fill="none" stroke="currentColor" stroke-width=".8" opacity=".38"><path d="M16 14l4-1-1.5 3.5z"/><path d="M4 9l3.5 1-3 2.5z"/><path d="M13 19.5l3 2.5-4 .5z"/><path d="M22 6l2.5 2-3 1z"/></g>
@@ -85,12 +86,12 @@ function kesitCiz(g) {
     ${hayalet}
     <rect class="kesit-cizgi" x="${x0}" y="${y0}" width="${w}" height="${h}" fill="url(#beton-tarama)" stroke="currentColor" stroke-width="1.6"/>
     <path d="M${x0 - 14} ${cy}H${x0 + w + 14}M${cx} ${y0 - 10}V${y0 + h + 14}" stroke="currentColor" stroke-width=".8" stroke-dasharray="14 4 2 4" opacity=".5"/>
-    ${olcuYatay(x0, x0 + w, y0 + h + 26, y0 + h, tr(g.uzun, 0))}
-    ${olcuDikey(x0 - 28, y0, y0 + h, x0, tr(g.kisa, 0))}`;
+    ${olcuYatay(x0, x0 + w, y0 + h + 26, y0 + h, tr(g.uzun, 1))}
+    ${olcuDikey(x0 - 28, y0, y0 + h, x0, tr(g.kisa, 1))}`;
 }
 
 function kesitGuncelle(r) {
-  const k = r.kisa, u = r.uzun;
+  const k = r.kisa / 10, u = r.uzun / 10; // mm → cm
   const o15 = r.tur === 'perde' ? 0 : 1, o6 = r.tur === 'kolon' ? 0 : 1;
   const ext = Math.max(u, o15 ? k * KOLON_ORAN_MAX : 0, o6 ? k * PERDE_ORAN_MIN : 0);
   const hedef = { uzun: u, kisa: k, ext, o15, o6 };
@@ -173,17 +174,17 @@ function antetVeRapor(r) {
     ['Beton', f.beton.value],
     ['N<sub>dm</sub>', Number.isFinite(n('Ndm')) ? `<span class="olcu">${tr(n('Ndm'))}</span> kN` : '—'],
     ['N<sub>d</sub>', ndv == null || !Number.isFinite(ndv) ? '—' : `<span class="olcu">${tr(ndv)}</span> kN`],
-    ['Birim · ölçek', 'mm · uydurmalı'],
+    ['Birim · ölçek', 'cm · uydurmalı'],
     ['Tarih', TARIH],
   ], $('#kunye'));
   const olc = (v, b) => `<span class="olcu">${tr(v)}</span> ${b}`;
-  const mm = k => Number.isFinite(n(k)) ? olc(n(k), 'mm') : '—';
+  const cm = k => Number.isFinite(n(k)) ? olc(n(k), 'cm') : '—';
   kunyeCiz([
-    ['Kısa kenar', mm('b')], ['Uzun kenar', mm('h')], ['Kat yüksekliği', mm('H')],
+    ['Kısa kenar', cm('b')], ['Uzun kenar', cm('h')], ['Kat yüksekliği', cm('H')],
     ['İki ucu perdeyle tutulu', f.tutulu.checked ? 'Evet' : 'Hayır'],
     ['Yüksek bina (BYS = 1)', f.yuksek.checked ? 'Evet' : 'Hayır'],
     ['Yalnız perdeli, Denk. 7.14', f.yalniz.checked ? 'Evet (mühendis beyanı)' : 'Hayır'],
-    ['Kirişsiz döşeme açıklığı', kirissiz() ? olc(kirissiz(), 'mm') : 'kirişli'],
+    ['Kirişsiz döşeme açıklığı', kirissiz() ? olc(kirissiz(), 'cm') : 'kirişli'],
     ['Beton', f.beton.value],
     ['N<sub>dm</sub> (G+Q+E)', Number.isFinite(n('Ndm')) ? olc(n('Ndm'), 'kN') : '—'],
     ['N<sub>d</sub> (1,4G+1,6Q)', ndv == null ? 'girilmedi, TS 500 Denk. 7.7 atlandı' : olc(ndv, 'kN')],
@@ -197,7 +198,7 @@ function antetVeRapor(r) {
 
 // ── Koşullar tablosu ve öneri
 const simge = s => s.replace(/N_dm/g, 'N<sub>dm</sub>').replace(/N_d\b/g, 'N<sub>d</sub>').replace(/fck/g, 'f<sub>ck</sub>').replace(/fcd/g, 'f<sub>cd</sub>');
-const birim = sinir => sinir.endsWith('mm²') ? ' mm²' : sinir.endsWith('mm') ? ' mm' : '';
+const birim = sinir => { const b = sinir.match(/[cm]m²?$/)?.[0]; return b ? ' ' + b : ''; };
 function maddelerCiz(r) {
   $('#maddeler').innerHTML = `<table class="tablo">
     <thead><tr><th scope="col">Koşul</th><th scope="col">Değer</th><th scope="col">Sınır</th><th scope="col">Kaynak</th><th scope="col">Kullanım</th><th scope="col"><span class="gizli">Sonuç</span></th></tr></thead>
@@ -215,12 +216,13 @@ function maddelerCiz(r) {
 }
 
 function oneriCiz(fck) {
-  const o = kolonOner({ fck, Ndm: n('Ndm'), Nd: nd(), kirissizAciklik: kirissiz() });
+  const o = kolonOner({ fck, Ndm: n('Ndm'), Nd: nd(), kirissizAciklik: kirissiz() && mm(kirissiz()) });
   if (!o) { $('#oneri').innerHTML = '<p>Bu yük için oranı 1,5\'i aşmayan bir kolon yetmiyor; perde düşünün.</p>'; return; }
-  const ayni = Math.min(n('b'), n('h')) === o.b && Math.max(n('b'), n('h')) === o.h;
-  $('#oneri').innerHTML = `<p>Bu yük için en küçük kolon: <b class="olcu">${o.b} × ${o.h} mm</b> · gerekli alan <span class="olcu">${tr(Math.ceil(o.Agerek))} mm²</span></p>` +
+  const b = o.b / 10, h = o.h / 10; // mm → cm
+  const ayni = Math.min(n('b'), n('h')) === b && Math.max(n('b'), n('h')) === h;
+  $('#oneri').innerHTML = `<p>Bu yük için en küçük kolon: <b class="olcu">${tr(b)} × ${tr(h)} cm</b> · gerekli alan <span class="olcu">${tr(Math.ceil(o.Agerek) / 100)} cm²</span></p>` +
     (ayni ? '' : `<button class="dugme" type="button" id="uygula">Bu kesiti uygula</button>`);
-  $('#uygula')?.addEventListener('click', () => { f.b.value = o.b; f.h.value = o.h; ciz(); });
+  $('#uygula')?.addEventListener('click', () => { f.b.value = b; f.h.value = h; ciz(); });
 }
 
 // ── 3B görünüm (three.js yalnızca sekme açılınca yüklenir)
@@ -255,8 +257,8 @@ function ciz() {
     return;
   }
   const fck = BETON[f.beton.value];
-  const r = kontrol({ b: n('b'), h: n('h'), fck, Ndm: n('Ndm'), Nd: nd(), katYuksekligi: n('H'), ikiUcTutulu: f.tutulu.checked,
-    yuksekBina: f.yuksek.checked, yalnizPerde: f.yalniz.checked, kirissizAciklik: kirissiz() });
+  const r = kontrol({ b: mm(n('b')), h: mm(n('h')), fck, Ndm: n('Ndm'), Nd: nd(), katYuksekligi: mm(n('H')), ikiUcTutulu: f.tutulu.checked,
+    yuksekBina: f.yuksek.checked, yalnizPerde: f.yalniz.checked, kirissizAciklik: kirissiz() && mm(kirissiz()) });
   $('#tur').textContent = TUR[r.tur];
   $('#durum').className = `durum ${r.gecti ? 'uygun' : 'degil'}`;
   $('#durum').innerHTML = `${IKON[r.gecti ? 'uygun' : 'degil']}${r.gecti ? 'Uygun' : 'Uygun değil'}`;
@@ -267,7 +269,7 @@ function ciz() {
   canlandir('cetvel', eski, r.oran, 260, cetvelCiz);
   oneriCiz(fck);
   antetVeRapor(r);
-  sonGeometri = { kisa: r.kisa, uzun: r.uzun, H: n('H'), gecti: r.gecti };
+  sonGeometri = { kisa: r.kisa, uzun: r.uzun, H: mm(n('H')), gecti: r.gecti }; // uc.js mm
   if (uc && !$('#uc').hidden) uc.guncelle(sonGeometri);
 }
 

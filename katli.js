@@ -11,7 +11,7 @@ import { katKirissiz, katSeritRijitligi } from './katli-kirissiz.js';
 import { EC } from './sehim.js';
 import { kolonDuzenOku, kolonDuzenUygula, duzenSonuc, duzenKolonMadde } from './kolonduzen.js';
 import { kolonPay } from './doseme.js';
-import { bicim } from './bicim.js';
+import { bicim, cm, aralik } from './bicim.js';
 
 const fmt = (n, d = 1) => bicim(n, d); // bicim.js: biçimleyici ve sonuç önbellekte
 const madde = (e, ad, deger, sinir, gecti, kaynak, kullanim = null) => e.maddeler.push({ ad, deger, sinir, gecti, kaynak, kullanim, uyari: false });
@@ -25,7 +25,7 @@ const buyut = ({ b, h }) => b <= h ? { b: b + 50, h } : { b, h: h + 50 };
 // Katların yalnız doğrulanmış düşey yükleri kullanılır. Deprem etkileri kesin hesapta denetlenir.
 export function katliHesap(g, mz) {
   if (!Array.isArray(g.katYukseklikleri) || g.katYukseklikleri.length !== g.katSayisi || !g.katYukseklikleri.every(h => Number.isFinite(h) && h >= 2000 && h <= 8000))
-    throw new RangeError('Her kat için 2.000–8.000 mm arası bir yükseklik girilmeli');
+    throw new RangeError('Her kat için 200–800 cm arası bir yükseklik girilmeli');
   const perde = perdeOku(g.perdeler);
   if (!['plak', 'disli', 'kaset', 'kirissiz'].includes(g.dosemeTuru) || perde.hata.length)
     throw new RangeError('Katlı hesap için geçerli perde ve döşeme türü girilmeli');
@@ -178,18 +178,18 @@ export function katliHesap(g, mz) {
       e = { ad: c.ad, aks: c.aks, i: c.i, j: c.j, b, h, NG: G2, NQ: Q, Nd: Nd2, Ndm: Ndm2, Nk: G2 + Q, ozel: sabit, tur: r.tur,
         maddeler: [...r.maddeler], iz: [`${k + 1}. kat: G = ${fmt(G2)} kN, βQ = ${fmt(Q)} kN; üst kat yükleri ve gerçek kat öz ağırlıkları biriktirildi.`] };
       madde(e, 'Boyuna donatı', bd ? `${bd.cubuk.n}φ${bd.cubuk.phi}` : 'yetmez', 'e_min ve her komşu düğüm için güçlü kolon', !!bd, 'TBDY 7.3.2, 7.3.5');
-      if (H[k] <= beamH) madde(e, 'Net kolon yüksekliği', H[k] - beamH, '> 0 mm', false, 'geometri');
+      if (H[k] <= beamH) madde(e, 'Net kolon yüksekliği', (H[k] - beamH) / 10, '> 0 cm', false, 'geometri');
       const narOk = nar.every(x => x.lamMax <= 100 && x.durMax <= 1 && Number.isFinite(x.beta));
       madde(e, 'Narinlik', `λ X ${fmt(nar[0].lamMax)} / Y ${fmt(nar[1].lamMax)}`, 'λ ≤ 100; kat duraylılığı sağlanmalı', narOk, 'TS 500 7.6', Math.max(...nar.map(x => Math.max(x.lamMax / 100, x.durMax, Number.isFinite(x.beta) ? 0 : 2))));
-      madde(e, 'Etriye', et && !et.nGerek ? `φ${et.phi}/${et.sSar} · φ${et.phi}/${et.sOrta}` : 'yetmez', 'sarılma ve orta bölge', !!et && !et.nGerek && et.kesme, 'TBDY 7.3.4');
+      madde(e, 'Etriye', et && !et.nGerek ? `${aralik(et.phi, et.sSar)} · ${aralik(et.phi, et.sOrta)}` : 'yetmez', 'sarılma ve orta bölge', !!et && !et.nGerek && et.kesme, 'TBDY 7.3.4');
       const brl = birlesim(k, c, b, h, false), belirleyen = brl.reduce((a, x) => !a || x.Ve / x.Vmax > a.Ve / a.Vmax ? x : a, null);
       if (belirleyen) madde(e, 'Birleşim kesmesi', belirleyen.Ve,
         `≤ ${fmt(belirleyen.Vmax)} kN (${belirleyen.kat}. düğüm, ${belirleyen.yon.toUpperCase()}, ${belirleyen.kus ? 'kuşatılmış' : 'kuşatılmamış'})`,
         brl.every(x => x.Ve <= x.Vmax + 1e-9), 'TBDY 7.5.1–7.5.2, Denk. 7.11–7.13', belirleyen.Ve / belirleyen.Vmax);
       if (belirleyen && et && !et.nGerek) {
         const kus = brl.every(x => x.kus), oran = kus ? 0.4 : 0.6, limit = kus ? 150 : 100;
-        e.etrBirlesim = `φ${et.phi}/${Math.floor(Math.min(limit, et.sSar / oran) / 10) * 10}`;
-        madde(e, 'Birleşim etriyesi', e.etrBirlesim, `sarılma etriyesinin ≥ %${oran * 100}'ı, aynı kollarla; s ≤ ${limit} mm`, true, 'TBDY 7.5.2.3');
+        e.etrBirlesim = aralik(et.phi, Math.floor(Math.min(limit, et.sSar / oran) / 10) * 10);
+        madde(e, 'Birleşim etriyesi', e.etrBirlesim, `sarılma etriyesinin ≥ %${oran * 100}'ı, aynı kollarla; s ≤ ${cm(limit)} cm`, true, 'TBDY 7.5.2.3');
       }
       if (kes) {
         Object.assign(e, { VeX: kes.VeX, VeY: kes.VeY });
@@ -203,8 +203,8 @@ export function katliHesap(g, mz) {
       if (bd && et && !et.nGerek) Object.assign(e, { boyuna: `${bd.cubuk.n}φ${bd.cubuk.phi}`, nb: bd.nb, nh: bd.nh,
         boyunaMajor: `${b <= h ? bd.nb : bd.nh}φ${bd.cubuk.phi}/yüz${b === h ? ' (b, kare)' : ' (kısa yüz)'}`,
         boyunaMinor: `${b <= h ? bd.nh : bd.nb}φ${bd.cubuk.phi}/yüz${b === h ? ' (h, kare)' : ' (uzun yüz)'}`,
-        etrSar: `φ${et.phi}/${et.sSar}`, etrOrta: `φ${et.phi}/${et.sOrta}`, kol: `${et.kx}×${et.ky}` });
-      if (kes) e.iz.push(`Kapasite kesmesi: N-M zarfının beton ve tüm boyuna çubuklar için moment üst sınırıyla X ${fmt(kes.VeX)} / Y ${fmt(kes.VeY)} kN; net boy ${fmt(H[k] - beamH)} mm. Depremli minimum eksenel kuvvet bilinmediğinden sarılmada V_c = 0.`);
+        etrSar: aralik(et.phi, et.sSar), etrOrta: aralik(et.phi, et.sOrta), kol: `${et.kx}×${et.ky}` });
+      if (kes) e.iz.push(`Kapasite kesmesi: N-M zarfının beton ve tüm boyuna çubuklar için moment üst sınırıyla X ${fmt(kes.VeX)} / Y ${fmt(kes.VeY)} kN; net boy ${cm(H[k] - beamH)} cm. Depremli minimum eksenel kuvvet bilinmediğinden sarılmada V_c = 0.`);
       if (bd && et && !et.nGerek) e.iz.push('Majör/minör bir yüzdeki çubukları gösterir; köşe çubukları iki yüzün sayımında ortak, toplamda tektir.');
       e.narinlik = nar; sonla(e);
       const kontrolEdilen = e.maddeler.every(m => m.gecti || m.uyari);

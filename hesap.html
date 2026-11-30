@@ -329,16 +329,16 @@ details.yardim .satir { margin-top: .875rem; }
       <legend>Kesit</legend>
       <label class="alan">Eleman adı <input name="eleman" type="text" maxlength="60" placeholder="isteğe bağlı, ör. S12 · A blok zemin"></label>
       <div class="satir">
-        <label class="alan">Kısa kenar <span class="kutu"><input name="b" type="number" inputmode="decimal" min="10" step="10" value="400" required><span>mm</span></span></label>
-        <label class="alan">Uzun kenar <span class="kutu"><input name="h" type="number" inputmode="decimal" min="10" step="10" value="500" required><span>mm</span></span></label>
-        <label class="alan tam">Kat yüksekliği <span class="kutu"><input name="H" type="number" inputmode="decimal" min="10" step="10" value="3000" required><span>mm</span></span></label>
+        <label class="alan">Kısa kenar <span class="kutu"><input name="b" type="number" inputmode="decimal" min="1" step="1" value="40" required><span>cm</span></span></label>
+        <label class="alan">Uzun kenar <span class="kutu"><input name="h" type="number" inputmode="decimal" min="1" step="1" value="50" required><span>cm</span></span></label>
+        <label class="alan tam">Kat yüksekliği <span class="kutu"><input name="H" type="number" inputmode="decimal" min="1" step="1" value="300" required><span>cm</span></span></label>
       </div>
       <label class="secim"><input name="tutulu" type="checkbox"> Perde iki ucundan perdeyle tutulu</label>
       <label class="secim"><input name="yuksek" type="checkbox"> Yüksek bina (BYS = 1)</label>
-      <p class="ipucu">H<sub>N</sub> &gt; 70 m (DTS 1–2), &gt; 91 m (DTS 3), &gt; 105 m (DTS 4); perde ≥ 300 mm (TBDY 13.1.6).</p>
+      <p class="ipucu">H<sub>N</sub> &gt; 70 m (DTS 1–2), &gt; 91 m (DTS 3), &gt; 105 m (DTS 4); perde ≥ 30 cm (TBDY 13.1.6).</p>
       <label class="secim"><input name="yalniz" type="checkbox"> Yalnız perdeli sistem, Denk. 7.14 sağlanıyor</label>
-      <p class="ipucu">ΣA<sub>g</sub>/ΣA<sub>p</sub> ≥ 0,002 ve V<sub>t</sub>/ΣA<sub>g</sub> ≤ 0,5·f<sub>ctd</sub>; perde ≥ 200 mm (TBDY 7.6.1.3). Kat yüksekliğine binanın en yüksek katını girin.</p>
-      <label class="alan">Kirişsiz döşeme açıklığı <span class="kutu"><input name="kirissiz" type="number" inputmode="decimal" min="0" step="100" placeholder="kirişli ise boş"><span>mm</span></span></label>
+      <p class="ipucu">ΣA<sub>g</sub>/ΣA<sub>p</sub> ≥ 0,002 ve V<sub>t</sub>/ΣA<sub>g</sub> ≤ 0,5·f<sub>ctd</sub>; perde ≥ 20 cm (TBDY 7.6.1.3). Kat yüksekliğine binanın en yüksek katını girin.</p>
+      <label class="alan">Kirişsiz döşeme açıklığı <span class="kutu"><input name="kirissiz" type="number" inputmode="decimal" min="0" step="10" placeholder="kirişli ise boş"><span>cm</span></span></label>
     </fieldset>
 
     <fieldset class="grup">
@@ -432,14 +432,14 @@ details.yardim .satir { margin-top: .875rem; }
       <tbody>
         <tr><td>Kolon uzun / kısa kenar</td><td class="olcu">≤ 1,5</td><td class="kaynak">1 Mart kararnamesi (TBDY Bölüm 7'de üst sınır yok; 17.4.1.1'deki ≤ 2 yalnız Bölüm 17 tasarımında)</td></tr>
         <tr><td>Perde tanımı, uzun kenar / kalınlık</td><td class="olcu">≥ 6</td><td class="kaynak">TBDY 4.5.3.2, 7.6.1.2 (TS 500 12.2'deki 7 yerine)</td></tr>
-        <tr><td>Kolon kısa kenarı</td><td class="olcu">≥ 300 mm</td><td class="kaynak">TBDY 7.3.1.1, 7.7.1 (TS 500'deki 250 yerine)</td></tr>
-        <tr><td>Kirişsiz döşemede kolon genişliği</td><td class="olcu">≥ max(300, l/20)</td><td class="kaynak">TS 500 11.4.2 · l: eksen açıklığı</td></tr>
+        <tr><td>Kolon kısa kenarı</td><td class="olcu">≥ 30 cm</td><td class="kaynak">TBDY 7.3.1.1, 7.7.1 (TS 500'deki 250 yerine)</td></tr>
+        <tr><td>Kirişsiz döşemede kolon genişliği</td><td class="olcu">≥ max(30, l/20) cm</td><td class="kaynak">TS 500 11.4.2 · l: eksen açıklığı</td></tr>
         <tr><td>Kolon brüt kesit alanı</td><td class="olcu">A<sub>c</sub> ≥ N<sub>dm</sub> / (0,40 · f<sub>ck</sub>)</td><td class="kaynak">TBDY 7.3.1.2, 7.7.1 (sınırlı süneklikte de)</td></tr>
         <tr><td>Kolon eksenel sınırı</td><td class="olcu">A<sub>c</sub> ≥ N<sub>d</sub> / (0,9 · f<sub>cd</sub>)</td><td class="kaynak">TS 500 7.4.1, Denk. 7.7 · f<sub>cd</sub> = f<sub>ck</sub> / 1,5 (γ<sub>mc</sub> = 1,7 TBDY 7.2.5.2 gereği uygulanmaz)</td></tr>
-        <tr><td>Perde kalınlığı</td><td class="olcu">≥ max(250, H/16, l/30)</td><td class="kaynak">TBDY 7.6.1.2 (a), (b); 7.10</td></tr>
-        <tr><td>Perde kalınlığı, iki ucu tutulu</td><td class="olcu">≥ max(250, H/20, l/30)</td><td class="kaynak">TBDY 7.6.1.2 (b), (c)</td></tr>
-        <tr><td>Perde kalınlığı, yalnız perdeli sistem</td><td class="olcu">≥ max(200, H<sub>max</sub>/20, l/30)</td><td class="kaynak">TBDY 7.6.1.3, Denk. 7.14 sağlanırsa</td></tr>
-        <tr><td>Perde kalınlığı, yüksek bina (BYS = 1)</td><td class="olcu">≥ max(300, H/16, l/30)</td><td class="kaynak">TBDY 13.1.6 (7.6.1.3 uygulanmaz)</td></tr>
+        <tr><td>Perde kalınlığı</td><td class="olcu">≥ max(25, H/16, l/30) cm</td><td class="kaynak">TBDY 7.6.1.2 (a), (b); 7.10</td></tr>
+        <tr><td>Perde kalınlığı, iki ucu tutulu</td><td class="olcu">≥ max(25, H/20, l/30) cm</td><td class="kaynak">TBDY 7.6.1.2 (b), (c)</td></tr>
+        <tr><td>Perde kalınlığı, yalnız perdeli sistem</td><td class="olcu">≥ max(20, H<sub>max</sub>/20, l/30) cm</td><td class="kaynak">TBDY 7.6.1.3, Denk. 7.14 sağlanırsa</td></tr>
+        <tr><td>Perde kalınlığı, yüksek bina (BYS = 1)</td><td class="olcu">≥ max(30, H/16, l/30) cm</td><td class="kaynak">TBDY 13.1.6 (7.6.1.3 uygulanmaz)</td></tr>
         <tr><td>Perde net kesit alanı</td><td class="olcu">A<sub>c</sub> ≥ N<sub>dm</sub> / (0,35 · f<sub>ck</sub>)</td><td class="kaynak">TBDY 7.6.1.1, 7.10</td></tr>
         <tr><td>N<sub>dm</sub> içinde düşey deprem</td><td class="olcu">+ 0,2 · S<sub>DS</sub> · G</td><td class="kaynak">TBDY 4.4.3.2 Denk. 4.10, 4.4.4.1 Denk. 4.11</td></tr>
         <tr><td>Beton sınıfı</td><td class="olcu">≥ C25</td><td class="kaynak">TBDY 7.2.5.1</td></tr>

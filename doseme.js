@@ -4,7 +4,7 @@ import { egilmeAs, mMax, dosemeCubuk, kirisCubuk, etriyeSec, CAP } from './donat
 import { kesit, aciklikSehim } from './sehim.js';
 import { zarf, ortaMomentler, surekliKiris } from './mekanik.js';
 import { hatDestek } from './kolonduzen.js';
-import { bicim } from './bicim.js';
+import { bicim, cm, mcm, aralik as aralikYaz } from './bicim.js';
 
 export const GAMMA_BA = 25; // betonarme birim hacim ağırlığı, kN/m³ (genel kabul; TS 498 1.3 TS ISO 9194'e gönderir)
 const TOL = 1e-9;
@@ -76,12 +76,12 @@ export function sonla(e) {
   e.gecti = e.maddeler.every(x => x.gecti || x.uyari);
   return e;
 }
-const cy = c => `φ${c.phi}/${c.s}`;
+const cy = c => aralikYaz(c.phi, c.s);
 // Donatı aralığı: TS 500 9.5.2 en küçük net aralık (geçmezse kalınlık artar); 100 mm altı yalnız uyarı (uygulama tercihi)
 function aralik(e, cs) {
   const kotu = cs.filter(c => !c.kod), az = cs.filter(c => !c.yeter);
-  madde(e, 'Donatı aralığı', cs.map(cy).join(' · '), 'net aralık ≥ max(φ; 4/3·Dmax; 25 mm), Dmax 22 mm', !kotu.length, 'TS 500 9.5.2', kotu.length ? 2 : null);
-  if (az.length) madde(e, 'Pratik aralık', az.map(cy).join(' · '), '≥ 100 mm önerilir; daha büyük çap düşünülmeli', false, 'uygulama', null, true);
+  madde(e, 'Donatı aralığı', cs.map(cy).join(' · '), 'net aralık ≥ max(φ; 4/3·Dmax; 2,5 cm), Dmax 2,2 cm', !kotu.length, 'TS 500 9.5.2', kotu.length ? 2 : null);
+  if (az.length) madde(e, 'Pratik aralık', az.map(cy).join(' · '), '≥ 10 cm önerilir; daha büyük çap düşünülmeli', false, 'uygulama', null, true);
 }
 const cn = c => `${c.n}φ${c.phi}`;
 // Döşeme donatısı (metre başına): gereken As, alt sınır ve aralık sınırıyla çubuk seçimi
@@ -168,7 +168,7 @@ function plakTasarla(ag, g, h, mz, bwK) {
       aralik(e, [ka.c, ua.c, ku.c, uu.c]);
       const hMin = Math.ceil(Math.max(PLAK_MIN, hs.lsn * 1000 / (15 + 20 / p.geo.m) * (1 - p.geo.alfaS / 4)) - TOL);
       e.hMin = hMin;
-      madde(e, 'Döşeme kalınlığı', h, `≥ max(${PLAK_MIN}; ℓsn/(15 + 20/m)·(1 − αs/4)) = ${tr(hMin)} mm`, h >= hMin, 'TS 500 11.4.2, Denk. 11.1; proje alt sınırı 120 mm', hMin / h);
+      madde(e, 'Döşeme kalınlığı', h / 10, `≥ max(${cm(PLAK_MIN)}; ℓsn/(15 + 20/m)·(1 − αs/4)) = ${cm(hMin)} cm`, h >= hMin, 'TS 500 11.4.2, Denk. 11.1; proje alt sınırı 12 cm', hMin / h);
       const Mmax = Math.max(hs.M.kisaPoz, kNeg), Mk = mMax(1000, dk, mz);
       madde(e, 'Eğilme kapasitesi', Mmax, `≤ ${tr(Mk, 1)} kNm/m (ρ ≤ ρmax)`, Mmax <= Mk, 'TS 500 7.1', Mmax / Mk);
       // Sehim: kısa doğrultu 1 m şerit, kullanım momentleri α·p·ℓsn²
@@ -181,11 +181,11 @@ function plakTasarla(ag, g, h, mz, bwK) {
       if (ikiUc) { sGQ.M2 = sGQ.M1; sG.M2 = sG.M1; }
       const sh = aciklikSehim({ l: p.geo.s * 1000, ln: hs.lsn * 1000, kesitler: kes, G: sG, GQ: sGQ, duvar: g.dosemeDuvar, fck: mz.fck });
       e.sehim = sh;
-      madde(e, 'Sehim', sh.deger, `${sh.yazi.replace(/ ≤.*/, '')} ≤ ${tr(sh.sinir, 1)} mm`, sh.deger <= sh.sinir + TOL, 'TS 500 13.2, Çizelge 13.3', sh.deger / sh.sinir);
-      e.iz.push(`m = ${tr(p.geo.m, 3)} ≤ 2: iki doğrultuda; ${DURUM_ADI[hs.dr]}; ℓsn = ${tr(hs.lsn)} m; αs = ${tr(p.geo.alfaS, 3)}`,
+      madde(e, 'Sehim', sh.deger / 10, `${sh.yazi.replace(/ ≤.*/, '')} ≤ ${cm(sh.sinir, 2)} cm`, sh.deger <= sh.sinir + TOL, 'TS 500 13.2, Çizelge 13.3', sh.deger / sh.sinir);
+      e.iz.push(`m = ${tr(p.geo.m, 3)} ≤ 2: iki doğrultuda; ${DURUM_ADI[hs.dr]}; ℓsn = ${mcm(hs.lsn)} cm; αs = ${tr(p.geo.alfaS, 3)}`,
         `p_d = 1,4·${tr(yk.g)} + 1,6·${tr(yk.q)} = ${tr(yk.pd)} kN/m²; α kısa ${tr(hs.al.kisaNeg ?? 0, 4)} / ${tr(hs.al.kisaPoz, 4)}, uzun ${tr(hs.al.uzunNeg ?? 0, 3)} / ${tr(hs.al.uzunPoz, 3)}`,
         `M kısa: mesnet ${tr(kNeg)} · açıklık ${tr(hs.M.kisaPoz)} kNm/m; uzun: mesnet ${tr(uNeg)} · açıklık ${tr(hs.M.uzunPoz)} kNm/m (süreksiz kenarda 0,5·M_açıklık)`,
-        `Sehim: δ_G ${tr(sh.dG)} mm, δ_G+Q ${tr(sh.dGQ)} mm, λ ${tr(sh.lam)} → ${tr(sh.deger)} mm`);
+        `Sehim: δ_G ${cm(sh.dG, 2)} cm, δ_G+Q ${cm(sh.dGQ, 2)} cm, λ ${tr(sh.lam)} → ${cm(sh.deger, 2)} cm`);
     } else {
       // asal donatı kısa doğrultuda; kisaKenarlar: kısa açıklığı sınırlayan (uzun) kenarlar
       const M1 = mesnet(p, kisaKenarlar[0]), M2 = mesnet(p, kisaKenarlar[1]);
@@ -199,17 +199,17 @@ function plakTasarla(ag, g, h, mz, bwK) {
       aralik(e, [ka.c, ku.c, dag, kk]);
       const surekli = dis.filter(x => !x).length, oran = surekli ? 30 : 25, hMin = Math.ceil(Math.max(PLAK_MIN, hs.ln * 1000 / oran) - TOL);
       e.hMin = hMin;
-      madde(e, 'Döşeme kalınlığı', h, `≥ max(${PLAK_MIN}; ℓn/${oran}) = ${tr(hMin)} mm`, h >= hMin, 'TS 500 11.2.2; proje alt sınırı 120 mm', hMin / h);
+      madde(e, 'Döşeme kalınlığı', h / 10, `≥ max(${cm(PLAK_MIN)}; ℓn/${oran}) = ${cm(hMin)} cm`, h >= hMin, 'TS 500 11.2.2; proje alt sınırı 12 cm', hMin / h);
       const Mmax = Math.max(hs.Mpoz, Mu), Mk = mMax(1000, dk, mz);
       madde(e, 'Eğilme kapasitesi', Mmax, `≤ ${tr(Mk, 1)} kNm/m (ρ ≤ ρmax)`, Mmax <= Mk, 'TS 500 7.1', Mmax / Mk);
       const kes = { m: kesit({ bw: 1000, h, As: ka.c.As, d: dk }, mz.fck, mz.fctd), s1: kesit({ bw: 1000, h, As: ku.c.As, d: dk, cekme: 'ust' }, mz.fck, mz.fctd) };
       kes.s2 = kes.s1;
       const sh = aciklikSehim({ l: p.geo.s * 1000, ln: hs.ln * 1000, kesitler: kes, G: hs.sG, GQ: hs.sGQ, duvar: g.dosemeDuvar, fck: mz.fck });
       e.sehim = sh;
-      madde(e, 'Sehim', sh.deger, `${sh.yazi.replace(/ ≤.*/, '')} ≤ ${tr(sh.sinir, 1)} mm`, sh.deger <= sh.sinir + TOL, 'TS 500 13.2, Çizelge 13.3', sh.deger / sh.sinir);
-      e.iz.push(`m = ${tr(p.geo.m, 3)} > 2: bir doğrultuda (TS 500 11.2.1); 1 m şerit sürekli kiriş, hareketli yük dama yüklemesi`,
+      madde(e, 'Sehim', sh.deger / 10, `${sh.yazi.replace(/ ≤.*/, '')} ≤ ${cm(sh.sinir, 2)} cm`, sh.deger <= sh.sinir + TOL, 'TS 500 13.2, Çizelge 13.3', sh.deger / sh.sinir);
+      e.iz.push(`m = ${tr(p.geo.m, 3)} > 2: bir doğrultuda (TS 500 11.2.1); 100 cm genişlikte şerit sürekli kiriş, hareketli yük dama yüklemesi`,
         `p_d = ${tr(yk.pd)} kN/m²; M açıklık ${tr(hs.Mpoz)} · mesnet ${tr(Mu)} kNm/m`,
-        `Sehim: δ_G ${tr(sh.dG)} mm, δ_G+Q ${tr(sh.dGQ)} mm → ${tr(sh.deger)} mm`);
+        `Sehim: δ_G ${cm(sh.dG, 2)} cm, δ_G+Q ${cm(sh.dGQ, 2)} cm → ${cm(sh.deger, 2)} cm`);
     }
     return sonla(e);
   });
@@ -260,17 +260,17 @@ function disTasarla(ag, g, h, mz, bwK) {
     // kaset dik diş alt donatısı ana diş çubuklarının üstünde: d − φ
     const uAlt = kaset && kirisCubuk(Math.max(egilmeAs(s.MpozU, B, d - alt.phi, mz), rmin * bw * d), bw, { caplar, ortu: 20, etriye: 8, enAz: 2 });
     Object.assign(e, { durum: kaset ? 'iki doğrultulu diş' : `dişler ${p.geo.kisaYon === 'x' ? 'X' : 'Y'} yönünde`,
-      disAlt: cn(alt), disUst: cn(ust), disEtriye: `φ${etr.phi}/${etr.s}${etr.kol === 1 ? ' açık' : ''}`, tabla: cy(tabla),
+      disAlt: cn(alt), disUst: cn(ust), disEtriye: `${aralikYaz(etr.phi, etr.s)}${etr.kol === 1 ? ' açık' : ''}`, tabla: cy(tabla),
       kisaAlt: cn(alt), kisaUst: cn(ust), uzunAlt: kaset ? cn(uAlt) : 'tabla ' + cy(tabla),
       uzunUst: cy(tabla), enineDis: kaset ? 0 : s.L > 7 ? 2 : s.L > 4 ? 1 : 0 });
     const oran = s.tek ? 20 : 25, hMin = Math.ceil(Math.max(t + 50, s.ln * 1000 / oran) - TOL);
     e.hMin = hMin;
-    madde(e, 'Toplam yükseklik', h, `≥ ℓn/${oran} = ${tr(hMin)} mm`, h >= hMin, kaset ? 'TS 500 11.5 → 11.3.2 (yorum)' : 'TS 500 11.3.2', hMin / h);
+    madde(e, 'Toplam yükseklik', h / 10, `≥ ℓn/${oran} = ${cm(hMin)} cm`, h >= hMin, kaset ? 'TS 500 11.5 → 11.3.2 (yorum)' : 'TS 500 11.3.2', hMin / h);
     const tMin = Math.max(70, e0 / 10);
-    if (tElle == null) madde(e, 'Tabla kalınlığı', t, `≥ max(70; e/10) = ${tr(t)} mm`, true, 'TBDY 7.11.2; TS 500 11.3.2');
-    else madde(e, 'Tabla kalınlığı', t, `≥ max(70; e/10) = ${tr(tMin)} mm (elle verildi)`, t >= tMin - TOL, 'TBDY 7.11.2; TS 500 11.3.2', tMin / t);
-    madde(e, 'Diş aralığı', e0, '≤ 700 mm', e0 <= 700, 'TS 500 11.3.1');
-    madde(e, 'Diş genişliği', bw, `≥ ${DIS_GEN_MIN} mm (≥ 100; 2φ${CAP.kiris[0]} + φ8 etriye + 20 mm örtü sığmalı)`, bw >= DIS_GEN_MIN, 'TS 500 11.3.2, 9.5.1–9.5.2');
+    if (tElle == null) madde(e, 'Tabla kalınlığı', t / 10, `≥ max(7; e/10) = ${cm(t)} cm`, true, 'TBDY 7.11.2; TS 500 11.3.2');
+    else madde(e, 'Tabla kalınlığı', t / 10, `≥ max(7; e/10) = ${cm(tMin)} cm (elle verildi)`, t >= tMin - TOL, 'TBDY 7.11.2; TS 500 11.3.2', tMin / t);
+    madde(e, 'Diş aralığı', e0 / 10, '≤ 70 cm', e0 <= 700, 'TS 500 11.3.1');
+    madde(e, 'Diş genişliği', bw / 10, `≥ ${cm(DIS_GEN_MIN)} cm (≥ 10; 2φ${CAP.kiris[0]} + φ8 etriye + 2 cm örtü sığmalı)`, bw >= DIS_GEN_MIN, 'TS 500 11.3.2, 9.5.1–9.5.2');
     const Mk = mMax(bw, dUst, mz);
     madde(e, 'Mesnette eğilme', s.Mneg, `≤ ${tr(Mk, 1)} kNm/diş (ρ ≤ ρmax)`, s.Mneg <= Mk, 'TS 500 7.3', s.Mneg / Mk);
     madde(e, 'Diş donatısı sığma', alt.n, `${cn(alt)} genişliğe sığmalı`, alt.sigar, 'TS 500 9.5.2', alt.sigar ? 0 : 2);
@@ -282,13 +282,13 @@ function disTasarla(ag, g, h, mz, bwK) {
     kes.s2 = kes.s1;
     const sh = aciklikSehim({ l: s.L * 1000, ln: s.ln * 1000, kesitler: kes, G: s.sG, GQ: s.sGQ, duvar: g.dosemeDuvar, fck: mz.fck });
     e.sehim = sh;
-    madde(e, 'Sehim', sh.deger, `${sh.yazi.replace(/ ≤.*/, '')} ≤ ${tr(sh.sinir, 1)} mm`, sh.deger <= sh.sinir + TOL, 'TS 500 13.2, Çizelge 13.3', sh.deger / sh.sinir);
-    e.iz.push(`Diş aralığı e ${e0} mm, diş ${bw} mm, tabla ${t} mm, toplam ${h} mm; diş başına genişlik ${B} mm`,
+    madde(e, 'Sehim', sh.deger / 10, `${sh.yazi.replace(/ ≤.*/, '')} ≤ ${cm(sh.sinir, 2)} cm`, sh.deger <= sh.sinir + TOL, 'TS 500 13.2, Çizelge 13.3', sh.deger / sh.sinir);
+    e.iz.push(`Diş aralığı e ${cm(e0)} cm, diş ${cm(bw)} cm, tabla ${cm(t)} cm, toplam ${cm(h)} cm; diş başına genişlik ${cm(B)} cm`,
       `Yük: g ${tr(yk.g)} kN/m² (tabla + diş + dolgu ${tr(g.dolgu)} + kaplama), q ${tr(yk.q)} kN/m² → diş başına p_d ${tr(yk.pd * k)} kN/m`,
       kaset ? `Kaset: Çizelge 11.1 katsayıları diş başına (TS 500 11.5 'yapı mekaniği ilkeleri'; yorum)` : 'Dişler sürekli kiriş, hareketli yük dama yüklemesi (TS 500 11.3.2, 6.3.3)',
       `M_d açıklık ${tr(s.Mpoz)} · mesnet ${tr(s.Mneg)} kNm/diş; V_d ${tr(s.Vd)} kN ${s.Vd <= Vcr ? '≤' : '>'} V_cr ${tr(Vcr)} kN`,
-      `Sehim (T kesit): δ_G ${tr(sh.dG)} mm, δ_G+Q ${tr(sh.dGQ)} mm → ${tr(sh.deger)} mm`);
-    if (!kaset && e.enineDis) e.iz.push(`Açıklık ${tr(s.L)} m: ${e.enineDis} enine diş (TS 500 11.3.2)`);
+      `Sehim (T kesit): δ_G ${cm(sh.dG, 2)} cm, δ_G+Q ${cm(sh.dGQ, 2)} cm → ${cm(sh.deger, 2)} cm`);
+    if (!kaset && e.enineDis) e.iz.push(`Açıklık ${mcm(s.L)} cm: ${e.enineDis} enine diş (TS 500 11.3.2)`);
     return sonla(e);
   });
 }
@@ -439,12 +439,12 @@ export function dosemeBul(ag, g, mz, bwK) {
   let h = hElle ?? (g.dosemeTuru === 'plak' ? PLAK_MIN : (g.dosemeOzel?.t ?? yukari(Math.max(70, g.disAralik / 10), 10)) + 50), panolar;
   for (let adim = 0; adim < 80; adim++) {
     panolar = tasarla(ag, g, h, mz, bwK);
-    if (hElle != null) { for (const e of panolar) e.iz.push(`h = ${h} mm elle verildi: araç kalınlığı boyutlandırmadı, koşullar bu kalınlıkla denetlendi`); break; }
+    if (hElle != null) { for (const e of panolar) e.iz.push(`h = ${cm(h)} cm elle verildi: araç kalınlığı boyutlandırmadı, koşullar bu kalınlıkla denetlendi`); break; }
     const enAz = Math.max(...panolar.map(e => e.hMin));                    // geçerli en küçük kalınlıktan başla
     if (adim === 0 && enAz > h) { h = yukari(enAz, 10); continue; }
     // elle verilen tabla kalınlığı kalınlaştırmakla düzelmez: o madde sağlanmasa da h büyümez
     if (panolar.every(e => e.maddeler.every(m => m.gecti || m.uyari || (m.ad === 'Tabla kalınlığı' && g.dosemeOzel?.t != null)))) break;
-    if (adim === 79) { for (const e of panolar) if (!e.gecti) e.iz.push(`h = ${h} mm'ye dek 10 mm adımla kalınlaştırıldı (80 adım sınırı); sağlanamayan koşul kalınlıkla düzelmiyor`); break; } // h panolarınki kalsın
+    if (adim === 79) { for (const e of panolar) if (!e.gecti) e.iz.push(`h = ${cm(h)} cm'ye dek 1 cm adımla kalınlaştırıldı (80 adım sınırı); sağlanamayan koşul kalınlıkla düzelmiyor`); break; } // h panolarınki kalsın
     h += 10;
   }
   return { h, panolar };
@@ -459,13 +459,13 @@ export function kirissizDoseme(ag, g, h, mz, yk, olcuF, katKx, katKy, perdeDugum
     const sd = seritDonati(c, h, mz);
     const e = { ad: `Ş${c.yon.toUpperCase()}${c.hatNo + 1}-${c.k + 1}`, aks: c.yon === 'x' ? `${String.fromCharCode(65 + c.hatNo)} / ${c.k + 1}–${c.k + 2}` : `${c.hatNo + 1} / ${String.fromCharCode(65 + c.k)}–${String.fromCharCode(66 + c.k)}`,
       yon: c.yon, l1: c.l1, l2: c.l2, Mo: c.Mo, cs: c.cs, ms: c.ms, c, sd, maddeler: [],
-      csUst: `φ${sd.cCsN.phi}/${sd.cCsN.s}`, csAlt: `φ${sd.cCsP.phi}/${sd.cCsP.s}`, msUst: `φ${sd.cMsN.phi}/${sd.cMsN.s}`, msAlt: `φ${sd.cMsP.phi}/${sd.cMsP.s}` };
+      csUst: cy(sd.cCsN), csAlt: cy(sd.cCsP), msUst: cy(sd.cMsN), msAlt: cy(sd.cMsP) };
     madde(e, 'Eğilme', sd.yetmez ? 'yetmez' : 'yeter', 'kesit momenti karşılamalı', !sd.yetmez, 'TS 500 7.1', sd.kul);
-    madde(e, 'Donatı aralığı', `${e.csUst} / ${e.csAlt} / ${e.msUst} / ${e.msAlt}`, 'net aralık ≥ max(φ; 4/3·Dmax; 25 mm), Dmax 22 mm', sd.kod, 'TS 500 9.5.2', sd.kod ? null : 2);
-    madde(e, 'Pratik aralık', `${e.csUst} / ${e.csAlt}`, `φ${CAP.doseme.join('/φ')} ile aralık ≥ 100 mm önerilir; değilse daha büyük çap`, [sd.cCsN, sd.cCsP, sd.cMsN, sd.cMsP].every(x => x.yeter), 'uygulama', null, true);
-    e.iz = [`M_o = p_d·ℓ2·ℓn²/8 = ${tr(yk.pd)}·${tr(c.l2)}·${tr(c.ln)}²/8 = ${tr(c.Mo, 1)} kNm (TS 500 Denk. 11.4)` +
-      (c.MoW ? `; dış duvar 1,4·${tr(g.duvarDis)}·${tr(c.ln)}²/8 = ${tr(c.MoW, 1)} kNm, tamamı kolon şeridinde (statik denge)` : ''),
-      `Katsayılar: mesnet ${tr(c.cA)}/${tr(c.cB)}, açıklık ${tr(c.cP)}; kolon şeridi ${tr(c.cs)} m (mesnette %75, dış mesnette %100, açıklıkta %60), orta şerit ${tr(c.ms)} m`,
+    madde(e, 'Donatı aralığı', `${e.csUst} / ${e.csAlt} / ${e.msUst} / ${e.msAlt}`, 'net aralık ≥ max(φ; 4/3·Dmax; 2,5 cm), Dmax 2,2 cm', sd.kod, 'TS 500 9.5.2', sd.kod ? null : 2);
+    madde(e, 'Pratik aralık', `${e.csUst} / ${e.csAlt}`, `φ${CAP.doseme.join('/φ')} ile aralık ≥ 10 cm önerilir; değilse daha büyük çap`, [sd.cCsN, sd.cCsP, sd.cMsN, sd.cMsP].every(x => x.yeter), 'uygulama', null, true);
+    e.iz = [`M_o = p_d·ℓ2·ℓn²/8 = ${tr(c.Mo, 1)} kNm (p_d = ${tr(yk.pd)} kN/m², ℓ2 = ${mcm(c.l2)} cm, ℓn = ${mcm(c.ln)} cm; TS 500 Denk. 11.4)` +
+      (c.MoW ? `; dış duvar 1,4·w·ℓn²/8 = ${tr(c.MoW, 1)} kNm (w = ${tr(g.duvarDis)} kN/m), tamamı kolon şeridinde (statik denge)` : ''),
+      `Katsayılar: mesnet ${tr(c.cA)}/${tr(c.cB)}, açıklık ${tr(c.cP)}; kolon şeridi ${mcm(c.cs)} cm (mesnette %75, dış mesnette %100, açıklıkta %60), orta şerit ${mcm(c.ms)} cm`,
       `Kolon şeridi üst ${e.csUst}, alt ${e.csAlt} (≥ üstün 1/3'ü, TBDY 7.11.14); orta şerit üst ${e.msUst}, alt ${e.msAlt}`];
     return sonla(e);
   });
@@ -489,9 +489,9 @@ export function kirissizDoseme(ag, g, h, mz, yk, olcuF, katKx, katKy, perdeDugum
       durum: 'kirişsiz', sehim: { deger, sinir }, maddeler: [] };
     const hMin = Math.ceil(Math.max(200, Math.max(d.lx, d.ly) * 1000 / 30) - TOL);
     e.hMin = hMin;
-    madde(e, 'Döşeme kalınlığı', h, `≥ max(200; ℓℓ/30) = ${hMin} mm`, h >= hMin, 'TS 500 11.4.2, Denk. 11.2', hMin / h);
-    madde(e, 'Sehim', deger, `kolon şeridi + orta şerit ≤ ℓn/${g.dosemeDuvar ? 480 : 360} = ${tr(sinir, 1)} mm`, deger <= sinir + TOL, 'TS 500 13.2, Çizelge 13.3 (yorum: çapraz şerit)', deger / sinir);
-    e.iz = [`Sehim: kolon şeridi X ${tr(csx)} + orta şerit Y ${tr(msy)} mm; kolon şeridi Y ${tr(csy)} + orta şerit X ${tr(msx)} mm → ${tr(deger)} mm`];
+    madde(e, 'Döşeme kalınlığı', h / 10, `≥ max(20; ℓℓ/30) = ${cm(hMin)} cm`, h >= hMin, 'TS 500 11.4.2, Denk. 11.2', hMin / h);
+    madde(e, 'Sehim', deger / 10, `kolon şeridi + orta şerit ≤ ℓn/${g.dosemeDuvar ? 480 : 360} = ${cm(sinir, 2)} cm`, deger <= sinir + TOL, 'TS 500 13.2, Çizelge 13.3 (yorum: çapraz şerit)', deger / sinir);
+    e.iz = [`Sehim: kolon şeridi X ${cm(csx, 2)} + orta şerit Y ${cm(msy, 2)} cm; kolon şeridi Y ${cm(csy, 2)} + orta şerit X ${cm(msx, 2)} cm → ${cm(deger, 2)} cm`];
     return sonla(e);
   });
   // Zımbalama: kat başına kolon tepkisi (alan payı × süreklilik), d = h − 25 (iki doğrultu ortalaması)
@@ -512,8 +512,8 @@ export function kirissizDoseme(ag, g, h, mz, yk, olcuF, katKx, katKy, perdeDugum
     const z = zimbalama({ V, p: yk.pd, b: o.b, hk: o.h, d, kx, ky, Mx: dengesiz('x'), My: dengesiz('y'), fctd: mz.fctd });
     const e = { ad: c.ad.replace('S', 'Z'), kolon: c.ad, aks: c.aks, i: c.i, j: c.j, Nd: V, d, ...z, maddeler: [] };
     madde(e, 'Zımbalama', z.Vpd, `≤ γ·fctd·u_p·d = ${tr(z.Vpr, 0)} kN`, z.Vpd <= z.Vpr + TOL, 'TS 500 8.3.1', z.Vpd / z.Vpr);
-    e.iz = [`Kat başına kolon tepkisi V = p_d·${tr(ax)}·${tr(ay)}·süreklilik${disBoy ? ` + 1,4·${tr(g.duvarDis)}·${tr(disBoy)} (dış duvar)` : ''} = ${tr(V, 0)} kN, d = ${d} mm`,
-      `u_p = ${tr(z.up, 3)} m${z.acik ? ' (serbest kenara açık çevre, TS 500 Şekil 8.5)' : ''}; e_x ${tr(z.ex * 1000, 0)} mm, e_y ${tr(z.ey * 1000, 0)} mm (e = 0,4·M/V, Şekil 8.3) → γ = ${tr(z.gam, 3)}`,
+    e.iz = [`Kat başına kolon tepkisi V = p_d·a_x·a_y·süreklilik${disBoy ? ' + 1,4·w·ℓ (dış duvar)' : ''} = ${tr(V, 0)} kN (a_x = ${mcm(ax)} cm, a_y = ${mcm(ay)} cm${disBoy ? `, w = ${tr(g.duvarDis)} kN/m, ℓ = ${mcm(disBoy)} cm` : ''}), d = ${cm(d)} cm`,
+      `u_p = ${mcm(z.up)} cm${z.acik ? ' (serbest kenara açık çevre, TS 500 Şekil 8.5)' : ''}; e_x ${mcm(z.ex)} cm, e_y ${mcm(z.ey)} cm (e = 0,4·M/V, Şekil 8.3) → γ = ${tr(z.gam, 3)}`,
       `V_pd = V − p_d·A_p = ${tr(z.Vpd, 0)} kN ≤ V_pr = ${tr(z.Vpr, 0)} kN`];
     return sonla(e);
   });

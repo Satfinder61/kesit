@@ -12,7 +12,7 @@ import { EC } from './sehim.js';
 import { perdeOku, perdeDisari, perdeYaz, perdeAg, perdeBoyHatalari, perdeDugumOlcu, perdeKismiDenetle, perdeTasarla, duraylilik } from './perde.js';
 import { katliHesap } from './katli.js';
 import { kolonDuzenOku, kolonDuzenHatalari, kolonDuzenUygula, duzenSonuc } from './kolonduzen.js';
-import { bicim } from './bicim.js';
+import { bicim, cm, mcm, cm2, aralik } from './bicim.js';
 export { parcaToplam, parcaAnkastre, parcaSiddet, kenarParcasi, surekliKiris, desenler, zarf, agKur, GAMMA_BA, perdeOku };
 
 export const CELIK = { B420C: 420, B500C: 500 };                          // TBDY 7.2.5.3(b)
@@ -31,17 +31,17 @@ const sonla = e => {
   return e;
 };
 export const TURLER = TUR_ADI;
-export const AKS_MIN = 1, AKS_MAX = 15; // m
+export const AKS_MIN = 0, AKS_MAX = 15; // m; aralık AKS_MIN'den büyük olmalı (0'da iki aks çakışır)
 
 export function girdiDenetle(g) {
   const h = {}, poz = x => Number.isFinite(x) && x > 0, sifir = x => Number.isFinite(x) && x >= 0;
-  for (const k of ['ax', 'ay']) if (!(g[k].length >= 1 && g[k].length <= 12 && g[k].every(x => x >= AKS_MIN && x <= AKS_MAX)))
-    h[k] = `${k === 'ax' ? 'X' : 'Y'} aks aralıkları 1–12 adet, her biri ${AKS_MIN}–${AKS_MAX} m olmalı`;
+  for (const k of ['ax', 'ay']) if (!(g[k].length >= 1 && g[k].length <= 12 && g[k].every(x => x > AKS_MIN && x <= AKS_MAX)))
+    h[k] = `${k === 'ax' ? 'X' : 'Y'} aks aralıkları 1–12 adet, her biri ${mcm(AKS_MIN)}'dan büyük, en çok ${mcm(AKS_MAX)} cm olmalı`;
   if (!(Number.isInteger(g.katSayisi) && g.katSayisi >= 1 && g.katSayisi <= 40)) h.katSayisi = 'Kat sayısı 1–40 arası tam sayı olmalı';
-  if (!(g.H >= 2000 && g.H <= 8000)) h.H = 'Kat yüksekliği 2.000–8.000 mm olmalı';
+  if (!(g.H >= 2000 && g.H <= 8000)) h.H = 'Kat yüksekliği 200–800 cm olmalı';
   if (g.katYukseklikleri != null) {
     if (!Array.isArray(g.katYukseklikleri) || g.katYukseklikleri.length !== g.katSayisi || !g.katYukseklikleri.every(v => Number.isFinite(v) && v >= 2000 && v <= 8000))
-      h.katYukseklikleri = 'Her kat için tabandan başlayarak 2.000–8.000 mm arası bir yükseklik gir';
+      h.katYukseklikleri = 'Her kat için tabandan başlayarak 200–800 cm arası bir yükseklik gir';
   }
   const ad0 = { gKaplama: 'g', q: 'q', duvarDis: 'Dış duvar yükü', duvarIc: 'İç duvar yükü', sds: 'S_DS', Df: 'Temel derinliği' };
   for (const k of Object.keys(ad0)) if (!sifir(g[k]) && !(g[k + 'Tur'] in DUVAR)) h[k] = `${ad0[k]} ≥ 0 olmalı`; // duvar türü seçiliyse elle değer kullanılmaz
@@ -51,11 +51,11 @@ export function girdiDenetle(g) {
   if (!(g.dosemeTuru in TUR_ADI)) h.dosemeTuru = 'Döşeme türü seçilmeli';
   if (g.dosemeTuru === 'disli' || g.dosemeTuru === 'kaset') { // diş alanları yalnız bu türlerde görünür ve denetlenir
     if (!sifir(g.dolgu)) h.dolgu = 'Dolgu ağırlığı ≥ 0 olmalı';
-    if (!(g.disAralik >= 200 && g.disAralik <= 700)) h.disAralik = 'Diş aralığı 200–700 mm olmalı (TS 500 11.3.1: ≤ 700)';
+    if (!(g.disAralik >= 200 && g.disAralik <= 700)) h.disAralik = 'Diş aralığı 20–70 cm olmalı (TS 500 11.3.1: ≤ 70 cm)';
     const bwMin = DIS_GEN_MIN; // 2φ12 + φ8 etriye + 20 mm örtü (TS 500 9.5.1–9.5.2) = 105
-    if (!(g.disGen >= bwMin && g.disGen <= 300)) h.disGen = `Diş genişliği ${bwMin}–300 mm olmalı (TS 500 11.3.2 ≥ 100; 2φ${CAP.kiris[0]} + φ8 etriye + 20 mm örtü sığması için ≥ ${bwMin}, TS 500 9.5.1–9.5.2)`;
+    if (!(g.disGen >= bwMin && g.disGen <= 300)) h.disGen = `Diş genişliği ${cm(bwMin)}–30 cm olmalı (TS 500 11.3.2 ≥ 10 cm; 2φ${CAP.kiris[0]} + φ8 etriye + 2 cm örtü sığması için ≥ ${cm(bwMin)} cm, TS 500 9.5.1–9.5.2)`;
   }
-  if (!(g.tasma >= 0 && g.tasma <= 5)) h.tasma = 'Radye taşması 0–5 m olmalı';
+  if (!(g.tasma >= 0 && g.tasma <= 5)) h.tasma = 'Radye taşması 0–500 cm olmalı';
   if (!poz(g.zemin)) h.zemin = 'Zemin taşıma gücü q_k > 0 kN/m² olmalı';
   else if (sifir(g.Df) && g.zemin / 1.4 - 1.4 * (GAMMA_BA * 0.3 + GAMMA_DOLGU * Math.max(0, g.Df - 0.3)) <= 0) h.Df = 'Temel derinliği zemin taşıma gücünü tüketiyor';
   if (!(g.beton in BETON)) h.beton = 'Beton C25 … C50 olmalı (TBDY 7.2.5.1)';
@@ -65,7 +65,7 @@ export function girdiDenetle(g) {
   if (pr.hata.length) h.perdeler = `Perdeler: ${pr.hata.join('; ')}`;
   else if (!h.ax && !h.ay && perdeDisari(pr.liste, g.ax.length, g.ay.length).length)
     h.perdeler = `Perdeler: ${perdeYaz(perdeDisari(pr.liste, g.ax.length, g.ay.length))} planda yok (X aksları 1–${g.ax.length + 1}, Y aksları A–${String.fromCharCode(65 + g.ay.length)})`;
-  if (pr.liste.length && g.perdeKal != null && !(g.perdeKal >= 150 && g.perdeKal <= 1500)) h.perdeKal = 'Perde kalınlığı 150–1.500 mm olmalı (TS 500 12.2: ≥ 150; TBDY 7.6.1.2 en az 250 ayrıca denetlenir)';
+  if (pr.liste.length && g.perdeKal != null && !(g.perdeKal >= 150 && g.perdeKal <= 1500)) h.perdeKal = 'Perde kalınlığı 15–150 cm olmalı (TS 500 12.2: ≥ 15 cm; TBDY 7.6.1.2 en az 25 cm ayrıca denetlenir)';
   if (!h.ax && !h.ay && !h.perdeler) {
     const boyHatalari = perdeBoyHatalari(g, pr.liste, g.perdeBoyOzel);
     if (boyHatalari.length) h.perdeBoyOzel = `Perde uzunluğu: ${boyHatalari.join(' · ')}`;
@@ -80,15 +80,15 @@ export function girdiDenetle(g) {
   }
   // Elle verilen boyutlar (Excel hücreleri): yalnız aralık; yetip yetmediğini motor denetler (sağlanmayan madde)
   const ara = (v, a, b) => v == null || (Number.isFinite(v) && v >= a && v <= b), ozH = [];
-  for (const [ad, o] of Object.entries(g.kolonOzel ?? {})) if (!ara(o?.b, 100, 10000) || !ara(o?.h, 100, 10000)) ozH.push(`${ad} kolonu b, h 100–10.000 mm`);
+  for (const [ad, o] of Object.entries(g.kolonOzel ?? {})) if (!ara(o?.b, 100, 10000) || !ara(o?.h, 100, 10000)) ozH.push(`${ad} kolonu b, h 10–1.000 cm`);
   const d = g.dosemeOzel ?? {};
-  if (!ara(d.h, 60, 1500)) ozH.push('döşeme h 60–1.500 mm');
-  if (!ara(d.t, 40, 300)) ozH.push('tabla t 40–300 mm');
+  if (!ara(d.h, 60, 1500)) ozH.push('döşeme h 6–150 cm');
+  if (!ara(d.t, 40, 300)) ozH.push('tabla t 4–30 cm');
   else if (d.t != null && d.h != null && !(d.t < d.h)) ozH.push('tabla t < döşeme h');
-  for (const [a, o] of Object.entries(g.kirisOzel ?? {})) if (!ara(o?.b, 150, 3000) || !ara(o?.h, 200, 5000)) ozH.push(`${a} aksı kirişi b 150–3.000, h 200–5.000 mm`);
-  for (const [a, v] of Object.entries(g.perdeOzel ?? {})) if (!(v != null && ara(v, 150, 1500))) ozH.push(`${a} perdesi b_w 150–1.500 mm`);
-  if (!ara(g.radyeOzel?.h, 200, 3000)) ozH.push('radye h 200–3.000 mm');
-  if (!ara(g.radyeOzel?.a, 0, 10)) ozH.push('radye taşması 0–10 m');
+  for (const [a, o] of Object.entries(g.kirisOzel ?? {})) if (!ara(o?.b, 150, 3000) || !ara(o?.h, 200, 5000)) ozH.push(`${a} aksı kirişi b 15–300, h 20–500 cm`);
+  for (const [a, v] of Object.entries(g.perdeOzel ?? {})) if (!(v != null && ara(v, 150, 1500))) ozH.push(`${a} perdesi b_w 15–150 cm`);
+  if (!ara(g.radyeOzel?.h, 200, 3000)) ozH.push('radye h 20–300 cm');
+  if (!ara(g.radyeOzel?.a, 0, 10)) ozH.push('radye taşması 0–1.000 cm');
   if (ozH.length) h.ozel = `Elle verilen değer aralık dışında: ${ozH.join('; ')} olmalı`;
   return h;
 }
@@ -229,19 +229,19 @@ export function zincirHesap(g) {
       e = { ad: c.ad, aks: c.aks, i: c.i, j: c.j, b, h, NG: G, NQ: Q, Q1Ham: Q1, Ndm, Nd, Nk: G + Q, tur: r.tur, ozel: sabit,
         oneri: kolonOner({ fck, Ndm, Nd, kirissizAciklik: kirissizL }), maddeler: [...r.maddeler], iz: [...iz] };
       madde(e, 'Boyuna donatı', bd ? `${bd.cubuk.n}φ${bd.cubuk.phi} (%${tr(bd.rho * 100, 2)})` : bd0?.sigmaz ? 'sığmaz' : 'yetmez',
-        '%1 ≤ ρ ≤ %4; e_min ve güçlü kolon sağlanmalı; yüzde net aralık ≥ max(1,5φ; 40 mm)', !!bd, 'TBDY 7.3.2, 7.3.5; TS 500 6.3.10, 9.5.2', bd ? bd.rho / 0.04 : 1.01); // donatı yoksa asıl neden (ör. kısa kenar) belirleyici kalsın
+        '%1 ≤ ρ ≤ %4; e_min ve güçlü kolon sağlanmalı; yüzde net aralık ≥ max(1,5φ; 4 cm)', !!bd, 'TBDY 7.3.2, 7.3.5; TS 500 6.3.10, 9.5.2', bd ? bd.rho / 0.04 : 1.01); // donatı yoksa asıl neden (ör. kısa kenar) belirleyici kalsın
       const narOk = nar.map(x => x.lamMax <= 100 + TOL && x.durMax <= 1 + TOL && Number.isFinite(x.beta));
       const bY = x => Number.isFinite(x) ? tr(x) : 'burkulma'; // 1,3·N_d ≥ N_k
       madde(e, 'Narinlik', `λ X ${tr(nar[0].lamMax, 0)} / Y ${tr(nar[1].lamMax, 0)}; β X ${bY(nar[0].beta)} / Y ${bY(nar[1].beta)}`,
         `λ = ℓk/i ≤ 100${tutulu ? '' : '; kat ΣN_d ≤ 0,45·ΣN_k (ötelenen doğrultuda)'}; λ ≤ 22 ise β = 1 (yanal ötelenme ${yanalYazi})`, narOk.every(Boolean),
         'TS 500 7.6.1, 7.6.2.2–7.6.2.5', Math.max(...nar.map(x => Math.max(x.lamMax / 100, x.durMax, Number.isFinite(x.beta) ? 0 : 2))));
       if (bd) {
-        madde(e, 'En küçük dışmerkezlik', tr(Math.max(bd.MdX / bd.MrX, bd.MdY / bd.MrY) * 100, 0) + ' %', 'M_d = β·N_d·(15 + 0,03h) ≤ M_r', true, 'TS 500 6.3.10, 7.6.2.5', Math.max(bd.MdX / bd.MrX, bd.MdY / bd.MrY));
+        madde(e, 'En küçük dışmerkezlik', tr(Math.max(bd.MdX / bd.MrX, bd.MdY / bd.MrY) * 100, 0) + ' %', 'M_d = β·N_d·e_min ≤ M_r, e_min = 1,5 cm + 0,03h', true, 'TS 500 6.3.10, 7.6.2.5', Math.max(bd.MdX / bd.MrX, bd.MdY / bd.MrY));
         const gk = [kirisX && !muafX ? 1.2 * kirisX / bd.gX : 0, kirisY && !muafY ? 1.2 * kirisY / bd.gY : 0], dB = dugum[gk[0] >= gk[1] ? bd.gXi : bd.gYi];
         if (kirisX || kirisY) madde(e, 'Güçlü kolon', muafX && muafY ? (n === 1 ? 'gerekmez (tek katlı bina / çatı düğümü, TBDY 7.3.5.3(b))' : 'gerekmez (N_d ≤ 0,10·A_c·f_ck, TBDY 7.3.5.3(a))')
           : `alttan ${dB[2]}. düğüm ${gk[0] >= gk[1] ? 'X' : 'Y'}: N ${tr(dB[0], 0)} / ${tr(dB[1], 0)} kN`, '(M_ra + M_rü) ≥ 1,2·(M_ri + M_rj), her düğümde', true, 'TBDY 7.3.5, Denk. 7.3', Math.max(...gk) || null);
       }
-      madde(e, 'Etriye', et ? `φ${et.phi}/${et.sSar} · φ${et.phi}/${et.sOrta}` : 'yetmez', `sarılma s ≤ min(b/3; 150; 6φ), A_sh (Denk. 7.1)${ve ? '; V_e için sıklaştırılır, s ≥ 50' : ''}`, !!et, 'TBDY 7.3.4');
+      madde(e, 'Etriye', et ? `${aralik(et.phi, et.sSar)} · ${aralik(et.phi, et.sOrta)}` : 'yetmez', `sarılma s ≤ min(b/3; 15 cm; 6φ), A_sh (Denk. 7.1)${ve ? '; V_e için sıklaştırılır, s ≥ 5 cm' : ''}`, !!et, 'TBDY 7.3.4');
       if (ve) {
         const VeM = Math.max(ve[0].Ve, ve[1].Ve), VeS = 0.85 * b * h * Math.sqrt(fck) / 1000; // A_w = b·h (dikdörtgen, çıkıntısız)
         madde(e, 'Kesme üst sınırı', VeM, `V_e ≤ 0,85·A_w·√fck = ${tr(VeS, 0)} kN`, VeM <= VeS + TOL, 'TBDY 7.3.7.5, Denk. 7.7', VeM / VeS);
@@ -257,14 +257,14 @@ export function zincirHesap(g) {
           brl.yonlar.every(x => x.Ve <= x.Vmax + TOL), 'TBDY 7.5.1–7.5.2, Denk. 7.11–7.13', y.Ve / y.Vmax);
         if (et) { // TBDY 7.5.2.3: birleşimde alttaki kolonun sarılma etriyesinin ≥ %40 (kuşatılmış) / %60'ı; φ ≥ 8, s ≤ 150 / 100
           const [oran, sLim] = brl.kus ? [0.4, 150] : [0.6, 100];
-          e.etrBirlesim = `φ${et.phi}/${Math.floor(Math.min(sLim, et.sSar / oran) / 10) * 10}`;
-          madde(e, 'Birleşim etriyesi', e.etrBirlesim, `sarılma etriyesinin ≥ %${oran * 100}'ı, aynı kollarla; φ ≥ 8, s ≤ ${sLim} mm`, true, `TBDY 7.5.2.3(${brl.kus ? 'a' : 'b'})`);
+          e.etrBirlesim = aralik(et.phi, Math.floor(Math.min(sLim, et.sSar / oran) / 10) * 10);
+          madde(e, 'Birleşim etriyesi', e.etrBirlesim, `sarılma etriyesinin ≥ %${oran * 100}'ı, aynı kollarla; φ ≥ 8, s ≤ ${cm(sLim)} cm`, true, `TBDY 7.5.2.3(${brl.kus ? 'a' : 'b'})`);
         }
       }
       // Çift etriye: bir doğrultuda ≥ 4 kol gerekiyorsa çirozlar yerine iç içe iki kapalı etriye (özel deprem etriyesi, TBDY 7.2.8);
       // iki etriye her doğrultuda en çok 4 kol verir, tek sayılı ya da 4'ü aşan kollar çirozla (TBDY 7.3.4.1(a): a ≤ 25φ)
       const cift = et && Math.max(et.kx, et.ky) >= 4;
-      if (bd && et) Object.assign(e, { boyuna: `${bd.cubuk.n}φ${bd.cubuk.phi}`, rho: bd.rho, nb: bd.nb, nh: bd.nh, etrSar: `φ${et.phi}/${et.sSar}`, etrOrta: `φ${et.phi}/${et.sOrta}`,
+      if (bd && et) Object.assign(e, { boyuna: `${bd.cubuk.n}φ${bd.cubuk.phi}`, rho: bd.rho, nb: bd.nb, nh: bd.nh, etrSar: aralik(et.phi, et.sSar), etrOrta: aralik(et.phi, et.sOrta),
         // Majör eğilme ekseni kısa yüze, minör uzun yüze paralel; her iki değer bir yüzdeki çubukları içerir.
         boyunaMajor: `${b <= h ? bd.nb : bd.nh}φ${bd.cubuk.phi}/yüz${b === h ? ' (b, kare)' : ' (kısa yüz)'}`,
         boyunaMinor: `${b <= h ? bd.nh : bd.nb}φ${bd.cubuk.phi}/yüz${b === h ? ' (h, kare)' : ' (uzun yüz)'}`,
@@ -276,7 +276,7 @@ export function zincirHesap(g) {
         `N_dm = (G + βQ + 0,2·S_DS·G)·k = ${tr(Ndm, 0)} kN; N_d = 1,4G + 1,6βQ = ${tr(Nd, 0)} kN`);
       const bT = v => v == null ? 'sınırsız (1,3·N_d ≥ N_k, burkulma)' : tr(v);
       for (const [k, x] of nar.entries()) e.iz.push(`Narinlik ${k ? 'Y' : 'X'} (TS 500 7.6.2, yanal ötelenme ${x.tutulu ? 'önlenmiş' : 'önlenmemiş'}${cevre.yazi?.[k ? 'y' : 'x'] ? ` — ${cevre.yazi[k ? 'y' : 'x']}` : ''}): α = 2·(I/ℓ)_kolon / Σ(0,5·I/ℓ)_${cevre.kirisAt ? 'kiriş' : 'kolon şeridi'} = ${tr(x.a)}; ` +
-        `belirleyici ${x.kat} (α₁ ${tr(x.a1)}, α₂ ${tr(x.a2)}): k = ${tr(x.k, 3)}, ℓk = ${tr(x.lk, 0)} mm, λ = ℓk/(0,3·${k ? h : b}) = ${tr(x.lam, 1)}` +
+        `belirleyici ${x.kat} (α₁ ${tr(x.a1)}, α₂ ${tr(x.a2)}): k = ${tr(x.k, 3)}, ℓk = ${cm(x.lk)} cm, λ = ℓk/(0,3·${cm(k ? h : b)}) = ${tr(x.lam, 1)}` +
         (x.ihmal ? ' ≤ 22: narinlik ihmal (Denk. 7.17–7.18)' : `; N_d = ${tr(x.N, 0)} kN, bireysel N_k = ${tr(x.NkB, 0)} kN (k ≤ 1, EI = 0,4·Ec·Ic/(1 + R_m), R_m = ${tr(x.Rm)}) → β = ${bT(x.b1)}` +
           (x.tutulu ? '' : `; N_k = ${tr(x.NkS, 0)} kN (ötelenmeli k, R_m ≈ 0, 7.23), ${x.katToplam ? `kat ΣN_d/ΣN_k = ${tr(x.oranS, 3)} (bütün kolonlar)` : `ilk tur: N_d/N_k = ${tr(x.oranS, 3)}`} → β_s = ${bT(x.bs)}${x.carpim ? ', Denk. 7.29: β·β_s' : ', max(β; β_s)'}`) + ` → M_d çarpanı ${bT(x.beta)}`) +
         (x.lamMax > 100 + TOL ? `; λ = ${tr(x.lamMax, 0)} > 100: yaklaşık yöntem geçersiz (7.6.1), kesit büyütülmeli` : '') +
@@ -290,14 +290,14 @@ export function zincirHesap(g) {
       if (bd && (kirisX || kirisY)) e.iz.push(dugum.length ? `Güçlü kolon (TBDY 7.3.5, her düğümde; alttaki kolon k, üstteki k − 1 kat, N = 0,9G·k/n): en elverişsiz X ${dYaz(bd.gXi)}, Y ${dYaz(bd.gYi)}; ` +
         `kolon M_ra + M_rü X ${tr(bd.gX === Infinity ? 0 : bd.gX, 0)} / Y ${tr(bd.gY === Infinity ? 0 : bd.gY, 0)} kNm; kirişler 1,2·ΣM_r X ${tr(1.2 * (kirisX ?? 0), 0)} / Y ${tr(1.2 * (kirisY ?? 0), 0)} kNm`
         : `Güçlü kolon gerekmez: ${n === 1 ? 'tek katlı bina (TBDY 7.3.5.3(b))' : `her düğümde N_d ≤ 0,10·A_c·f_ck (TBDY 7.3.5.3(a)); çatı düğümü 7.3.5.3(b)`}`);
-      if (et) e.iz.push(`Etriye: sarılma (uçlarda ${tr(et.sarBoy, 0)} mm) φ${et.phi}/${et.sSar}, kol ${et.kx}×${et.ky}; orta φ${et.phi}/${et.sOrta}${et.katsayi < 1 ? ' (N_d ≤ 0,2·A_c·f_ck: A_sh 2/3)' : ''}` +
+      if (et) e.iz.push(`Etriye: sarılma (uçlarda ${cm(et.sarBoy)} cm) ${aralik(et.phi, et.sSar)}, kol ${et.kx}×${et.ky}; orta ${aralik(et.phi, et.sOrta)}${et.katsayi < 1 ? ' (N_d ≤ 0,2·A_c·f_ck: A_sh 2/3)' : ''}` +
         (cift ? `; bir doğrultuda ≥ 4 kol: çirozlar yerine iç içe iki kapalı etriye (çift etriye, özel deprem etriyesi TBDY 7.2.8)${e.kol.includes('çiroz') ? ', kalan kollar çirozla' : ''}` : ''));
-      if (ve) e.iz.push(`Kesme (TBDY 7.3.7): ` + ve.map((x, k) => `${k ? 'Y' : 'X'} V_e = (M_a + M_ü)/ℓn = ${tr(x.M, 0)}/${tr(lnC / 1000)} = ${tr(x.Ve, 0)} kN` +
+      if (ve) e.iz.push(`Kesme (TBDY 7.3.7): ` + ve.map((x, k) => `${k ? 'Y' : 'X'} V_e = (M_a + M_ü)/ℓn = ${tr(x.M, 0)} kNm/ℓn = ${tr(x.Ve, 0)} kN (ℓn = ${cm(lnC)} cm)` +
           ` (temel ucu 1,4·M_r = ${tr(x.MpZ, 0)} kNm, 7.3.7.4; düğüm ucu ≤ kirişlerin ΣM_p = 1,4·${tr((k ? kirisY : kirisX) ?? 0, 0)} kNm, 7.3.7.2${x.kat > 1 ? `; belirleyici ${x.kat}. kat` : ''})`).join('; ') +
         (et ? `; V_c (TS 500 Denk. 8.1, 8.4; en üst kat N_d = ${tr(Nd / n, 0)} kN) X ${tr(et.VcX, 0)} / Y ${tr(et.VcY, 0)} kN${et.sifir ? ', sarılmada V_c = 0 (N_d ≤ 0,05·A_c·fck, 7.3.7.6)' : ''}; ` +
           `V_r sarılma X ${tr(et.VrSarX, 0)} / Y ${tr(et.VrSarY, 0)}, orta X ${tr(et.VrOrtaX, 0)} / Y ${tr(et.VrOrtaY, 0)} kN` : ''));
       if (brl?.yonlar.length) e.iz.push(`Birleşim (TBDY 7.5, ${brl.kus ? 'kuşatılmış' : 'kuşatılmamış'}): ` + brl.yonlar.map(y => `${y.yon.toUpperCase()} V_e = 1,25·fyk·(A_s1 + A_s2) − V_kol = ` +
-        `1,25·${mz.fyk}·(${tr(y.As1, 0)} + ${tr(y.As2, 0)})/1000 = ${tr(y.Ve, 0)} kN ≤ ${brl.kus ? '1,7' : '1,0'}·${tr(y.bj, 0)}·${tr(y.hj, 0)}·√fck = ${tr(y.Vmax, 0)} kN`).join('; ') +
+        `1,25·${mz.fyk} MPa·(${cm2(y.As1)} + ${cm2(y.As2)}) cm² = ${tr(y.Ve, 0)} kN ≤ ${brl.kus ? '1,7' : '1,0'}·b_j·h·√fck = ${tr(y.Vmax, 0)} kN (b_j = ${cm(y.bj)} cm, h = ${cm(y.hj)} cm)`).join('; ') +
         `; V_kol = 0 (deprem çözümlemesi yok, güvenli yan); b_j = min(kolon genişliği; b_w + h)${e.etrBirlesim ? `; birleşim etriyesi ${e.etrBirlesim}` : ''}`);
       // %1 bile sığmıyorsa büyütmek sığmayı kötüleştirir (sınırsız büyüme): kesit/eksenel koşullar sağlandıysa dur, yoksa onlar için büyüt
       if (sabit || (e.gecti && bd && et) || (sigmazEnAz && r.maddeler.every(x => x.gecti))) break;
@@ -315,7 +315,7 @@ export function zincirHesap(g) {
       } else { narEn = null; narBos = 0; }
       if (ozBosuna) { e.iz.push(`Kolon öz ağırlığının birim alan payı taşıma sınırını aşıyor (${ozBosuna}): kesit büyüdükçe yük de aynı oranda büyüdüğünden ` +
         `kesit koşulu hiçbir boyutta sağlanamaz; büyütme durduruldu. Kat sayısı, kat yüksekliği ya da deprem katsayısı küçültülmeli veya beton sınıfı yükseltilmeli`); break; }
-      if (adim === 29) { e.iz.push(`Kesit toplam ${adimTop.get(c.ad) ?? 0} büyütme adımında ${b}×${h} mm'ye ulaştı (büyütme sınırı: çağrı başına 29 adım); sağlanamayan koşullar yukarıda`); break; }
+      if (adim === 29) { e.iz.push(`Kesit toplam ${adimTop.get(c.ad) ?? 0} büyütme adımında ${cm(b)}×${cm(h)} cm'ye ulaştı (büyütme sınırı: çağrı başına 29 adım); sağlanamayan koşullar yukarıda`); break; }
       adimTop.set(c.ad, (adimTop.get(c.ad) ?? 0) + 1); // yalnız uygulanan adımlar sayılır
       ({ b, h } = buyut({ b, h }));
     }
@@ -413,8 +413,8 @@ export function zincirHesap(g) {
     }
     if (hEk.size) {
       const kalan = kolonlar.filter(c => c.maddeler.find(m => m.ad === 'Narinlik')?.gecti === false).map(c => c.ad);
-      notlar.push(`Yanal ötelenmesi önlenmemiş doğrultuda kolon narinliği için kirişler rijitleştirildi (TS 500 7.6.2.2, Denk. 7.15–7.16; tur başına 50 mm, en çok ${KIRIS_H_MAX} mm): ` +
-        `${[...hEk].map(([hi, h]) => `${ag.hatlar[hi].aks} aksı h ≥ ${h} mm`).join(', ')}.` + (kalan.length ? ` ${kalan.join(', ')} yine sağlamıyor: perdeyle yanal ötelenme önlenmeli (TS 500 7.6.2.1) ya da kolon/kiriş kesiti artırılmalı.` : ''));
+      notlar.push(`Yanal ötelenmesi önlenmemiş doğrultuda kolon narinliği için kirişler rijitleştirildi (TS 500 7.6.2.2, Denk. 7.15–7.16; tur başına 5 cm, en çok ${cm(KIRIS_H_MAX)} cm): ` +
+        `${[...hEk].map(([hi, h]) => `${ag.hatlar[hi].aks} aksı h ≥ ${cm(h)} cm`).join(', ')}.` + (kalan.length ? ` ${kalan.join(', ')} yine sağlamıyor: perdeyle yanal ötelenme önlenmeli (TS 500 7.6.2.1) ya da kolon/kiriş kesiti artırılmalı.` : ''));
     }
   } else {
     // Kirişsiz: döşeme kalınlığı zımbalama ve sehimle bulunur; kolon boyutu döşeme yüküne bağlı
@@ -450,14 +450,14 @@ export function zincirHesap(g) {
       const sonuc = kirissizDoseme(ag, gg, h, mz, yk, olcuF, katKx, katKy, pd.dugum);
       seritler = sonuc.seritler; zimbD = sonuc.zimb; dosemeler = sonuc.panolar;
       if ([...seritler, ...zimbD, ...dosemeler].every(e => e.gecti)) break;
-      if (seritler.some(s => !s.sd.minKod)) { notlar.push(`h = ${h} mm: en az donatı (0,00175·h) φ${CAP.doseme.at(-1)} ile TS 500 9.5.2 aralığına sığmıyor; kalınlaştırmak çözmez, daha büyük çap gerekir.`); break; }
+      if (seritler.some(s => !s.sd.minKod)) { notlar.push(`h = ${cm(h)} cm: en az donatı (0,00175·h) φ${CAP.doseme.at(-1)} ile TS 500 9.5.2 aralığına sığmıyor; kalınlaştırmak çözmez, daha büyük çap gerekir.`); break; }
       // Yalnız zımbalama yetmiyorsa önce o kolonları büyüt (en çok 800 mm), sonra döşemeyi kalınlaştır (TS 500 11.4.2)
       const zKotu = zimbD.filter(z => !z.gecti), digerKotu = [...seritler, ...dosemeler].some(e => !e.gecti);
       const buyur = zKotu.filter(z => !ozel[z.kolon] && Math.max(olcu.get(z.kolon).b, olcu.get(z.kolon).h) < 800);
       // elle h: öbür koşullar kalınlıkla düzelmez, zımbalama için kolonlar yine büyür
       if ((!digerKotu || hElle != null) && zKotu.length && buyur.length === zKotu.length) { for (const z of zKotu) olcu.set(z.kolon, buyut(olcu.get(z.kolon))); continue; }
       if (hElle != null) break; // elle kalınlık: kolonlar zımbalama için büyüdü, döşeme kalınlaşmaz
-      if (adim === 89) { notlar.push(`Kirişsiz döşeme h = ${h} mm'ye dek kalınlaştırıldı (90 adım sınırı); koşullar sağlanamadı.`); break; } // h şeritlerinki kalsın
+      if (adim === 89) { notlar.push(`Kirişsiz döşeme h = ${cm(h)} cm'ye dek kalınlaştırıldı (90 adım sınırı); koşullar sağlanamadı.`); break; } // h şeritlerinki kalsın
       h += 10;
     }
     dos = { h, gAlan: dosemeler[0].gAlan, qAlan: dosemeler[0].qAlan };
@@ -476,22 +476,22 @@ export function zincirHesap(g) {
   const dOz = g.dosemeOzel ?? {}, elle = [];
   if (dOz.h != null || (dOz.t != null && (tur === 'disli' || tur === 'kaset'))) {
     for (const e of dosemeler) e.ozel = { h: dOz.h != null, t: dOz.t != null && (tur === 'disli' || tur === 'kaset') };
-    elle.push(`döşeme ${[dOz.h != null && `h = ${dOz.h}`, dosemeler[0].ozel.t && `t = ${dOz.t}`].filter(Boolean).join(', ')} mm`);
+    elle.push(`döşeme ${[dOz.h != null && `h = ${cm(dOz.h)}`, dosemeler[0].ozel.t && `t = ${cm(dOz.t)}`].filter(Boolean).join(', ')} cm`);
   }
-  if (kirissiz && dOz.h != null) for (const e of seritler) e.iz.push(`Döşeme h = ${dOz.h} mm elle verildi: araç kalınlığı boyutlandırmadı, koşullar bu kalınlıkla denetlendi`);
-  for (const [a, o] of Object.entries(g.kirisOzel ?? {})) if (kr.kirisler.some(e => ag.hatlar[e.hat].aks === a)) elle.push(`${a} aksı kirişleri ${[o.b != null && `b = ${o.b}`, o.h != null && `h = ${o.h}`].filter(Boolean).join(', ')} mm`);
+  if (kirissiz && dOz.h != null) for (const e of seritler) e.iz.push(`Döşeme h = ${cm(dOz.h)} cm elle verildi: araç kalınlığı boyutlandırmadı, koşullar bu kalınlıkla denetlendi`);
+  for (const [a, o] of Object.entries(g.kirisOzel ?? {})) if (kr.kirisler.some(e => ag.hatlar[e.hat].aks === a)) elle.push(`${a} aksı kirişleri ${[o.b != null && `b = ${cm(o.b)}`, o.h != null && `h = ${cm(o.h)}`].filter(Boolean).join(', ')} cm`);
   for (const e of perdeler) {
     perdeKismiDenetle(e, ag, c => kolonlar.find(k => k.ad === c.ad) ?? dugumOlcu(c.ad));
-    if (e.ozel) elle.push(`${e.ad} (${perdeYaz([e])}) ${[e.ozel.bw && `b_w = ${e.bw}`, e.ozel.lw && `ℓw = ${e.lw}`].filter(Boolean).join(', ')} mm`);
+    if (e.ozel) elle.push(`${e.ad} (${perdeYaz([e])}) ${[e.ozel.bw && `b_w = ${cm(e.bw)}`, e.ozel.lw && `ℓw = ${cm(e.lw)}`].filter(Boolean).join(', ')} cm`);
   }
 
   // 4. Radye
   const rd = radyeBul(ag, g, mz, kolonlar.map(c => ({ ...ag.kolonlar.find(k => k.ad === c.ad), b: c.b, h: c.h, Nd: c.Nd })), perdeler);
 
-  if (g.radyeOzel?.h != null) elle.push(`radye h = ${g.radyeOzel.h} mm`);
-  if (g.radyeOzel?.a != null) elle.push(`radye taşması ${tr(g.radyeOzel.a)} m`);
-  const kolonElle = kolonlar.filter(c => c.ozel).map(c => `${c.ad} ${c.b}×${c.h}`);
-  if (kolonElle.length) elle.push(`kolon ${kolonElle.join(', ')} mm`);
+  if (g.radyeOzel?.h != null) elle.push(`radye h = ${cm(g.radyeOzel.h)} cm`);
+  if (g.radyeOzel?.a != null) elle.push(`radye taşması ${mcm(g.radyeOzel.a)} cm`);
+  const kolonElle = kolonlar.filter(c => c.ozel).map(c => `${c.ad} ${cm(c.b)}×${cm(c.h)}`);
+  if (kolonElle.length) elle.push(`kolon ${kolonElle.join(', ')} cm`);
 
   // Notlar
   if (rd.subasmanlar.length) notlar.push('Su basman perdelerinin öz ağırlığı radye ön hesabına eklendi. Toprak ve su basıncı, donatı ve temel bağlantısı ayrıca hesaplanmalı.');

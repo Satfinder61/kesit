@@ -30,7 +30,7 @@ export function katKirissiz(ag, g, mz, H, olcuF, perdeDugum = new Map(), onb = n
     yk = panoYuk(gg, h, h);
     sonuc = kirissizDoseme(ag, gg, h, mz, yk, olcuF, kx, ky, perdeDugum);
     if (h >= H) {
-      for (const e of sonuc.panolar) { e.maddeler.push({ ad: 'Net kat yüksekliği', deger: H - h, sinir: '> 0 mm', gecti: false, kaynak: 'geometri', kullanim: null, uyari: false }); sonla(e); }
+      for (const e of sonuc.panolar) { e.maddeler.push({ ad: 'Net kat yüksekliği', deger: (H - h) / 10, sinir: '> 0 cm', gecti: false, kaynak: 'geometri', kullanim: null, uyari: false }); sonla(e); }
       break;
     }
     if (bilinen) sinir = bilinen.sinir;

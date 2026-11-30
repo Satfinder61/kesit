@@ -16,7 +16,7 @@ assert.equal(aktarilabilir(5), 5); assert.equal(aktarilabilir(null), null); asse
 // Motor sonuçları (ortak ve kat bazlı; perde, su basman, kolon düzeni, kirişsiz, dişli) işlevsiz: işçiden olduğu gibi gelir, kopyası aynı
 const durum = f => Object.assign(yeniDurum(), { form: { ...yeniDurum().form, ...f } });
 for (const f of [{}, { dosemeTuru: 'kirissiz' }, { dosemeTuru: 'disli', perdeler: 'A/1–2', subasman: '3/A–B' }, { kolonDuzen: '2B kaldırıldı' },
-  { kat: '3', katYukseklikleri: '3000 3200 3400', dosemeTuru: 'kaset', perdeler: '4/A–B' }, { kat: '2', katYukseklikleri: '3000 3400', kolonDuzen: '3A X +0,40 m' }]) {
+  { kat: '3', katYukseklikleri: '300 320 340', dosemeTuru: 'kaset', perdeler: '4/A–B' }, { kat: '2', katYukseklikleri: '300 340', kolonDuzen: '3A X +40 cm' }]) {
   const r = hesap(durum(f)).sonuc; assert.ok(r, JSON.stringify(f));
   const c = structuredClone(r); // işlev olsaydı DataCloneError
   assert.deepEqual(c, aktarilabilir(r));

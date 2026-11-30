@@ -1,13 +1,14 @@
 // Tek kolon düzeni: aks kesişimindeki bir kolonu kaldırma ya da yalnız onu kendi kiriş aksı boyunca kaydırma (bütün katlarda).
-// Girdi g.kolonDuzen: { '2B': { sil: true }, '3A': { dx: 0.4 } } (m; X sağa, Y yukarı pozitif). Metin biçimi (Girdiler sayfası):
-// "2B kaldırıldı; 3A X +0,40 m". Katlara göre farklı düzen (aktarma kirişi, TBDY 3.6.2.4 B3 düzensizliği) kapsam dışı.
+// Girdi g.kolonDuzen: { '2B': { sil: true }, '3A': { dx: 0.4 } } (m; X sağa, Y yukarı pozitif). Metin biçimi (Girdiler sayfası, cm):
+// "2B kaldırıldı; 3A X +40 cm". Katlara göre farklı düzen (aktarma kirişi, TBDY 3.6.2.4 B3 düzensizliği) kapsam dışı.
 import { agKur } from './mekanik.js';
+import { cm, mcm, cm2 } from './bicim.js';
 
-const TOL = 1e-9, AKS_MIN = 1; // m, zincir.js AKS_MIN ile aynı (aks aralığı alt sınırı)
+const TOL = 1e-9, AKS_MIN = 0; // m, zincir.js AKS_MIN ile aynı (aks aralığı alt sınırı; uzaklık bundan büyük olmalı)
 const harf = j => String.fromCharCode(65 + j);
 const tr = (x, d = 3) => x.toLocaleString('tr-TR', { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
-export const isaretli = v => Math.abs(v) < 5e-4 ? tr(0) : `${v > 0 ? '+' : '−'}${tr(Math.abs(v))}`; // sıfır işaretsiz (−0,00 değil)
-// Kaydırma sınırları: komşu kolonlara eksenden eksene en az AKS_MIN (aks aralığı alt sınırıyla aynı: 1 m; kolon yüzleri arası net açıklık
+export const isaretliCm = v => Math.abs(v) < 5e-4 ? '0' : `${v > 0 ? '+' : '−'}${mcm(Math.abs(v))}`; // m → işaretli cm metni (+40, −12,5); sıfır işaretsiz
+// Kaydırma sınırları: komşu kolonlara eksenden eksene AKS_MIN'den büyük (aks aralığı alt sınırıyla aynı: 0, çakışmasın; kolon yüzleri arası net açıklık
 // tasarımda 'Net açıklık' ve 'Yüksek kiriş' maddeleriyle ayrıca denetlenir). Dik kiriş: kolonun dik kiriş aksından kaçıklığı e ≤ L/10 ise
 // (L: düğüme komşu dik kiriş açıklıklarının kısası; TS 500 11.4.4.2(d)'deki düzenlilik ölçüsü) dik kiriş kolona yönlendirilir (eksen hafif
 // kırılır, kiriş kolona birleşir, eksenler kolonda kesişir); daha büyük kaçıklıkta kolona birleşmez, kesişimde öbür kirişe oturur. TBDY
@@ -19,21 +20,27 @@ export const yonlendirilir = (ax, ay, c) => Math.abs(c.dx || c.dy) <= YONLENDIR 
 
 // ── Metin ↔ nesne
 const AKS = /^(?:(\d{1,2})\s*\/?\s*([a-z])|([a-z])\s*\/?\s*(\d{1,2}))(?=\s|$|[xy:])/i;
-export function kolonDuzenOku(metin) {
+// birim: yalın sayının birimi ('cm', en çok bir ondalık; 'm' eski kayıtlar için, en çok üç ondalık). "cm" ya da "m" yazılırsa o geçerli.
+// Dönen duzen dx/dy metre.
+export function kolonDuzenOku(metin, birim = 'cm') {
   if (metin && typeof metin === 'object') return { duzen: temiz(metin), hata: [] };
   const duzen = {}, hata = [];
   for (const ham of String(metin ?? '').split(/[;\n]+/)) {
     const s = ham.trim().replace(/[‐-―−]/g, '-'), yaz = `"${ham.trim().replace(/[<>&"]/g, '')}"`;
     if (!s) continue;
     const m = AKS.exec(s);
-    if (!m) { hata.push(`${yaz}: kolonu aks adıyla yaz (2B kaldırıldı ya da 3A X +0,40 m)`); continue; }
+    if (!m) { hata.push(`${yaz}: kolonu aks adıyla yaz (2B kaldırıldı ya da 3A X +40 cm)`); continue; }
     const aks = `${+(m[1] ?? m[4])}${(m[2] ?? m[3]).toLocaleUpperCase('en')}`, kalan = s.slice(m[0].length).trim();
     if (aks in duzen) { hata.push(`${yaz}: ${aks} iki kez yazıldı`); continue; }
     if (/^(kald[ıi]r[ıi]ld[ıi]|kald[ıi]r|sil|silindi|yok)$/i.test(kalan)) { duzen[aks] = { sil: true }; continue; }
-    const o = {}, re = /([xy])\s*[:=]?\s*([+-]?\s*(?:\d+(?:[.,]\d{1,3})?|[.,]\d{1,3}))\s*(?:m\b)?\s*/giy;
-    let son = 0, x;
-    while ((x = re.exec(kalan))) { o[x[1].toLowerCase() === 'x' ? 'dx' : 'dy'] = Number(x[2].replace(/\s/g, '').replace(',', '.')); son = re.lastIndex; }
-    if (!Object.keys(o).length || son !== kalan.length) { hata.push(`${yaz}: "kaldırıldı" ya da "X +0,40" / "Y −0,25" (m, en çok üç ondalık) yaz`); continue; }
+    const o = {}, re = /([xy])\s*[:=]?\s*([+-]?\s*(?:\d+(?:[.,]\d{1,3})?|[.,]\d{1,3}))\s*(?:(cm|m)\b)?\s*/giy;
+    let son = 0, x, ondalik = true;
+    while ((x = re.exec(kalan))) {
+      const b = x[3]?.toLowerCase() ?? birim, v = Number(x[2].replace(/\s/g, '').replace(',', '.')), od = /[.,](\d+)/.exec(x[2])?.[1].length ?? 0;
+      if (od > (b === 'm' ? 3 : 1)) ondalik = false;
+      o[x[1].toLowerCase() === 'x' ? 'dx' : 'dy'] = b === 'm' ? v : Math.round(v * 10) / 1000; son = re.lastIndex;
+    }
+    if (!Object.keys(o).length || son !== kalan.length || !ondalik) { hata.push(`${yaz}: "kaldırıldı" ya da "X +40" / "Y −25" (cm, en çok bir ondalık) yaz`); continue; }
     if (o.dx || o.dy) duzen[aks] = o;
   }
   if (hata.length > 3) hata.splice(3, Infinity, `… ve ${hata.length - 3} yazım hatası daha`); // dev hata metni olmasın
@@ -43,7 +50,7 @@ const temiz = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v?.sil
   .map(([k, v]) => [k, v.sil ? { sil: true } : Object.fromEntries(['dx', 'dy'].filter(a => v[a]).map(a => [a, v[a]]))]));
 const sira = k => { const m = /^(\d+)([A-Z])$/.exec(k); return m ? [+m[1], m[2].charCodeAt(0)] : [999, 0]; };
 export const kolonDuzenYaz = duzen => Object.entries(duzen).sort(([a], [b]) => { const [p, q] = [sira(a), sira(b)]; return p[0] - q[0] || p[1] - q[1]; })
-  .map(([k, v]) => v.sil ? `${k} kaldırıldı` : ['dx', 'dy'].filter(a => v[a]).map(a => `${a === 'dx' ? 'X' : 'Y'} ${isaretli(v[a])} m`).reduce((t, x) => `${t} ${x}`, k)).join('; ');
+  .map(([k, v]) => v.sil ? `${k} kaldırıldı` : ['dx', 'dy'].filter(a => v[a]).map(a => `${a === 'dx' ? 'X' : 'Y'} ${isaretliCm(v[a])} cm`).reduce((t, x) => `${t} ${x}`, k)).join('; ');
 // Aks sayısı değişince planda kalmayan kolonlar düşer
 export const kolonDuzenKirp = (duzen, nx, ny) => Object.fromEntries(Object.entries(duzen).filter(([k]) => {
   const m = /^(\d+)([A-Z])$/.exec(k); return m && +m[1] >= 1 && +m[1] <= nx + 1 && m[2].charCodeAt(0) - 65 <= ny; }));
@@ -72,15 +79,17 @@ export function hatDestek(ag, yon, no, { dis = false } = {}) {
   return l.sort((a, b) => a.s - b.s);
 }
 
-// Bir kolonun izin verilen kaydırması (m): kendi hattında komşu kolonlara (öbür kaydırmalar uygulanmış) eksenden eksene ≥ AKS_MIN, plan sınırı
-// içinde; kirissiz: TS 500 11.4.4.2(d) kaçıklık sınırı (açıklıkların 1/10'u). Dönüş: { x: [alt, üst], y: [alt, üst], kirissiz } ya da null.
+// Bir kolonun izin verilen kaydırması (m): kendi hattında komşu kolonlara (öbür kaydırmalar uygulanmış) eksenden eksene > AKS_MIN, plan sınırı
+// içinde; kirissiz: TS 500 11.4.4.2(d) kaçıklık sınırı (açıklıkların 1/10'u). Dönüş: { x: [alt, üst], y: [alt, üst], kirissiz, yon,
+// komsu: { x: [alt, üst], y: [alt, üst] } (true: o uç komşu kolondan, açık uç: kolon tam o yere gelemez) } ya da null.
 export function kolonKaymaSiniri(g, aks, duzen = {}) {
   const ag = agKur(g.ax, g.ay), d = { ...duzen }; delete d[aks];
   kolonDuzenUygula(ag, d);
   const c = ag.kolonlar.find(x => x.aks === aks); if (!c) return null;
-  const aralik = yon => { const P = yon === 'x' ? ag.xs : ag.ys, u = yon === 'x' ? c.i : c.j, ds = hatDestek(ag, yon, yon === 'x' ? c.j : c.i, { dis: true }), k = ds.findIndex(x => x.c === c);
+  const komsu = {}, aralik = yon => { const P = yon === 'x' ? ag.xs : ag.ys, u = yon === 'x' ? c.i : c.j, ds = hatDestek(ag, yon, yon === 'x' ? c.j : c.i, { dis: true }), k = ds.findIndex(x => x.c === c);
+    komsu[yon] = [!!ds[k - 1], !!ds[k + 1]];
     return [Math.max(ds[k - 1] ? ds[k - 1].s + AKS_MIN : P[0], P[0]) - P[u], Math.min(ds[k + 1] ? ds[k + 1].s - AKS_MIN : P.at(-1), P.at(-1)) - P[u]]; };
-  return { x: aralik('x'), y: aralik('y'), kirissiz: KIRISSIZ_KACIK * Math.min(...[g.ax[c.i - 1], g.ax[c.i], g.ay[c.j - 1], g.ay[c.j]].filter(Boolean)),
+  return { x: aralik('x'), y: aralik('y'), komsu, kirissiz: KIRISSIZ_KACIK * Math.min(...[g.ax[c.i - 1], g.ax[c.i], g.ay[c.j - 1], g.ay[c.j]].filter(Boolean)),
     yon: { x: YONLENDIR * dikAciklik(g.ax, g.ay, c, 'x'), y: YONLENDIR * dikAciklik(g.ax, g.ay, c, 'y') } }; // dik kirişin kolona yönlendirildiği kaçıklık
 }
 
@@ -98,15 +107,15 @@ export function kolonDuzenHatalari(g, duzen, { perdeDugum = new Set(), perdeBay 
   if (h.length) return h;
   kolonDuzenUygula(ag, duzen);
   for (const c of ag.duzen?.kay ?? []) {
-    const yon = c.dx ? 'x' : 'y', d = c.dx || c.dy, D = yon.toUpperCase(), sn = kolonKaymaSiniri(g, c.aks, duzen), [alt, ust] = sn[yon];
-    if (d < alt - TOL || d > ust + TOL) {
-      h.push(alt > ust + TOL ? `${c.aks}: komşu kolonlar ${D} doğrultusunda kaydırmaya yer bırakmıyor (eksenden eksene en az ${tr(AKS_MIN, 1)} m)`
-        : `${c.aks}: ${D} kaydırması ${isaretli(alt)} … ${isaretli(ust)} m arasında olmalı (plan sınırı içinde, komşu kolonlara eksenden eksene en az ${tr(AKS_MIN, 1)} m)`);
+    const yon = c.dx ? 'x' : 'y', d = c.dx || c.dy, D = yon.toUpperCase(), sn = kolonKaymaSiniri(g, c.aks, duzen), [alt, ust] = sn[yon], [ka, ku] = sn.komsu[yon];
+    if (d < alt - TOL || d > ust + TOL || (ka && d <= alt + TOL) || (ku && d >= ust - TOL)) { // komşu kolonla aynı yere gelemez (açık uç)
+      h.push(!(ust - alt > TOL) ? `${c.aks}: komşu kolonlar ${D} doğrultusunda kaydırmaya yer bırakmıyor (eksenden eksene uzaklık > ${mcm(AKS_MIN)} cm olmalı)`
+        : `${c.aks}: ${D} kaydırması ${isaretliCm(alt)} … ${isaretliCm(ust)} cm arasında olmalı (plan sınırı içinde; komşu kolona eksenden eksene uzaklık > ${mcm(AKS_MIN)} cm)`);
       continue;
     }
     // TS 500 11.4.4.2(d): kolonun çerçeve ekseninden dışmerkezliği moment doğrultusundaki açıklığın 1/10'u; iki okuma da (kaçtığı
     // doğrultu ve dik çerçevenin moment doğrultusu) sağlanır, güvenli yan
-    if (kirissiz && Math.abs(d) > sn.kirissiz + TOL) h.push(`${c.aks}: kirişsiz döşemede kolonun çerçeve ekseninden kaçıklığı komşu açıklıkların 1/10'unu (${tr(sn.kirissiz)} m) geçemez (TS 500 11.4.4.2(d)); daha büyük kaçıklıkta sonlu elemanlarla kesin hesap gerekir`);
+    if (kirissiz && Math.abs(d) > sn.kirissiz + TOL) h.push(`${c.aks}: kirişsiz döşemede kolonun çerçeve ekseninden kaçıklığı komşu açıklıkların 1/10'unu (${mcm(sn.kirissiz)} cm) geçemez (TS 500 11.4.4.2(d)); daha büyük kaçıklıkta sonlu elemanlarla kesin hesap gerekir`);
   }
   if (h.length || kirissiz) return h;
   // Her kiriş dizisinde (perde açıklıkları arasında) en az iki mesnet: kaldırılmamış ve hatta kalan kolonlar + perde düğümleri. Dik
@@ -134,7 +143,6 @@ export function kolonDuzenHatalari(g, duzen, { perdeDugum = new Set(), perdeBay 
 // açıklığının iki katından uzunsa, ya da konsol UZUN_KONSOL m'den uzunsa. Ön tasarım eşiği (yorum): kiriş kesiti büyür, komşu kolonlar ve
 // radye yoğun yük alır. Dönüş: [{ kiris, sil: [aks], konsol, L, b, h, kom: [kolon adı], sinir, govde }]; kirişe 'Uzun açıklık'/'Uzun konsol' maddesi.
 export const UZUN_ACIKLIK = 10, UZUN_KONSOL = 3;
-const trK = x => x.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
 const ve = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} ve ${l.at(-1)}` : l[0];
 export function uzunAciklik(ag, kirisler) {
   const silinen = ag.duzen?.sil ?? [], l = [];
@@ -148,12 +156,12 @@ export function uzunAciklik(ag, kirisler) {
     if (!sil.length) continue; // kaldırma değil (kaydırılan kolonun açtığı açıklık): bu uyarının konusu değil
     const kom = hatDestek(ag, hat.yon, hat.no, { dis: true }).filter(d => Math.abs(d.s - e.x0) < 1e-6 || Math.abs(d.s - e.x1) < 1e-6).map(d => d.c.ad);
     const aks = e.aks.replace(/ konsol$/, '').replace(' / ', ' aksı, '), kolonY = kom.length ? ` (${kom.join(', ')})` : '';
-    const sinir = e.konsol ? `≤ ${trK(UZUN_KONSOL)} m` : `≤ ${trK(UZUN_ACIKLIK)} m ve ≤ 2 × ${trK(enUzun)} m (aksın en uzun özgün açıklığı)`;
+    const sinir = e.konsol ? `≤ ${mcm(UZUN_KONSOL)} cm` : `≤ ${mcm(UZUN_ACIKLIK)} cm ve ≤ 2 × ${mcm(enUzun)} cm (aksın en uzun özgün açıklığı)`;
     const govde = e.konsol
-      ? `${trK(e.L)} m konsol kiriş oluşuyor (${aks}); kiriş yaklaşık ${e.b}×${e.h} mm çıkıyor, mesnetteki kolon${kolonY} ve radye zorlanır. Kaydırmayı ya da o aksa perde eklemeyi düşün.`
-      : `${trK(e.L)} m açıklıklı kiriş oluşturuyor (${aks}); kiriş yaklaşık ${e.b}×${e.h} mm çıkıyor, ${kom.length === 1 ? 'komşu kolon' : 'komşu kolonlar'}${kolonY} ve radye zorlanır. Kaydırmayı ya da o aksa perde eklemeyi düşün.`;
+      ? `${mcm(e.L)} cm konsol kiriş oluşuyor (${aks}); kiriş yaklaşık ${cm(e.b)}×${cm(e.h)} cm çıkıyor, mesnetteki kolon${kolonY} ve radye zorlanır. Kaydırmayı ya da o aksa perde eklemeyi düşün.`
+      : `${mcm(e.L)} cm açıklıklı kiriş oluşturuyor (${aks}); kiriş yaklaşık ${cm(e.b)}×${cm(e.h)} cm çıkıyor, ${kom.length === 1 ? 'komşu kolon' : 'komşu kolonlar'}${kolonY} ve radye zorlanır. Kaydırmayı ya da o aksa perde eklemeyi düşün.`;
     const ad = e.konsol ? 'Uzun konsol' : 'Uzun açıklık';
-    if (!e.maddeler.some(m => m.ad === ad)) madde(e, ad, `${trK(e.L)} m (${ve(sil)} kaldırıldı)`, `${sinir} önerilir (bilgi, denetim değil): kesit büyür, komşu kolonlar ve radye zorlanır; kaydırma ya da perde düşün`, false, 'ön tasarım önerisi; yorum', true);
+    if (!e.maddeler.some(m => m.ad === ad)) madde(e, ad, `${mcm(e.L)} cm (${ve(sil)} kaldırıldı)`, `${sinir} önerilir (bilgi, denetim değil): kesit büyür, komşu kolonlar ve radye zorlanır; kaydırma ya da perde düşün`, false, 'ön tasarım önerisi; yorum', true);
     l.push({ kiris: e.ad, sil, konsol: e.konsol ?? null, L: e.L, b: e.b, h: e.h, kom, sinir, govde });
   }
   return l;
@@ -186,11 +194,11 @@ export function duzenSonuc(ag, kr, kolonlar, { kirissiz = false } = {}) { // kol
     'kirişlerin burulma rijitliği ihmal edildi (X ve Y dönmeleri bağımsız; ön tasarımda yaygın kabul), EI = Ec·b·h³/12 (bütün kirişlere aynı çatlama katsayısı oranları değiştirmez), mesnetler eğilmede mafsallı, perdeye saplanan uç ankastre. ' +
     'Hareketli yük her döşeme panosu için ayrı yerleştirilip her büyüklükte en elverişsiz biçimde toplandı (TS 500 6.3.3). Kirişler mesnetten mesnede: kaldırılan iç kolonda komşu açıklıklar tek kiriş, uçtaki kolonda konsol ya da kirişe oturan uç. ' +
     `Kaydırılan kolon kendi kiriş aksında kalır. Dik kiriş, kaçıklık e ≤ L/10 ise (L: komşu dik kiriş açıklıklarının kısası; TS 500 11.4.4.2(d)'deki düzenlilik ölçüsü, TBDY kiriş–kolon eksen kaçıklığına doğrudan sınır vermez) kolona yönlendirilir: eksen hafifçe kırılır, kiriş kolona birleşir, ızgarada aks boyu kullanılır (boy farkı √(L² + e²) − L ≤ %0,5). Daha büyük kaçıklıkta kolona birleşmez, kesişimde öbür kirişe oturur.`);
-  if (kesisim.length) notlar.push(`Kolonsuz kesişimler: ${kesisim.map(k => `${k.aks} (${k.kirisler.join(' – ')}, F_d = ${tr(k.Fd, 1)} kN, askı ≥ ${tr(k.As, 0)} mm²)`).join('; ')}. ` +
+  if (kesisim.length) notlar.push(`Kolonsuz kesişimler: ${kesisim.map(k => `${k.aks} (${k.kirisler.join(' – ')}, F_d = ${tr(k.Fd, 1)} kN, askı ≥ ${cm2(k.As)} cm²)`).join('; ')}. ` +
     'Kirişe oturan kirişte kesme mesnet yüzünde alınır ve yük askı donatısıyla taşıyıcı kirişin üst yüzüne taşınır (TS 500 8.1.2 dolaylı mesnet, Şekil 8.1; 8.1.6). Bu kesişimler TBDY 7.4.1.1(d) anlamında kolon–kiriş düğümü değildir.');
   const konsol = (kr?.kirisler ?? []).filter(e => e.konsol);
-  if (konsol.length) notlar.push(`Konsol kirişler: ${konsol.map(e => `${e.ad} (${tr(e.L)} m)`).join(', ')}: mesnette üst donatı ve sarılma bölgesi, serbest uçta mafsal yok (V_e = V_dy), sehim mesnet kesitinin etkili eylemsizlik momentiyle (TS 500 13.2.2) ve konsolun serbest boyuyla (Çizelge 13.3). ` +
-    (konsol.some(e => e.L >= 5 - TOL) ? 'Yatay izdüşümü 5 m ve üzeri konsol var: düşey deprem etkisi düşey ivme spektrumuyla ayrıca hesaplanmalı (TBDY 4.4.3.1(b)).' : 'Düşey deprem etkisi E_d(Z) ≈ (2/3)·S_DS·G (TBDY 4.4.3.2, Denk. 4.10) kesin hesapta konsola uygulanmalı.'));
+  if (konsol.length) notlar.push(`Konsol kirişler: ${konsol.map(e => `${e.ad} (${mcm(e.L)} cm)`).join(', ')}: mesnette üst donatı ve sarılma bölgesi, serbest uçta mafsal yok (V_e = V_dy), sehim mesnet kesitinin etkili eylemsizlik momentiyle (TS 500 13.2.2) ve konsolun serbest boyuyla (Çizelge 13.3). ` +
+    (konsol.some(e => e.L >= 5 - TOL) ? 'Yatay izdüşümü 500 cm ve üzeri konsol var: düşey deprem etkisi düşey ivme spektrumuyla ayrıca hesaplanmalı (TBDY 4.4.3.1(b)).' : 'Düşey deprem etkisi E_d(Z) ≈ (2/3)·S_DS·G (TBDY 4.4.3.2, Denk. 4.10) kesin hesapta konsola uygulanmalı.'));
   if (kr?.izgara && kr.kalkma.length) notlar.push(`${kr.kalkma.join(', ')}: en elverişsiz hareketli yük yerleşiminde ızgara tepkisi çekmeye dönüyor (kalkma); kolon yükü alan payıyla alttan sınırlandı, mesnet bağlantısı kesin hesapta denetlenmeli.`);
   if (!kirissiz && sil.length) notlar.push('Radye şerit momentleri yaklaşık: kaldırılan ya da kaydırılan kolon TS 500 11.4.4.2 koşullarını (düzenli kolon ağı) bozar; kaldırılan kolonda şerit açıklıkları birleştirildi, kaydırılan kolon gerçek yerinde. Kesin hesapta radye zemine oturan plak (sonlu elemanlar) olarak çözülmeli; zımbalama kolonların gerçek yerinde denetlendi.');
   else if (kay.length) notlar.push(`Kaydırılan kolonlar radye ve ${kirissiz ? 'döşeme ' : ''}şeritlerinde gerçek yerinde (kendi hattında yeni açıklıklar, dik çerçevede aks üzerinde: TS 500 11.4.4.2(d) yaklaşık); şerit momentleri yaklaşık, kesin hesapta ${kirissiz ? 'döşeme ve ' : ''}radye plak olarak (sonlu elemanlar) çözülmeli.`);
@@ -211,19 +219,19 @@ export function duzenKolonMadde(ag, kolonKiris, kolonlar, kirissiz = false) {
   for (const c of ag.duzen?.kay ?? []) {
     const e = kolonlar.find(x => x.ad === c.ad), d = c.dx || c.dy, yon = c.dx ? 'X' : 'Y', dik = c.dx ? 'y' : 'x';
     if (!e) continue;
-    e.iz.unshift(`Kolon ${yon} ${isaretli(d)} m kaydırıldı (aks kesişiminden; ${yon === 'X' ? `${String.fromCharCode(65 + c.j)} aksında` : `${c.i + 1} aksında`} kalır). Yükler gerçek yerindeki ${kirissiz ? 'alan payından' : 'ızgara tepkilerinden'}.`);
+    e.iz.unshift(`Kolon ${yon} ${isaretliCm(d)} cm kaydırıldı (aks kesişiminden; ${yon === 'X' ? `${String.fromCharCode(65 + c.j)} aksında` : `${c.i + 1} aksında`} kalır). Yükler gerçek yerindeki ${kirissiz ? 'alan payından' : 'ızgara tepkilerinden'}.`);
     if (kirissiz) {
       const L = [ag.ax[c.i - 1], ag.ax[c.i], ag.ay[c.j - 1], ag.ay[c.j]].filter(Boolean), lim = KIRISSIZ_KACIK * Math.min(...L);
-      madde(e, 'Kolon kaçıklığı', `${tr(Math.abs(d) * 1000, 0)} mm`, `≤ açıklığın 1/10'u = ${tr(lim * 1000, 0)} mm (moment katsayıları yöntemi)`, Math.abs(d) <= lim + TOL, 'TS 500 11.4.4.2(d)');
+      madde(e, 'Kolon kaçıklığı', `${mcm(Math.abs(d))} cm`, `≤ açıklığın 1/10'u = ${mcm(lim)} cm (moment katsayıları yöntemi)`, Math.abs(d) <= lim + TOL, 'TS 500 11.4.4.2(d)');
     } else {
       const L = dikAciklik(ag.ax, ag.ay, c), yonl = yonlendirilir(ag.ax, ag.ay, c) && kolonKiris.get(c.ad)[dik].some(Boolean), D = dik.toUpperCase();
-      const aci = Math.atan(Math.abs(d) / L) * 180 / Math.PI, ee = tr(Math.abs(d)), lim = tr(YONLENDIR * L);
+      const aci = Math.atan(Math.abs(d) / L) * 180 / Math.PI, ee = mcm(Math.abs(d)), lim = mcm(YONLENDIR * L);
       if (yonl) {
-        madde(e, 'Dik kiriş', `${D} kirişi kolona yönlendirildi: e = ${ee} m, açı ${tr(aci, 1)}°`, `e ≤ L/10 = ${lim} m (L = ${tr(L)} m): eksenler kolonda kesişir; kesin hesapta eğik kiriş geometrisiyle`, true, 'TS 500 11.4.4.2(d) ölçüsü; yorum', true);
-        e.iz.push(`Dik kiriş kolona yönlendirildi (eksen kırıklığı e = ${ee} m, açı ${tr(aci, 1)}°): ${D} kirişleri kolona birleşir; güçlü kolon, birleşim (b_j azaltılmaz) ve narinlik bu kirişlerle. Kesin hesapta eğik kiriş geometrisiyle.`);
+        madde(e, 'Dik kiriş', `${D} kirişi kolona yönlendirildi: e = ${ee} cm, açı ${tr(aci, 1)}°`, `e ≤ L/10 = ${lim} cm (L = ${mcm(L)} cm): eksenler kolonda kesişir; kesin hesapta eğik kiriş geometrisiyle`, true, 'TS 500 11.4.4.2(d) ölçüsü; yorum', true);
+        e.iz.push(`Dik kiriş kolona yönlendirildi (eksen kırıklığı e = ${ee} cm, açı ${tr(aci, 1)}°): ${D} kirişleri kolona birleşir; güçlü kolon, birleşim (b_j azaltılmaz) ve narinlik bu kirişlerle. Kesin hesapta eğik kiriş geometrisiyle.`);
       } else {
-        madde(e, 'Dik kiriş', `${D} kirişi kolona birleşmiyor: e = ${ee} m`, `e > L/10 = ${lim} m: kesişimde öbür kirişe oturur; kaydırmayı küçült, perde ya da ikincil kirişle çöz`, false, 'TS 500 11.4.4.2(d) ölçüsü; yorum', true);
-        e.iz.push(`${D} doğrultusunda kolona kiriş birleşmiyor (e > L/10): güçlü kolon, birleşim ve kapasite kesmesi bu doğrultuda aranmadı; narinlikte döşemenin kolon şeridi kiriş sayıldı (TS 500 7.6.2.2, kirişsiz döşeme kuralı, yorum). Kaydırmayı ${lim} m'ye düşürün (dik kiriş kolona yönlendirilir), perde ya da ikincil kiriş ekleyin.`);
+        madde(e, 'Dik kiriş', `${D} kirişi kolona birleşmiyor: e = ${ee} cm`, `e > L/10 = ${lim} cm: kesişimde öbür kirişe oturur; kaydırmayı küçült, perde ya da ikincil kirişle çöz`, false, 'TS 500 11.4.4.2(d) ölçüsü; yorum', true);
+        e.iz.push(`${D} doğrultusunda kolona kiriş birleşmiyor (e > L/10): güçlü kolon, birleşim ve kapasite kesmesi bu doğrultuda aranmadı; narinlikte döşemenin kolon şeridi kiriş sayıldı (TS 500 7.6.2.2, kirişsiz döşeme kuralı, yorum). Kaydırmayı ${lim} cm'ye düşürün (dik kiriş kolona yönlendirilir), perde ya da ikincil kiriş ekleyin.`);
       }
       kayYaz.push(`${c.aks} ${yonl ? `${D} kirişi kolona yönlendirildi (açı ${tr(aci, 1)}°)` : `${D} kirişi kolona birleşmez (e > L/10)`}`);
     }

@@ -1,6 +1,6 @@
 // Tablo sayfası: döşemeden temele zinciri tam genişlik çalışma kitabında (Girdiler + zincir sayfaları; proje sira.html ile aynı,
 // kesit.sira.v3) ve kolon listesi sekmesi (tablo.html'deki satır içi betik). Kitap, düzenleme ve Excel'e aktarma calisma.js'te.
-import { kitapKur, sekmeOk, simge, ANAHTAR, durumYukle, excelIndir, girdiOzet, tabloHtml } from './calisma.js';
+import { kitapKur, sekmeOk, simge, ANAHTAR, durumYukle, excelIndir, girdiOzet, tabloHtml, listeOku } from './calisma.js';
 import { projeAdi } from './projeler.js';
 
 const $ = s => document.querySelector(s);
@@ -49,7 +49,7 @@ $('#excel').addEventListener('click', async () => {
   if (zs.contains(document.activeElement)) document.activeElement.blur();
   await K.hazir(); // işçideki hesap beklenir
   let liste;
-  try { const k = JSON.parse(localStorage.getItem('kesit.tablo.v1')); if (Array.isArray(k?.veri)) liste = { veri: k.veri, ayar: k.ayar ?? {} }; } catch {}
+  try { liste = listeOku(JSON.parse(localStorage.getItem('kesit.tablo.v1'))) ?? undefined; } catch {}
   excelIndir(K.d, K.tumSonuc, { liste, ad: projeAdi() });
 });
 // Yazdır düğmesi (tablo.html satır içi betiği print() çağırır): zincir hesabı sürüyorsa önce sonuç beklenir

@@ -12,9 +12,11 @@ Sunucu sözleşmesi (aynı kök, oturum çerezi httpOnly/Secure/SameSite=Lax, ya
 
 Metraj: kitabın son sekmesi «Metraj» (Excel'e de girer) bütün binanın yaklaşık beton (m³), kalıp (m²) ve çapa göre donatı (kg) miktarını eleman türüne göre verir (`metraj.js`, hesap işçisi sonuca ekler). Geometri ve donatı 3B modelden: beton kutu hacimlerinden (kolon kat boyunca, kiriş kolon yüzleri arasında, döşeme kiriş yüzleri arasında), donatı hesaplanan çubukların boyundan; bindirme, kanca ve kenetlenme toplam donatıya %10 pay olarak eklenir. Kesin metraj uygulama projesinden çıkarılır.
 
-Tek kolon kaldırma ya da kendi kiriş aksı boyunca kaydırma (bütün katlarda): planda «Yerleşimi düzenle» → kolonu seç, ya da Girdiler sayfasında `2B kaldırıldı; 3A X +0,40 m`. Kolon düzeni değişince kirişler ızgara kiriş sistemi olarak birlikte çözülür (`kiris.js`, `kolonduzen.js`); kirişsiz döşemede kaldırma yok, kaçıklık açıklığın 1/10'u ile sınırlı (TS 500 11.4.4.2).
+Tek kolon kaldırma ya da kendi kiriş aksı boyunca kaydırma (bütün katlarda): planda «Yerleşimi düzenle» → kolonu seç, ya da Girdiler sayfasında `2B kaldırıldı; 3A X +40 cm`. Kolon düzeni değişince kirişler ızgara kiriş sistemi olarak birlikte çözülür (`kiris.js`, `kolonduzen.js`); kirişsiz döşemede kaldırma yok, kaçıklık açıklığın 1/10'u ile sınırlı (TS 500 11.4.4.2).
 
-Katlı ön hesap için kat yüksekliklerini tabandan yukarı mm cinsinden girin (ör. `3000 3200 3000`); sonuç ve Excel her katı ayrı gösterir. Alan boşsa ortak kesit hesabı yapılır. Kirişsiz ve perdeli sistemlerde deprem etkileri kesin hesapta denetlenmelidir.
+Katlı ön hesap için kat yüksekliklerini tabandan yukarı cm cinsinden girin (ör. `300 320 300`); sonuç ve Excel her katı ayrı gösterir. Alan boşsa ortak kesit hesabı yapılır. Kirişsiz ve perdeli sistemlerde deprem etkileri kesin hesapta denetlenmelidir.
+
+Ekranda bütün ölçüler cm'dir: aks aralıkları (0'dan büyük, en çok 1500 cm), kat yükseklikleri, kesitler, tablolar, Excel ve çizimler; donatı aralığı `φ8/15` biçiminde, çap mm. Hesap içeride mm ve m ile yapılır (`calisma.js` girdiOku çevirir). 30.11.2026 öncesi kayıtlar açılırken bir kez cm'ye çevrilir (kayıtta `birim: 'cm'`).
 
 Testler: `node kurallar.test.mjs`, `node donati.test.mjs`, `node zincir.test.mjs`, `node calisma.test.mjs`, `node katli.test.mjs`, `node katli-kirissiz.test.mjs`, `node perde-katli.test.mjs`, `node kolon-duzen.test.mjs`, `node hesap-isci.test.mjs`, `node bina.test.mjs`, `node projeler.test.mjs`, `node metraj.test.mjs` ve `node xlsx.test.mjs`
 

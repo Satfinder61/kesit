@@ -18,7 +18,7 @@ const ara = (t, a, d) => Math.min(1, Math.max(0, (t - a) / d));
 const cik = x => 1 - (1 - x) ** 4;                                      // dördüncü derece yavaşlayan
 const yumusak = x => x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;  // kübik gir-çık
 const tr = (x, d = 2) => bicim(x, d);
-const olc = x => x.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // sira.js plan ölçüsü
+const olc = x => (x * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 }); // sira.js plan ölçüsü: m → cm
 const IKON = {
   evet: '<path d="M3.5 8.5l3 3 6-7"/>', hayir: '<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>',
   dur: '<path d="M5.5 3.5v9M10.5 3.5v9"/>', oyna: '<path d="M5 3.25v9.5L12.5 8z" stroke-linejoin="round"/>',
@@ -38,19 +38,20 @@ const duz = l => l.map(p => typeof p === 'string' ? p : Array.isArray(p) ? p[0] 
 // Adım özetleri: sira.html'deki adım çubuğunun yazımı, gerçek sonuçtan
 function ozetler(r, g, model) {
   const enBuyuk = l => l.reduce((m, e) => e.b * e.h > m.b * m.h ? e : m, l[0]);
-  const kesit = l => { const e = enBuyuk(l); return [l.every(x => x.b === e.b && x.h === e.h) ? '' : 'en çok ', [`${e.b} × ${e.h}`], ' mm']; };
+  const c = v => tr(v / 10, 1); // ekranda cm (motor mm)
+  const kesit = l => { const e = enBuyuk(l); return [l.every(x => x.b === e.b && x.h === e.h) ? '' : 'en çok ', [`${c(e.b)} × ${c(e.h)}`], ' cm']; };
   const H = model.z.slice(1).map((z, i) => Math.round((z - model.z[i]) * 1000)), nP = r.perdeler?.length ?? 0, kotu = model.uygunDegil.length;
   return {
-    aks: [[g.ax.map(x => tr(x)).join(' · ')], ' m × ', [g.ay.map(x => tr(x)).join(' · ')], ' m'],
-    kat: H.every(h => h === H[0]) ? [[String(H.length)], ' kat × ', [String(H[0])], ' mm'] : [[String(H.length)], ' kat, ', [H.join(' · ')], ' mm'],
-    doseme: [`${TUR[r.tur] ?? 'Döşeme'} `, [`h = ${r.h}`], ' mm'],
+    aks: [[g.ax.map(olc).join(' · ')], ' cm × ', [g.ay.map(olc).join(' · ')], ' cm'],
+    kat: H.every(h => h === H[0]) ? [[String(H.length)], ' kat × ', [c(H[0])], ' cm'] : [[String(H.length)], ' kat, ', [H.map(c).join(' · ')], ' cm'],
+    doseme: [`${TUR[r.tur] ?? 'Döşeme'} `, [`h = ${c(r.h)}`], ' cm'],
     kiris: r.kirisler.length ? [[String(r.kirisler.length)], ' kiriş · ', ...kesit(r.kirisler)] : ['kirişsiz döşeme: kiriş yok'],
     kolon: [[String(r.kolonlar.length)], ' kolon', ...(nP ? [', ', [String(nP)], ' perde'] : []), ' · ', ...kesit(r.kolonlar)],
-    temel: ['Radye ', [`h = ${r.radye.h}`], ' mm'],
+    temel: ['Radye ', [`h = ${c(r.radye.h)}`], ' cm'],
     sonuc: kotu ? [{ ikon: 'hayir' }, [String(kotu)], ' eleman uygun değil'] : [{ ikon: 'evet' }, 'Bütün elemanlar uygun'],
     kisa: [ // antet hücreleri
-      ['Döşeme', [[`h = ${r.h}`], ' mm']], ['Kiriş', r.kirisler.length ? [[String(r.kirisler.length)], ' adet'] : ['yok']],
-      [nP ? 'Kolon / perde' : 'Kolon', [[String(r.kolonlar.length)], ' adet', ...(nP ? [' + ', [String(nP)]] : [])]], ['Radye', [[`h = ${r.radye.h}`], ' mm']],
+      ['Döşeme', [[`h = ${c(r.h)}`], ' cm']], ['Kiriş', r.kirisler.length ? [[String(r.kirisler.length)], ' adet'] : ['yok']],
+      [nP ? 'Kolon / perde' : 'Kolon', [[String(r.kolonlar.length)], ' adet', ...(nP ? [' + ', [String(nP)]] : [])]], ['Radye', [[`h = ${c(r.radye.h)}`], ' cm']],
     ],
     kotu, nP,
   };

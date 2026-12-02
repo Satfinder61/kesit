@@ -162,10 +162,15 @@ depo.setItem(ANAHTAR, '{bozuk'); assert.deepEqual(durumYukle(depo), yeniDurum())
 // Excel'e aktarma verisi: sayfa adları, ham sayılar, düz başlıklar, Türkçe metin, bütün koşullar, kolon listesi
 const liste = { veri: [['S1', '40', '50', '', '', '876', '1262'], ['', '', '', '', '', '', ''], ['P1', '25', '180', '', 'C35', '2400', '']], ayar: { beton: 'C30', H: '300', kirissiz: '' } }; // cm
 const s = excelSayfalar(d2, r3, { liste });
-assert.deepEqual(s.map(x => x.ad), ['Girdiler', 'Döşeme', 'Kiriş', 'Kolon', 'Kat kolon yükleri', 'Radye', 'Radye zımbalama', 'Metraj', 'Koşullar', 'Notlar', 'Kolon listesi']);
+assert.deepEqual(s.map(x => x.ad), ['Girdiler', 'Döşeme', 'Kiriş', 'Kolon', 'Kat kolon yükleri', 'Deprem', 'Radye', 'Radye zımbalama', 'Metraj', 'Koşullar', 'Notlar', 'Kolon listesi']);
 const gi = s[0].satirlar, sat = ad => gi.find(x => x[1] === ad);
 assert.deepEqual([sat('Kat yüksekliği')[2], sat('X aks aralıkları')[2], sat('Temel derinliği')[2], sat('Beton')[2], sat('Döşemelerde bölme duvar var')[2], sat('Döşeme türü')[2]],
   [300, '400 500 400', 150, 'C30', true, 'Kirişli plak']);
+// Deprem sayfası: kat satırları, taban kesmesi = kuvvetler toplamı (ham sayı); S_D1 girdisi
+const dp = s.find(x => x.ad === 'Deprem'), vx = dp.sutunlar.findIndex(c => c.baslik.startsWith('Vx')), fx = dp.sutunlar.findIndex(c => c.baslik.startsWith('Fx'));
+assert.ok(dp.satirlar.length === 5 && vx > 0 && fx > 0, dp.sutunlar.map(c => c.baslik).join());
+assert.ok(Math.abs(dp.satirlar[0][vx] - dp.satirlar.reduce((t, x) => t + x[fx], 0)) < 1e-6 && dp.satirlar[0][vx] > 0 && /TBDY 4\.7/.test(dp.not));
+assert.equal(sat('S<sub>D1</sub>')[2], 0.5);
 assert.ok(sat('Kullanım (TS 498 Çizelge 7)')[2].startsWith('Konut') && sat('S<sub>DS</sub>')[3] === '–');
 assert.deepEqual(gi.filter(x => x[0] === 'Elle verilen boyutlar').map(x => [x[1], x[2]]), [['Döşeme h', 15], ['S5 kolonu b', 45], ['S5 kolonu h', S5h / 10], ['Radye h', 70], ['Radye taşması', 125]]);
 for (const x of s.slice(1, 6)) assert.ok(x.sutunlar.every(c => c.baslik && !/[<>]/.test(c.baslik)) && x.satirlar.every(r => r.length === x.sutunlar.length), x.ad);
@@ -208,7 +213,7 @@ assert.equal(katKos.sutunlar[0].baslik, 'Kat');
 assert.ok([1, 2].every(kat => katKos.satirlar.some(row => row[0] === kat && row[1] === kr1.ad && row[3] === 'Kiriş')));
 assert.ok(katKos.satirlar.some(row => row[0] === '' && row[3] === 'Radye'));
 assert.ok(!ks.some(x => x.ad === 'Kat kolon yükleri'));
-const ra = s[5], rc = b => ra.sutunlar.findIndex(c => c.baslik === b);
+const ra = s.find(x => x.ad === 'Radye'), rc = b => ra.sutunlar.findIndex(c => c.baslik === b);
 assert.deepEqual([ra.satirlar[0][rc('ℓ1 · h (cm)')], ra.satirlar[0][rc('ℓ2 · taşma (cm)')], ra.satirlar[1][rc('ℓ1 · h (cm)')]], [70, 125, r3.radyeSerit[0].l1 * 100]);
 const tumu = [...r3.dosemeler, ...r3.kirisler, ...r3.kolonlar, r3.radye, ...r3.radyeSerit, ...r3.radyeZimb];
 assert.equal(s.find(x => x.ad === 'Koşullar').satirlar.length, tumu.reduce((t, e) => t + e.maddeler.length, 0));

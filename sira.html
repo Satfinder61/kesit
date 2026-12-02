@@ -478,12 +478,13 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -.015em; text-wrap: ba
       <legend>Deprem ve zemin</legend>
       <div class="satir">
         <label class="alan"><span>S<sub>DS</sub></span> <span class="kutu"><input name="sds" type="text" inputmode="decimal" value="1"><span>–</span></span></label>
+        <label class="alan"><span>S<sub>D1</sub></span> <span class="kutu"><input name="sd1" type="text" inputmode="decimal" value="0,5"><span>–</span></span></label>
         <label class="alan">Yatay deprem katsayısı <span class="kutu"><input name="kDeprem" type="text" inputmode="decimal" value="1"><span>×</span></span></label>
         <label class="alan"><span>Zemin taşıma gücü q<sub>k</sub></span> <span class="kutu"><input name="zemin" type="text" inputmode="decimal" value="400"><span>kN/m²</span></span></label>
         <label class="alan">Temel derinliği <span class="kutu"><input name="Df" type="text" inputmode="decimal" value="150"><span>cm</span></span></label>
         <label class="alan tam">Radye taşması (aks dışına, en az) <span class="kutu"><input name="tasma" type="text" inputmode="decimal" value="75"><span>cm</span></span></label>
       </div>
-      <p class="ipucu">S<sub>DS</sub> kolonda düşey depremi (0,2·S<sub>DS</sub>·G) ekler. q<sub>k</sub> zemin etüdündeki karakteristik taşıma gücüdür; temel katsayılı yükle q<sub>t</sub> = q<sub>k</sub>/1,4'e göre boyutlanır (TBDY 16.8.3.1). TS 500'ün emniyet gerilmesi yaklaşımı TBDY ile çakıştığı için kullanılmaz.</p>
+      <p class="ipucu">S<sub>DS</sub> ve S<sub>D1</sub> AFAD Türkiye Deprem Tehlike Haritası'ndan (DD-2, zemin sınıfıyla). İkisiyle eşdeğer deprem yükü (TBDY 4.7) hesaplanır: kirişli sistemde kolon boyuna donatısı G + Q ± E ve 0,9G ± E çerçeve momentleriyle seçilir (Deprem sayfası); S<sub>D1</sub> = 0 deprem yükünü kapatır. S<sub>DS</sub> ayrıca kolonda düşey depremi (0,2·S<sub>DS</sub>·G) ekler. q<sub>k</sub> zemin etüdündeki karakteristik taşıma gücüdür; temel katsayılı yükle q<sub>t</sub> = q<sub>k</sub>/1,4'e göre boyutlanır (TBDY 16.8.3.1). TS 500'ün emniyet gerilmesi yaklaşımı TBDY ile çakıştığı için kullanılmaz.</p>
     </fieldset>
   </form>
 
@@ -546,7 +547,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -.015em; text-wrap: ba
 <div class="yalniz-baski" id="baski"></div>
 
 <footer class="alt">
-  <span>Ön boyutlandırma aracıdır; düşey yüklerle çalışır, kesin statik ve deprem hesabının yerine geçmez.</span>
+  <span>Ön boyutlandırma aracıdır; düşey yük ve eşdeğer deprem yüküyle (kolonlar) çalışır, kesin statik ve deprem hesabının yerine geçmez.</span>
   <span>Kaynaklar: 1 Mart kararnamesi · TBDY 2018 · TS 500 (Şubat 2000) · TS 498 (Kasım 1997)</span>
 </footer>
 

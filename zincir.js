@@ -1,5 +1,6 @@
 // Döşeme → kiriş → kolon → radye ön tasarım zinciri: boyutları bulur, donatıyı seçer, sehimi ve zımbalamayı denetler.
-// Düzenli dikdörtgen aks ağı; bütün katlar aynı plan ve aynı yükte; düşey yük (1,4G + 1,6Q). Deprem kuvvetleri kesin hesapta.
+// Düzenli dikdörtgen aks ağı; bütün katlar aynı plan ve aynı yükte; düşey yük (1,4G + 1,6Q). Kirişli sistemde kolon boyuna donatısı
+// ayrıca çerçeve momentleriyle (1,4G + 1,6Q; eşdeğer deprem yükü G + Q ± E, 0,9G ± E; deprem.js); kiriş ve perde deprem etkileri kesin hesapta.
 import { BETON, kontrol, kolonOner, beta, Q_MIN, KULLANIM, DUVAR, duvarYuku } from './kurallar.js';
 import { parcaToplam, parcaAnkastre, parcaSiddet, kenarParcasi, surekliKiris, desenler, zarf, agKur } from './mekanik.js';
 import { dosemeBul, kirissizDoseme, panoYuk, TUR_ADI, GAMMA_BA, oz, DIS_GEN_MIN, kolonPay } from './doseme.js';
@@ -12,6 +13,7 @@ import { EC } from './sehim.js';
 import { perdeOku, perdeDisari, perdeYaz, perdeAg, perdeBoyHatalari, perdeDugumOlcu, perdeKismiDenetle, perdeTasarla, duraylilik } from './perde.js';
 import { katliHesap } from './katli.js';
 import { kolonDuzenOku, kolonDuzenHatalari, kolonDuzenUygula, duzenSonuc } from './kolonduzen.js';
+import { depremCoz, kolonIstem } from './deprem.js';
 import { bicim, cm, mcm, cm2, aralik } from './bicim.js';
 export { parcaToplam, parcaAnkastre, parcaSiddet, kenarParcasi, surekliKiris, desenler, zarf, agKur, GAMMA_BA, perdeOku };
 
@@ -44,6 +46,7 @@ export function girdiDenetle(g) {
       h.katYukseklikleri = 'Her kat için tabandan başlayarak 200–800 cm arası bir yükseklik gir';
   }
   const ad0 = { gKaplama: 'g', q: 'q', duvarDis: 'Dış duvar yükü', duvarIc: 'İç duvar yükü', sds: 'S_DS', Df: 'Temel derinliği' };
+  if (g.sd1 != null && !(Number.isFinite(g.sd1) && g.sd1 >= 0)) h.sd1 = 'S_D1 ≥ 0 olmalı';
   for (const k of Object.keys(ad0)) if (!sifir(g[k]) && !(g[k + 'Tur'] in DUVAR)) h[k] = `${ad0[k]} ≥ 0 olmalı`; // duvar türü seçiliyse elle değer kullanılmaz
   for (const k of ['duvarDisTur', 'duvarIcTur']) if (g[k] != null && g[k] !== 'elle' && !(g[k] in DUVAR)) h[k] = 'Duvar türü listeden seçilmeli';
   if (g.kullanim != null && !(g.kullanim in KULLANIM)) h.kullanim = 'Kullanım TS 498 Çizelge 7 listesinden seçilmeli';
@@ -148,7 +151,7 @@ export function zincirHesap(g) {
     const d = duraylilik({ perdeler: ps, n, H: g.H, W: Wkat, Ec: EC[fck] }), t = d.phi <= 0.05 + TOL;
     return [yon, { tutulu: t, phi: d.phi, kat: d.kat, yazi: `${ps.map(e => e.ad).join(', ')}: φ = 1,5·ΣN·Δ/(V·ℓ) = ${tr(d.phi, 3)} ${t ? '≤' : '>'} 0,05 (${d.kat}. kat; TS 500 Denk. 7.13)` }];
   }));
-  let dos, kr = { kirisler: [], tepki: new Map(), kalkma: [] }, dosemeler, seritler = [], zimbD = [], kolonlar;
+  let dos, kr = { kirisler: [], tepki: new Map(), kalkma: [] }, dosemeler, seritler = [], zimbD = [], kolonlar, dep = null, depHata = null, depBuyut = 0, depEn = null, depBos = 0, depDur = false;
   const katKx = ag.hatlar.filter(h => h.yon === 'x').map(h => surekliKatsayi(h.L)), katKy = ag.hatlar.filter(h => h.yon === 'y').map(h => surekliKatsayi(h.L));
   // Kolon öz ağırlığı A_c ile artar (tüm katlar n·H·γ, kN/m²): birim alan payı sınırı aşıyorsa TBDY 7.3.1.2 (0,40·fck) ya da
   // TS 500 Denk. 7.7 (0,9·fcd = 0,6·fck) hiçbir kesitte sağlanmaz → büyütmek boşuna (sınırsız büyüme)
@@ -191,7 +194,9 @@ export function zincirHesap(g) {
     let e, narEn = null, narBos = 0; // narinlik: en iyi adım ve iyileşmeyen adım sayısı
     for (let adim = 0; adim < 30; adim++) {
       const { G1, Q1, iz } = yukF(c, b, h);
-      const G = n * G1, Q = n * Q1 * bt, Ndm = (G + Q + 0.2 * g.sds * G) * g.kDeprem, Nd = 1.4 * G + 1.6 * Q;
+      const G = n * G1, Q = n * Q1 * bt, dk = cevre.deprem?.kolon.get(c.ad), istem = dk ? kolonIstem(dk, G1, Q1 * bt) : null;
+      const NE = dk?.[0].E?.length ? Math.max(...dk[0].E.map(x => x.N)) : 0; // tabanda deprem eksenel kuvveti (devrilme)
+      const Ndm = Math.max((G + Q + 0.2 * g.sds * G) * g.kDeprem, G + Q + NE), Nd = 1.4 * G + 1.6 * Q;
       const kirissizL = kirissiz ? Math.max(...kolonPay(ag, c).acik.filter(Boolean)) * 1000 : null;
       if (!sabit && adim === 0 && oneri) {
         const o = kolonOner({ fck, Ndm, Nd, kirissizAciklik: kirissizL });
@@ -210,7 +215,7 @@ export function zincirHesap(g) {
       // Narinlik (TS 500 7.6): X doğrultusunda eğilmede genişlik h, derinlik b; β e_min momentini büyütür (Denk. 7.26)
       const nar = ['x', 'y'].map(yon => narinlik({ bw: yon === 'x' ? h : b, hd: yon === 'x' ? b : h, ln: lnC, H: g.H, n,
         kirisR: cevre.rijit?.(c, yon) ?? 0, Nd, Ngd: 1.4 * G, fck, tutulu: tut(yon), kat: katNar?.[yon] }));
-      const bd0 = boyunaDonati(b, h, Nd, mz, muafX ? null : { Mr: kirisX, dugum }, muafY ? null : { Mr: kirisY, dugum }, nar[0].beta ?? Infinity, nar[1].beta ?? Infinity); // null: burkulma → donatı yetmez
+      const bd0 = boyunaDonati(b, h, Nd, mz, muafX ? null : { Mr: kirisX, dugum }, muafY ? null : { Mr: kirisY, dugum }, nar[0].beta ?? Infinity, nar[1].beta ?? Infinity, istem); // null: burkulma → donatı yetmez
       const bd = bd0?.cubuk ? bd0 : null, sigmazEnAz = !!bd0?.sigmaz && bd0.enAz;
       // Kapasite kesmesi (TBDY 7.3.7), yalnız kirişli çerçevede; yüzdeki çubuklarla (ara çubuk eklenince yeniden)
       const kesme = () => bd && cevre.kirisAt ? ['x', 'y'].map(yon => kolonVe(yon === 'x' ? h : b, yon === 'x' ? b : h,
@@ -226,10 +231,13 @@ export function zincirHesap(g) {
       }
       if (et?.nGerek) et = null;
       const brl = bd && cevre.kirisAt ? birlesim(cevre.kirisAt, c, b, h) : null;
-      e = { ad: c.ad, aks: c.aks, i: c.i, j: c.j, b, h, NG: G, NQ: Q, Q1Ham: Q1, Ndm, Nd, Nk: G + Q, tur: r.tur, ozel: sabit,
+      e = { ad: c.ad, aks: c.aks, i: c.i, j: c.j, b, h, NG: G, NQ: Q, Q1Ham: Q1, Ndm, Nd, Nk: G + Q, NE, tur: r.tur, ozel: sabit,
         oneri: kolonOner({ fck, Ndm, Nd, kirissizAciklik: kirissizL }), maddeler: [...r.maddeler], iz: [...iz] };
       madde(e, 'Boyuna donatı', bd ? `${bd.cubuk.n}φ${bd.cubuk.phi} (%${tr(bd.rho * 100, 2)})` : bd0?.sigmaz ? 'sığmaz' : 'yetmez',
-        '%1 ≤ ρ ≤ %4; e_min ve güçlü kolon sağlanmalı; yüzde net aralık ≥ max(1,5φ; 4 cm)', !!bd, 'TBDY 7.3.2, 7.3.5; TS 500 6.3.10, 9.5.2', bd ? bd.rho / 0.04 : 1.01); // donatı yoksa asıl neden (ör. kısa kenar) belirleyici kalsın
+        `%1 ≤ ρ ≤ %4; e_min${istem ? ', çerçeve momentleri (eğik eğilme)' : ''} ve güçlü kolon sağlanmalı; yüzde net aralık ≥ max(1,5φ; 4 cm)`, !!bd, `TBDY 7.3.2, 7.3.5${istem ? ', 4.4.4' : ''}; TS 500 6.3.10, 9.5.2`, bd ? bd.rho / 0.04 : 1.01); // donatı yoksa asıl neden (ör. kısa kenar) belirleyici kalsın
+      if (bd?.istemEn) { const q = bd.istemEn;
+        madde(e, 'Eğik eğilme', `${q.kat}. kat ${q.ad}: N ${tr(q.N, 0)} kN, M_x ${tr(q.mx, 0)} / M_y ${tr(q.my, 0)} kNm`,
+          `β·M_x/M_rx + β·M_y/M_ry ≤ 1 (M_rx ${tr(q.MrX, 0)}, M_ry ${tr(q.MrY, 0)} kNm; e_min bir doğrultuda)`, bd.istemOran <= 1 + TOL, 'TBDY 4.4.4, 4.7; TS 500 7.4, 7.6.2.5', bd.istemOran); }
       const narOk = nar.map(x => x.lamMax <= 100 + TOL && x.durMax <= 1 + TOL && Number.isFinite(x.beta));
       const bY = x => Number.isFinite(x) ? tr(x) : 'burkulma'; // 1,3·N_d ≥ N_k
       madde(e, 'Narinlik', `λ X ${tr(nar[0].lamMax, 0)} / Y ${tr(nar[1].lamMax, 0)}; β X ${bY(nar[0].beta)} / Y ${bY(nar[1].beta)}`,
@@ -273,7 +281,10 @@ export function zincirHesap(g) {
       e.narinlik = nar; e.sigmazEnAz = sigmazEnAz;
       sonla(e);
       e.iz.push(`${n} kat: G = ${tr(G, 0)} kN, βQ = ${tr(bt)}·${n}·${tr(Q1)} = ${tr(Q, 0)} kN (TS 498 Çizelge 8)`,
-        `N_dm = (G + βQ + 0,2·S_DS·G)·k = ${tr(Ndm, 0)} kN; N_d = 1,4G + 1,6βQ = ${tr(Nd, 0)} kN`);
+        `N_dm = ${NE ? `max((G + βQ + 0,2·S_DS·G)·k; G + βQ + N_E) (N_E = ${tr(NE, 0)} kN, deprem devrilmesi tabanda)` : '(G + βQ + 0,2·S_DS·G)·k'} = ${tr(Ndm, 0)} kN; N_d = 1,4G + 1,6βQ = ${tr(Nd, 0)} kN`);
+      if (bd?.istemEn) e.iz.push(`Çerçeve momentleri (Deprem sayfası; kat başına alt/üst ucun büyüğü, ${istem.length} istem): en elverişsiz ${bd.istemEn.kat}. kat ${bd.istemEn.ad}, N ${tr(bd.istemEn.N, 0)} kN, ` +
+        `M_x ${tr(bd.istemEn.mx, 0)}, M_y ${tr(bd.istemEn.my, 0)} kNm, β X ${tr(nar[0].beta)} / Y ${tr(nar[1].beta)} → β·M_x/M_rx + β·M_y/M_ry = ${tr(bd.istemOran)}` +
+        (bd.istemYetmez ? ' > 1: sığan en çok donatıyla da yetmiyor; kolon, kendisinden küçük kolonlarla birlikte büyütülür (tek başına büyüyen kolon daha çok deprem momenti çeker)' : ''));
       const bT = v => v == null ? 'sınırsız (1,3·N_d ≥ N_k, burkulma)' : tr(v);
       for (const [k, x] of nar.entries()) e.iz.push(`Narinlik ${k ? 'Y' : 'X'} (TS 500 7.6.2, yanal ötelenme ${x.tutulu ? 'önlenmiş' : 'önlenmemiş'}${cevre.yazi?.[k ? 'y' : 'x'] ? ` — ${cevre.yazi[k ? 'y' : 'x']}` : ''}): α = 2·(I/ℓ)_kolon / Σ(0,5·I/ℓ)_${cevre.kirisAt ? 'kiriş' : 'kolon şeridi'} = ${tr(x.a)}; ` +
         `belirleyici ${x.kat} (α₁ ${tr(x.a1)}, α₂ ${tr(x.a2)}): k = ${tr(x.k, 3)}, ℓk = ${cm(x.lk)} cm, λ = ℓk/(0,3·${cm(k ? h : b)}) = ${tr(x.lam, 1)}` +
@@ -300,7 +311,8 @@ export function zincirHesap(g) {
         `1,25·${mz.fyk} MPa·(${cm2(y.As1)} + ${cm2(y.As2)}) cm² = ${tr(y.Ve, 0)} kN ≤ ${brl.kus ? '1,7' : '1,0'}·b_j·h·√fck = ${tr(y.Vmax, 0)} kN (b_j = ${cm(y.bj)} cm, h = ${cm(y.hj)} cm)`).join('; ') +
         `; V_kol = 0 (deprem çözümlemesi yok, güvenli yan); b_j = min(kolon genişliği; b_w + h)${e.etrBirlesim ? `; birleşim etriyesi ${e.etrBirlesim}` : ''}`);
       // %1 bile sığmıyorsa büyütmek sığmayı kötüleştirir (sınırsız büyüme): kesit/eksenel koşullar sağlandıysa dur, yoksa onlar için büyüt
-      if (sabit || (e.gecti && bd && et) || (sigmazEnAz && r.maddeler.every(x => x.gecti))) break;
+      const yalnizEgik = bd && et && e.maddeler.every(x => x.gecti || x.uyari || x.ad === 'Eğik eğilme'); // deprem yetmezliği ana döngüde, birlikte büyütmeyle
+      if (sabit || (e.gecti && bd && et) || yalnizEgik || (sigmazEnAz && r.maddeler.every(x => x.gecti))) break;
       // Yanal ötelenmesi önlenmemiş çerçevede N_k kiriş rijitliğiyle sınırlı: kolon büyüdükçe α ve λ büyür, N_k pek artmaz (Denk. 7.15–7.16).
       // Yalnız narinliğe bağlı koşullar sağlanmıyor ve üç adımda iyileşmiyorsa en iyi kesitte durulur (sınırsız büyüme yok).
       const narM = e.maddeler.find(x => x.ad === 'Narinlik');
@@ -378,12 +390,19 @@ export function zincirHesap(g) {
       const Wkat = topla([...kr.tepki.values()].map(r => topla(r.G) + topla(r.Q))) + topla([...kr.perdeYuk.values()].map(y => y.G + y.Q))
         + topla(kolonListe.map(c => ozKat(olcuF(c)))) + topla(perdeler.map(ozPerde));
       yanal = yanalBul(Wkat);
+      // Çerçeve çözümü (deprem.js): o anki kiriş ve kolon boyutlarıyla; kolon istemleri bir sonraki kolon tasarımına
+      const WG1 = topla([...kr.tepki.values()].map(r => topla(r.G))) + topla([...kr.perdeYuk.values()].map(y => y.G)) + topla(kolonListe.map(c => ozKat(olcuF(c)))) + topla(perdeler.map(ozPerde));
+      try {
+        dep = depremCoz({ ag, kirisler: kr.kirisler, kolonlar: ag.kolonlar.filter(c => !c.sil).map(c => ({ ...c, ...olcuF(c) })), perdeler: perdeler.filter(p => !p.kismi),
+          H: Array(n).fill(g.H), WG: Array(n).fill(WG1), WQ: Array(n).fill(Wkat - WG1), fck, SDS: g.sds, SD1: g.sd1 ?? 0, kullanim: g.kullanim });
+        depHata = null;
+      } catch (err) { dep = null; depHata = String(err?.message ?? err); }
       // TS 500 7.6.2.2: kiriş çatlamış I = 0,5·b·h³/12 (tabla ihmal), açıklık eksen boyu
       // Kolon düzeni değişince bir doğrultuda kirişi birleşmeyen kolon (dik kiriş L/10'dan çok kaçık, kolonduzen.js): o doğrultuda döşemenin kolon şeridi
       // kiriş sayılır (TS 500 7.6.2.2 kirişsiz döşeme kuralı, yorum; tabla kalınlığıyla, güvenli yan)
       const seritK = (c, yon) => { const tf = dos.tabla ?? dos.h, p = kolonPay(ag, c), [l1a, l1b, l2a, l2b] = yon === 'x' ? p.acik : [...p.acik.slice(2), ...p.acik.slice(0, 2)];
         return [l1a, l1b].filter(Boolean).reduce((a, l1) => a + 0.5 * [l2a, l2b].filter(Boolean).reduce((w, t) => w + 0.25 * Math.min(l1, t) * 1000, 0) * tf ** 3 / 12 / (l1 * 1000), 0); };
-      const cevre = { kirisAt: kirisAtC, rijit: (c, yon) => { const k = kirisAtC(c, yon).filter(Boolean); return k.length || !ag.duzen ? k.reduce((a, e) => a + 0.5 * e.b * e.h ** 3 / 12 / (e.L * 1000), 0) : seritK(c, yon); },
+      const cevre = { deprem: dep, kirisAt: kirisAtC, rijit: (c, yon) => { const k = kirisAtC(c, yon).filter(Boolean); return k.length || !ag.duzen ? k.reduce((a, e) => a + 0.5 * e.b * e.h ** 3 / 12 / (e.L * 1000), 0) : seritK(c, yon); },
         tutulu: { x: yanal.x.tutulu, y: yanal.y.tutulu }, yazi: pd.perdeler.length || g.yanalTutulu ? { x: yanal.x.yazi, y: yanal.y.yazi } : null };
       const kirisMrF = (c, yon) => {
         const [sol, sag] = kirisAtC(c, yon);
@@ -401,6 +420,17 @@ export function zincirHesap(g) {
       kolonlar = kolonTasarla(yukF, kirisMrF, c => g.H - hK(c), true, cevre);
       const katIlk = !katNar; katNarHesap(kolonlar);
       const yeni = new Map(kolonlar.map(c => [c.ad, { b: c.b, h: c.h }]));
+      // Eğik eğilme (deprem) en çok donatıyla da yetmiyorsa: o kolon ve ondan büyük olmayan bütün kolonlar birlikte bir adım büyür
+      // (tek başına büyüyen kolon rijitleşip daha çok moment çeker, ıraksar); yeni boyutlarla çerçeve yeniden çözülür
+      // Dört adımda en büyük oran iyileşmiyorsa (kolon ağırlıklı esnek çerçeve: büyüyen kolon momenti de büyütür) en iyi boyutlara dönülür, büyütme biter.
+      const egik = kolonlar.filter(c => !c.ozel && c.maddeler.some(m => m.ad === 'Eğik eğilme' && !m.gecti));
+      if (egik.length && !depDur && tur_ < TUR - 1) {
+        const oran = Math.max(...egik.map(c => c.maddeler.find(m => m.ad === 'Eğik eğilme').kullanim));
+        if (!depEn || oran < depEn.oran - 0.01) { depEn = { oran, olcu: new Map(yeni) }; depBos = 0; } else depBos++;
+        if (depBos >= 4) { depDur = true; for (const [k, v] of depEn.olcu) yeni.set(k, v); }
+        else { const s = Math.max(...egik.map(c => c.b * c.h)); depBuyut++;
+          for (const c of kolonlar) if (!c.ozel && c.b * c.h <= s) yeni.set(c.ad, buyut(yeni.get(c.ad))); }
+      }
       const ayni = [...yeni].every(([k, v]) => olcu.get(k).b === v.b && olcu.get(k).h === v.h) && [...pkal].every(([k, v]) => pkal0.get(k) === v);
       olcu = yeni;
       const sert = tur_ < TUR - 2 && rijitlestir(kolonlar, cevre.tutulu); // son iki tur oturmaya kalır
@@ -509,7 +539,13 @@ export function zincirHesap(g) {
   if (kisaPerdeler.length) notlar.push(`Kısa perdeler (${kisaPerdeler.map(p => p.ad).join(', ')}): çerçeve korunarak yalnız perde öz ağırlığı radyeye eklendi. Perde ile kiriş ve döşeme arasındaki yük aktarımı ve yanal rijitlik ayrıca çözülmeli.`);
   if (tamPerdeler.length) notlar.push(`Tam açıklık perdeleri (${tamPerdeler.map(e => `${e.ad} ${e.aks.replace(' / ', '/')}`).join(', ')}) yalnız düşey yükle boyutlandı; uç kolonları uç bölgesi oldu, perde açıklığında kiriş yok. ` +
     'Deprem eğilme momenti ve kesmesi (TBDY 7.6.6), göreli kat ötelemesi (4.9.1) ve burulma düzensizliği (3.6.2.1; dış akslarda tek yanlı perde burulma doğurur) kesin hesapta denetlenmeli.');
-  notlar.push('Deprem kuvvetleri (kolon ve birleşimde V_d, V_kol; TBDY 7.3.7.5, 7.5.2.1), ikinci mertebe göstergesi (TBDY 4.9.2) ve göreli kat ötelemesi kesin hesapta denetlenmeli; kolon kesmesi ve birleşim burada yalnız kapasite (kiriş/kolon donatısı) tarafından denetlendi.');
+  if (dep?.deprem) notlar.push(`Deprem (Deprem sayfası): eşdeğer deprem yükü yöntemi (TBDY 4.7), S_DS ${tr(g.sds)}, S_D1 ${tr(g.sd1)}, I = ${tr(dep.I, 1)}, n = ${tr(dep.n, 1)}; ` +
+    `X: T = ${tr(dep.x.T, 3)} s, R = ${dep.x.R}, V_t = ${tr(dep.x.Vt, 0)} kN; Y: T = ${tr(dep.y.T, 3)} s, R = ${dep.y.R}, V_t = ${tr(dep.y.Vt, 0)} kN. ` +
+    'Kolon boyuna donatısı çerçeve momentleriyle (G + Q ± E, 0,9G ± E, 1,4G + 1,6Q; ±%5 ek dışmerkezlik, X ± 0,3Y) seçildi' +
+    (depBuyut ? `; en çok donatıyla yetmeyen kolonlar, kendilerinden küçük kolonlarla birlikte ${depBuyut} adımda büyütüldü` : '') +
+    (depDur ? '. Kolon büyütmek eğik eğilmeyi iyileştirmedi (kolon ağırlıklı esnek çerçeve: büyüyen kolon deprem momentini de çeker); kolonlar en iyi adımdaki boyutlarda bırakıldı. Perde eklenmeli ya da kiriş yükseklikleri artırılmalı' : '') + '. Kiriş donatısı, perde deprem tasarımı, burulma düzensizliği büyütmesi, ikinci mertebe (TBDY 4.9.2) ve kolon/birleşimde V_d, V_kol kesin hesapta denetlenmeli.');
+  else if (!kirissiz && dep && !dep.deprem) notlar.push('S_D1 = 0: deprem yükü uygulanmadı; kolon boyuna donatısı düşey yük çerçeve momentleriyle (1,4G + 1,6Q) de denetlendi.');
+  else notlar.push(`Deprem kuvvetleri ${kirissiz ? '(kirişsiz döşemede perdelerle karşılanır, TBDY 4.3.4.4) ' : depHata ? `(çerçeve çözülemedi: ${depHata}) ` : ''}(kolon ve birleşimde V_d, V_kol; TBDY 7.3.7.5, 7.5.2.1), ikinci mertebe göstergesi (TBDY 4.9.2) ve göreli kat ötelemesi kesin hesapta denetlenmeli; kolon kesmesi ve birleşim burada yalnız kapasite (kiriş/kolon donatısı) tarafından denetlendi.`);
   const qMin = Q_MIN[g.kullanim];
   if (qMin != null && g.q < qMin) notlar.push(`q = ${tr(g.q)} kN/m², TS 498 Çizelge 7 değerinin (${tr(qMin)} kN/m²) altında.`);
   const duvarTop = kirissiz ? ag.hatlar.reduce((a, h) => a + hatBoy(h) * (h.dis ? gg.duvarDis : gg.duvarIc), 0)
@@ -523,5 +559,5 @@ export function zincirHesap(g) {
     return { kat: i + 1, ad: c.ad, aks: c.aks, NG, NQ, Nd: 1.4 * NG + 1.6 * NQ };
   })).flat();
   return { ag, tur, katSayisi: n, beta: bt, h: dos.h, tabla: dos.tabla, katYukAlan: katYuk / plan, duzen: dz.duzen,
-    dosemeler, seritler, zimbD, kirisler: kr.kirisler, kolonlar, katKolonYukleri, perdeler, yanal, radye: rd.radye, radyeSerit: rd.seritler, radyeZimb: rd.zimb, radyePerde: rd.perde, subasmanlar: rd.subasmanlar, notlar };
+    dosemeler, seritler, zimbD, kirisler: kr.kirisler, kolonlar, katKolonYukleri, perdeler, yanal, deprem: kirissiz ? null : dep, radye: rd.radye, radyeSerit: rd.seritler, radyeZimb: rd.zimb, radyePerde: rd.perde, subasmanlar: rd.subasmanlar, notlar };
 }

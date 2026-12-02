@@ -227,7 +227,8 @@ for (const c of zr.kolonlar) {
 // sabitken güçlü kolonun aranmadığı ve yalnız birleşim kesmesinin sağlanmadığı denetlenir.
 const k8 = { ...G0, katSayisi: 1, ax: [8, 8], ay: [8, 8] }, s350 = Object.fromEntries(agKur([8, 8], [8, 8]).kolonlar.map(c => [c.ad, { b: 350, h: 350 }]));
 assert.ok(zincirHesap(k8).kolonlar.every(c => /7\.3\.5\.3\(b\)/.test(c.maddeler.find(m => m.ad === 'Güçlü kolon').deger)));
-assert.ok(zincirHesap({ ...k8, kolonOzel: s350 }).kolonlar.every(c => c.maddeler.every(m => m.gecti || m.uyari || m.ad === 'Birleşim kesmesi')));
+// (8 m açıklıklı tek katta köşe kolon çatı düğümünde kiriş ankastrelik momentini de alır: Eğik eğilme, deprem.js düşey yük çözümü)
+assert.ok(zincirHesap({ ...k8, kolonOzel: s350 }).kolonlar.every(c => c.maddeler.every(m => m.gecti || m.uyari || m.ad === 'Birleşim kesmesi' || m.ad === 'Eğik eğilme')));
 // F6 — TBDY 7.4.5.1/7.4.5.3: kiriş orta bölge etriyesi V_e için (V_c = 0,8·V_cr); K5'te φ8/160 V_e'nin 1/1,31'ini karşılıyordu.
 for (const e of zincirHesap({ ...G0, ax: [6, 7, 6], ay: [6, 6], q: 3.5, duvarIc: 6 }).kirisler) {
   const [phi, s] = cubukS(e.etrOrta), d = e.h - 50;

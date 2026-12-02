@@ -49,17 +49,35 @@ export const yuzlar = (n, uzunB, mb = Infinity, mh = Infinity) => {
 // gucluX/gucluY: { Mr: ΣMr,kiriş (kNm), dugum: [[N_alt, N_üst], …] (kN, her düğüm) } ya da null (kiriş yok / muaf).
 // Döner: { cubuk, rho, MrX, MrY, gX, gXi (belirleyen düğüm), ... } ya da null.
 // bX, bY: narinlik moment büyütme çarpanı (TS 500 7.6.2.5; Denk. 7.26: M_d = β·M2, M2 ≥ N_d·e_min).
-export function boyunaDonati(b, h, Nd, mz, gucluX, gucluY, bX = 1, bY = 1) {
+// istem (isteğe bağlı): çerçeve çözümünden [{ N, mx, my, … }] (kN, kNm; deprem.js kolonIstem): her biri eğik eğilmede
+// β·M_x/M_rx + β·M_y/M_ry ≤ 1 (N altında; e_min bir doğrultuda) sağlanmalı. Döner ayrıca istemOran, istemEn (belirleyen istem).
+// ponytail: doğrusal etkileşim (Bresler yük çizgisi α = 1) güvenli yan; kesin eğik eğilme yüzeyi daha az donatı verebilir.
+export function boyunaDonati(b, h, Nd, mz, gucluX, gucluY, bX = 1, bY = 1, istem = null) {
   const Ac = b * h, dp = DP;
   const eX = 15 + 0.03 * b, eY = 15 + 0.03 * h;         // TS 500 6.3.10 (b: X doğrultusundaki boyut)
+  let ilk = 0; // son aşılan istem önce denenir (çoğu aday aynı istemde kalır)
+  const istemOran = (AfX, AfY, tam = false) => {
+    if (!istem?.length) return { oran: 0, en: null };
+    if (!Number.isFinite(bX) || !Number.isFinite(bY)) return { oran: Infinity, en: istem[0] };
+    let en = { oran: 0, en: null };
+    for (let t = 0; t < istem.length; t++) {
+      const q = istem[(t + ilk) % istem.length], MrX = kolonMr(h, b, AfX, dp, q.N, mz), MrY = kolonMr(b, h, AfY, dp, q.N, mz);
+      const emx = q.N > 0 ? q.N * eX / 1000 : 0, emy = q.N > 0 ? q.N * eY / 1000 : 0, mx = bX * q.mx, my = bY * q.my;
+      const oran = Math.max((Math.max(mx, bX * emx)) / MrX + my / MrY, mx / MrX + Math.max(my, bY * emy) / MrY);
+      if (!(oran <= en.oran)) en = { oran: Number.isNaN(oran) ? Infinity : oran, en: { ...q, MrX, MrY } };
+      if (!tam && !(oran <= 1)) { ilk = (t + ilk) % istem.length; return en; }
+    }
+    return en;
+  };
   // Güçlü kolon her düğümde: M_ra (alttaki kolon, N_alt) + M_rü (üstteki, N_üst); en küçüğü belirler (TBDY 7.3.5.1–2)
   const gEn = (gl, MrN) => (gl?.dugum ?? []).reduce((m, [Na, Nu], i) => { const a = MrN(Na), v = a + (Nu === Na ? a : MrN(Nu)); return v < m.v ? { v, i } : m; }, { v: Infinity, i: -1 }); // N_alt = N_üst: bir kez
+  let enIyi = null; // istem yetmezse: öbür koşulları sağlayan, istem oranı en küçük aday (istemYetmez; kesit dışarıda büyür)
   for (let As = 0.01 * Ac; As <= 0.04 * Ac + 1e-6; As += 0.0025 * Ac) {
     const adaylar = CAP.kolon.map(phi => kolonCubuk(As, { caplar: [phi] })).sort((x, y) => x.As - y.As); // en az çelik önce
-    if (adaylar[0].As > 0.04 * Ac) return null;
+    if (adaylar[0].As > 0.04 * Ac) return enIyi;
     const yer = (c, uzunB) => yuzlar(c.n, uzunB, kolonYuzMax(b, c.phi), kolonYuzMax(h, c.phi));
     const sigan = adaylar.filter(c => c.As <= 0.04 * Ac + 1e-6 && yer(c, b >= h));
-    if (!sigan.length) return { sigmaz: true, enAz: As <= 0.01 * Ac + 1e-6 };
+    if (!sigan.length) return enIyi ?? { sigmaz: true, enAz: As <= 0.01 * Ac + 1e-6 };
     for (const cubuk of sigan.slice(0, 1)) for (const uzunB of b === h ? [true, false] : [b > h]) { // karede iki yerleşim de denenir
       // X doğrultusunda eğilme: kolonMr(h, b, …) genişlik h, derinlik b → çekme/basınç yüzleri h uzunluğunda (nh çubuk)
       const [nb, nh] = yer(cubuk, uzunB), AfX = nh * alan(cubuk.phi), AfY = nb * alan(cubuk.phi);
@@ -67,10 +85,13 @@ export function boyunaDonati(b, h, Nd, mz, gucluX, gucluY, bX = 1, bY = 1) {
       const MdX = bX * Nd * eX / 1000, MdY = bY * Nd * eY / 1000;
       const gx = gEn(gucluX, N => kolonMr(h, b, AfX, dp, N, mz)), gy = gEn(gucluY, N => kolonMr(b, h, AfY, dp, N, mz)), gX = gx.v, gY = gy.v;
       const ok = MrX >= MdX && MrY >= MdY && (!gucluX || gX >= 1.2 * gucluX.Mr) && (!gucluY || gY >= 1.2 * gucluY.Mr);
-      if (ok) return { cubuk, rho: cubuk.As / Ac, MrX, MrY, MdX, MdY, gX, gY, gXi: gx.i, gYi: gy.i, AfX, AfY, nb, nh };
+      const io = ok ? istemOran(AfX, AfY) : null, sonuc = () => ({ cubuk, rho: cubuk.As / Ac, MrX, MrY, MdX, MdY, gX, gY, gXi: gx.i, gYi: gy.i, AfX, AfY, nb, nh, istemOran: io.oran, istemEn: io.en });
+      if (ok && io.oran <= 1) return sonuc();
+      if (ok && !(io.oran >= (enIyi?.istemOran ?? Infinity))) { // erken çıkışın oranı alt sınır: tam tarama en büyüğü verir
+        const t = istemOran(AfX, AfY, true); if (t.oran < (enIyi?.istemOran ?? Infinity)) { io.oran = t.oran; io.en = t.en; enIyi = { ...sonuc(), istemYetmez: true }; } }
     }
   }
-  return null;
+  return enIyi;
 }
 
 // Etriye (TBDY 7.3.4). bmin, bmax: kesit kenarları; phiL: boyuna çap; Nd; ln: kolon serbest boyu (mm); nb, nh: yüz başına çubuk.

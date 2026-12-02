@@ -115,7 +115,7 @@ function kolonDonati({ e, geo: { x, y, z0, z1, kirisH } }) {
   const ce = m(ORTU + phiE / 2), ex = m(e.b) / 2 - ce, ey = m(e.h) / 2 - ce, zt = z1 - kirisH, sar = m(e.sarBoy ?? 500);
   for (let t = z0 + 0.05; t <= z1 - 0.03; ) {
     dortgen(l, [[x - ex, y - ey, t], [x + ex, y - ey, t], [x + ex, y + ey, t], [x - ex, y + ey, t]], phiE);
-    t += m(t >= zt ? eb.s : t < z0 + sar || t >= zt - sar ? es.s : eo.s);
+    t += m(t >= zt - 1e-9 ? eb.s : t < z0 + sar || t >= zt - sar - 1e-9 ? es.s : eo.s); // 1e-9: birikimli toplamda kot sınıra tam denk gelir
   }
   return l;
 }

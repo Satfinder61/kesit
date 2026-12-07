@@ -560,7 +560,7 @@ export function zincirHesap(g) {
     : kr.kirisler.reduce((a, e) => a + e.L * e.duvar, 0) + [...(kr.perdeYuk?.values() ?? [])].reduce((a, y) => a + y.duvar, 0); // kirişlide duvar kiriş yüksekliğine göre (kiris.js)
   const kirisAg = kr.kirisler.reduce((a, e) => a + e.L * e.b / 1000 * Math.max(0, e.h / 1000 * GAMMA_BA - oz(gg, dos.tabla ?? dos.h, dos.h)), 0); // kiris.js hatTasarla ile aynı
   const kolonAg = kolonlar.reduce((a, c) => a + ozKat(c), 0) + perdeler.reduce((a, e) => a + ozPerde(e), 0);
-  const katYuk = plan * (dos.gAlan - (kirissiz ? gg.duvarEsdeger : 0) + dos.qAlan) + duvarTop + kirisAg + kolonAg;
+  const katYuk = (kirissiz ? plan : ag.dosemeler.reduce((t, d) => t + d.lx * d.ly, 0)) * (dos.gAlan - (kirissiz ? gg.duvarEsdeger : 0) + dos.qAlan) + duvarTop + kirisAg + kolonAg;
   // Yalnız mevcut ortak kesit ve eşit kat yükü varsayımı altında yükler; kat başına boyut/donatı tasarımı değildir.
   const katKolonYukleri = Array.from({ length: n }, (_, i) => kolonlar.map(c => {
     const k = n - i, NG = c.NG / n * k, NQ = c.Q1Ham * k * beta(g.kullanim, k);

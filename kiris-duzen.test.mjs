@@ -5,7 +5,7 @@ import { kirisBul } from './kiris.js';
 import { dosemeBul } from './doseme.js';
 import { zincirHesap, girdiDenetle, malzeme } from './zincir.js';
 import { kolonDuzenOku, kolonDuzenUygula } from './kolonduzen.js';
-import { kirisDuzenOku, kirisDuzenYaz, kirisDuzenUygula, kirisDuzenHatalari, kirisDuzenKirp } from './kirisduzen.js';
+import { kirisDuzenOku, kirisDuzenYaz, kirisDuzenUygula, kirisDuzenHatalari, kirisDuzenKirp, bosKirp } from './kirisduzen.js';
 
 const yakin = (a, b, tol = 1e-3, m = '') => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${m} ${a} ≠ ${b}`);
 const G0 = { ax: [4, 5, 4], ay: [5, 4.5], katSayisi: 5, H: 3000, beton: 'C30', celik: 'B420C', dosemeTuru: 'plak', disAralik: 500, disGen: 120,
@@ -24,10 +24,10 @@ const kur = (g, kz, kd = {}) => {
 // Metin ↔ nesne: tire yazımları, küçük harf, ondalık virgül; kanonik yazım; yanlışlar hata
 { const r = kirisDuzenOku('b / 2-3 kaldırıldı; 2+150 / a–b\nB + 12,5 cm / 2–3');
   assert.deepEqual(r.hata, []);
-  assert.deepEqual(r.duzen, { sil: { 'B / 2–3': true }, ara: { '2+150 / A–B': { yon: 'y', no: 1, t: 1.5, k: 0 }, 'B+12,5 / 2–3': { yon: 'x', no: 1, t: 0.125, k: 1 } } });
+  assert.deepEqual(r.duzen, { sil: { 'B / 2–3': true }, ara: { '2+150 / A–B': { yon: 'y', no: 1, t: 1.5, k: 0 }, 'B+12,5 / 2–3': { yon: 'x', no: 1, t: 0.125, k: 1 } }, bos: {} });
   assert.equal(kirisDuzenYaz(r.duzen), 'B / 2–3 kaldırıldı; 2+150 / A–B; B+12,5 / 2–3');
   assert.equal(kirisDuzenOku('B / 2–4 kaldırıldı; 2+150 / 1–2; 2+0 / A–B; B / 2–3 sil; B / 2–3 yok; kiriş').hata.length, 5);
-  assert.deepEqual(kirisDuzenKirp(r.duzen, 1, 1), { sil: {}, ara: {} });
+  assert.deepEqual(kirisDuzenKirp(r.duzen, 1, 1), { sil: {}, ara: {}, bos: {} });
   assert.deepEqual(Object.keys(kirisDuzenKirp(r.duzen, 3, 2).ara), ['2+150 / A–B', 'B+12,5 / 2–3']); }
 
 // Denetim: dış aks, perde açıklığı, birleşen döşeme iki doğrultuda, ara kiriş göz dışı/birleşmiş gözde/dik doğrultu, kirişsiz
@@ -119,3 +119,26 @@ const r2 = zincirHesap({ ...G0, kirisDuzen: '2+250 / A–B' });
   assert.ok(donatiTemizle(d, hesap(d).sonuc) && Object.keys(d.kirisDonati).join() === 'A / 2–3' && !donatiTemizle(d, hesap(d).sonuc)); }
 
 console.log('kiris-duzen: tüm kontroller geçti');
+
+// Döşeme boşluğu (merdiven, asansör): yazı Döşeme sayfasındaki aks; döşeme listeden çıkar, karşısındaki kenar süreksiz olur, yükü kirişe gelmez
+{ const r = kirisDuzenOku('1-2 / a-b boşluk; 3 + 150–4 / A–B bosluk');
+  assert.deepEqual(r.hata, []); assert.equal(kirisDuzenYaz(r.duzen), '1–2 / A–B boşluk; 3+150–4 / A–B boşluk');
+  assert.match(kirisDuzenOku('2 / A–B boşluk').hata.join(), /döşeme boşluğu için/);
+  const h = d => kirisDuzenHatalari(G0, kirisDuzenOku(d).duzen).join(' | ');
+  assert.equal(h('1–2 / A–B boşluk; 3+150 / A–B; 3+150–4 / A–B boşluk'), '');
+  assert.match(h('3–4 / A–B boşluk; 3+150 / A–B'), /planda böyle döşeme yok/); // gözü bölünmüş
+  assert.match(h(['1–2', '2–3', '3–4'].flatMap(x => [`${x} / A–B boşluk`, `${x} / B–C boşluk`]).join('; ')), /en az bir döşeme/);
+  assert.match(kirisDuzenHatalari({ ...G0, dosemeTuru: 'kirissiz' }, kirisDuzenOku('1–2 / A–B boşluk').duzen).join(), /Kirişsiz/);
+  const { ag, dos } = kur(G0, '2–3 / A–B boşluk'), d = a => ag.dosemeler.find(x => x.aks === a);
+  assert.deepEqual(ag.dosemeler.map(x => x.ad), ['D1', 'D2', 'D3', 'D4', 'D5']); assert.deepEqual(ag.bosluklar.map(x => x.aks), ['2–3 / A–B']);
+  assert.deepEqual(d('1–2 / A–B').kenar, { alt: false, ust: true, sol: false, sag: false }); assert.deepEqual(d('2–3 / B–C').kenar, { alt: false, ust: false, sol: true, sag: true });
+  const rk = kirisBul(ag, G0, mz, dos, olcu, {}), q = rk.kirisler.reduce((t, e) => t + e.qOrt * e.L, 0);
+  yakin(q, (13 * 9.5 - 5 * 5) * dos.qAlan, 1e-9, 'boşluk Q'); // dört kenarlı döşemeler: alan payı tam
+  const z0 = zincirHesap(G0), z = zincirHesap({ ...G0, kirisDuzen: '2–3 / A–B boşluk' });
+  assert.ok(z.dosemeler.length === 5 && z.kolonlar.find(c => c.aks === '2A').Nd < z0.kolonlar.find(c => c.aks === '2A').Nd);
+  assert.deepEqual(bosKirp(kirisDuzenOku('2–3 / A–B boşluk; 1–2 / A–B boşluk; B / 2–3 kaldırıldı').duzen, G0.ax, G0.ay).bos, { '1–2 / A–B': true }); }
+
+// Plandan: boşluk koy/kaldır; komşu kiriş kaldırılınca birleşen döşemenin boşluğu düşer
+{ const { yeniDurum, kirisDuzenDegistir } = await import('./calisma.js'), d = yeniDurum(), a = '2–3 / A–B';
+  kirisDuzenDegistir(d, z => { z.bos[a] = true; }); assert.equal(d.form.kirisDuzen, `${a} boşluk`);
+  kirisDuzenDegistir(d, z => { z.sil['B / 2–3'] = true; }); assert.equal(d.form.kirisDuzen, 'B / 2–3 kaldırıldı'); }

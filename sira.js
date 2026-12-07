@@ -68,7 +68,8 @@ function adimCiz() {
   $('#plan-baslik').textContent = PLAN_BASLIK[adim];
   const pd = $('#perde-dugme'); pd.hidden = !['kiris', 'kolon'].includes(adim);
   if (pd.hidden) { perdeMod = false; yerlesimMod = false; }
-  const kd = $('#kiris-duzen-dugme'); kd.hidden = adim !== 'kiris';
+  const kd = $('#kiris-duzen-dugme'); kd.hidden = !(adim === 'kiris' || adim === 'doseme' && K.d.form.dosemeTuru !== 'kirissiz');
+  kd.textContent = adim === 'doseme' ? 'Döşeme boşluğu' : 'Kiriş ekle/kaldır';
   if (kd.hidden) kirisMod = false;
   kd.setAttribute('aria-pressed', kirisMod);
   yerlesimDugme.hidden = pd.hidden;
@@ -81,7 +82,7 @@ function adimCiz() {
   sb.setAttribute('aria-pressed', subasmanMod);
   const ipucu = $('#perde-mod-ipucu');
   ipucu.hidden = !perdeMod && !subasmanMod && !kirisMod;
-  ipucu.textContent = kirisMod ? 'Kirişe tıkla: kaldır · kesikli kirişe tıkla: geri koy · gözde sürükle: ara kiriş çiz · ara kirişi sürükle: taşı · Esc bitir' : 'Açıklığa tıkla · Esc bitir';
+  ipucu.textContent = kirisMod && adim === 'doseme' ? 'Döşemeye tıkla: boşluk (merdiven, asansör) · boşluğa tıkla: geri koy · Esc bitir' : kirisMod ? 'Kirişe tıkla: kaldır · kesikli kirişe tıkla: geri koy · gözde sürükle: ara kiriş çiz · ara kirişi sürükle: taşı · döşemeye tıkla: boşluk · boşluğa tıkla: geri koy · Esc bitir' : 'Açıklığa tıkla · Esc bitir';
 }
 const baslikYaz = (plan = gorunum !== '3b') => { $('#plan-baslik').textContent = plan ? `${K.sonuc?.aktifKat && adim !== 'temel' ? `${K.sonuc.aktifKat}. kat · ` : ''}${PLAN_BASLIK[adim]}` : '3B görünüm · bütün bina'; }; // baskıda hep plan
 const ciz = () => { baslikYaz(); K.sekmeCiz(); yerlesimCiz(); planCiz(); K.sayfaCiz(); K.durumCiz(); K.secimCiz(); };
@@ -226,6 +227,12 @@ function planCiz() {
     const o = aciklikOku(a), bw = mm(250), [cx, cy, w, hh] = o.yon === 'x' ? [(X(ag.xs[o.k]) + X(ag.xs[o.k + 1])) / 2, Y(ag.ys[o.no]), (ag.xs[o.k + 1] - ag.xs[o.k]) * s, bw]
       : [X(ag.xs[o.no]), (Y(ag.ys[o.k]) + Y(ag.ys[o.k + 1])) / 2, bw, (ag.ys[o.k + 1] - ag.ys[o.k]) * s];
     h += `<rect class="kiris-sil" data-kd-sil="${a}" ${r(cx, cy, w, hh)}><title>${a}: kiriş kaldırıldı (bütün katlarda)</title></rect>`;
+  }
+  // Döşeme boşlukları (merdiven, asansör): çarpı işaretli kesikli dikdörtgen; kipte tıklanınca döşeme geri konur
+  if (adim !== 'temel') for (const b of ag.bosluklar ?? []) {
+    const x0 = X(b.x0) + ic, x1 = X(b.x0 + b.lx) - ic, y0 = Y(b.y0) - ic, y1 = Y(b.y0 + b.ly) + ic;
+    h += `<g class="bosluk" data-kd-bos="${b.aks}"><rect x="${x0}" y="${y1}" width="${Math.max(0, x1 - x0)}" height="${Math.max(0, y0 - y1)}"/><line x1="${x0}" y1="${y1}" x2="${x1}" y2="${y0}"/><line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"/>` +
+      `<text class="alt-etiket" x="${(x0 + x1) / 2}" y="${(y0 + y1) / 2 - 4}" text-anchor="middle">Boşluk</text><title>${b.aks}: döşeme boşluğu (bütün katlarda)</title></g>`;
   }
   // Perdeler: aks boyunca gerçek toplam uzunlukta taralı dikdörtgen; Perde satırına (P), temelde radye perde satırına (RP) bağlanır
   h += '<defs>' + ['tarama', 'tarama-k'].map(id => `<pattern id="${id}" class="tarama${id.endsWith('k') ? ' k' : ''}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5"/><line x1="0" y1="0" x2="0" y2="5"/></pattern>`).join('') + '</defs>';
@@ -493,8 +500,11 @@ function kirisBas(e) {
   const r = K.sonuc; if (!r || e.button > 0) return;
   const sil = e.target.closest('[data-kd-sil]');
   if (sil) { e.preventDefault(); return kirisUygula(z => { delete z.sil[sil.dataset.kdSil]; }, `${sil.dataset.kdSil} kirişi geri kondu`); }
+  const bos = e.target.closest('[data-kd-bos]');
+  if (bos) { e.preventDefault(); return kirisUygula(z => { delete z.bos[bos.dataset.kdBos]; }, `${bos.dataset.kdBos} döşemesi geri kondu`); }
   const n = planNokta(e), el = e.target.closest('.kiris[data-ad]');
   e.preventDefault();
+  if (adim === 'doseme') return bosAc(n); // Döşeme sayfasında kip yalnız boşluk
   if (el) {
     const k = r.kirisler.find(x => x.ad === el.dataset.ad), hat = r.ag.hatlar[k.hat];
     if (hat.ara) { kdSurukle = { tur: 'tasi', ad: hat.kirisler[0].aks, o: hat.ara, bas: n }; return; }
@@ -503,6 +513,10 @@ function kirisBas(e) {
   }
   const { xs, ys } = r.ag, ara = (P, v) => P.findIndex((p, q) => q < P.length - 1 && v >= p && v <= P[q + 1]), i = ara(xs, n.x), j = ara(ys, n.y);
   if (i >= 0 && j >= 0) kdSurukle = { tur: 'ciz', i, j, bas: n };
+}
+function bosAc(p) { // tıklanan döşeme boşluk olur
+  const ds = K.sonuc.dosemeler.find(x => p.x >= x.x0 && p.x <= x.x0 + x.lx && p.y >= x.y0 && p.y <= x.y0 + x.ly);
+  return ds && kirisUygula(z => { z.bos[ds.aks] = true; }, `${ds.aks} döşemesi boşluk oldu`);
 }
 function kirisSonuc(d, e) { // sürüklemenin vardığı ara kiriş (yoksa null: kısa hareket tıklama sayılır)
   const n = planNokta(e); if (Math.hypot(n.cx - d.bas.cx, n.cy - d.bas.cy) < 6) return null;
@@ -523,7 +537,7 @@ addEventListener('pointerup', e => {
   const d = kdSurukle; if (!d) return; kdSurukle = null;
   const o = kirisSonuc(d, e); $('#plan .kd-onizleme')?.remove();
   if (d.tur === 'tasi' && !o) return kirisUygula(z => { delete z.ara[d.ad]; }, `${d.ad} ara kirişi kaldırıldı`);
-  if (!o) return;
+  if (!o) return bosAc(d.bas); // gözde kısa tıklama
   const a = araAd(o);
   if (d.tur === 'tasi') return a === d.ad ? planCiz() : kirisUygula(z => { delete z.ara[d.ad]; z.ara[a] = o; }, `${d.ad} → ${a} taşındı`, [d.ad, a]);
   kirisUygula(z => { z.ara[a] = o; }, `${a} ara kirişi eklendi`);

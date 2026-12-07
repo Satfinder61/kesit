@@ -6,7 +6,7 @@ import { perdeOku, perdeYaz, perdeKirp, perdeBoyHatasi, PERDE_BOY_SINIR } from '
 import { xlsxYap, indir } from './xlsx.js';
 import { metrajli, PAY } from './metraj.js';
 import { kolonDuzenOku, kolonDuzenYaz, kolonDuzenKirp } from './kolonduzen.js';
-import { kirisDuzenOku, kirisDuzenYaz, kirisDuzenKirp } from './kirisduzen.js';
+import { kirisDuzenOku, kirisDuzenYaz, kirisDuzenKirp, bosKirp } from './kirisduzen.js';
 import { ELLE_AD } from './kiris.js';
 
 // Ekranda bütün ölçüler cm; motor kesitleri mm, plan boylarını m ile alır. Form metinleri cm (kayıtta birim: 'cm'), girdiOku çevirir.
@@ -173,7 +173,7 @@ function kolonDuzenKirpD(d) {
 function kirisDuzenKirpD(d) {
   const r = kirisDuzenOku(d.form.kirisDuzen), g = girdiOku(d), h = girdiDenetle(g);
   if (r.hata.length || h.ax || h.ay) return false;
-  const t = kirisDuzenYaz(kirisDuzenKirp(r.duzen, g.ax.length, g.ay.length));
+  const t = kirisDuzenYaz(bosKirp(kirisDuzenKirp(r.duzen, g.ax.length, g.ay.length), g.ax, g.ay));
   if (t === kirisDuzenYaz(r.duzen)) return false;
   d.form.kirisDuzen = t; return true;
 }
@@ -193,8 +193,8 @@ export function kolonDuzenDegistir(d, aks, deger) {
 export function kirisDuzenDegistir(d, f, tasi = null) {
   const r = kirisDuzenOku(d.form.kirisDuzen);
   if (r.hata.length) return { hata: 'Önce Girdiler sayfasındaki kiriş düzeni yazım hatasını düzelt.' };
-  const yeni = { sil: { ...r.duzen.sil }, ara: { ...r.duzen.ara } }; f(yeni);
-  const metin = kirisDuzenYaz(yeni), h = girdiDenetle(girdiOku({ ...d, form: { ...d.form, kirisDuzen: metin } }));
+  const yeni = { sil: { ...r.duzen.sil }, ara: { ...r.duzen.ara }, bos: { ...r.duzen.bos } }; f(yeni);
+  const g = girdiOku(d), metin = kirisDuzenYaz(g.ax.length && g.ay.length ? bosKirp(yeni, g.ax, g.ay) : yeni), h = girdiDenetle(girdiOku({ ...d, form: { ...d.form, kirisDuzen: metin } }));
   const hata = h.kirisDuzen ?? h.kolonDuzen; // kaldırılan açıklık kolon düzenindeki kiriş dizisini de keser
   if (hata) return { hata: hata.replace(/^(Kiriş|Kolon) düzeni: /, '') };
   if (metin === d.form.kirisDuzen) return { degisen: new Set() };
@@ -321,7 +321,7 @@ export const GIRDILER = [
   { k: 'H', ad: 'Kat yüksekliği', birim: 'cm', not: 'Kat yükseklikleri boş bırakılırsa tüm katlarda kullanılır' },
   { k: 'katYukseklikleri', ad: 'Kat yükseklikleri', birim: 'cm', metin: 1, not: 'Katları ayrı hesaplamak için tabandan başlayarak her kat için bir değer gir: 300 320 300. Boşsa ortak kesit hesabı yapılır.' },
   { k: 'kolonDuzen', ad: 'Kolon düzeni', birim: 'cm', metin: 1, not: 'Tek kolon, bütün katlarda: 2B kaldırıldı; 3A X +40 cm (aks kesişiminden; X sağa, Y yukarı, kendi kiriş aksı boyunca). Planda: Yerleşimi düzenle → kolonu seç. Kirişler ızgara olarak çözülür.' },
-  { k: 'kirisDuzen', ad: 'Kiriş düzeni', birim: 'cm', metin: 1, goster: F => F.dosemeTuru !== 'kirissiz', not: 'Noktalı virgülle ayır. B / 2–3 kaldırıldı: iç aks kirişi kalkar, iki yanındaki döşeme birleşir. 2+150 / A–B: A–B gözünde 2 aksının 150 cm sağına Y doğrultusunda ara kiriş; B+120 / 2–3: B aksının 120 cm yukarısına X doğrultusunda. Ara kiriş iki ucuyla kirişe oturur, gözü böler. Kirişler ızgara olarak çözülür.' },
+  { k: 'kirisDuzen', ad: 'Kiriş düzeni', birim: 'cm', metin: 1, goster: F => F.dosemeTuru !== 'kirissiz', not: 'Noktalı virgülle ayır. B / 2–3 kaldırıldı: iç aks kirişi kalkar, iki yanındaki döşeme birleşir. 2+150 / A–B: A–B gözünde 2 aksının 150 cm sağına Y doğrultusunda ara kiriş; B+120 / 2–3: B aksının 120 cm yukarısına X doğrultusunda. Ara kiriş iki ucuyla kirişe oturur, gözü böler. 1–2 / A–B boşluk: o döşeme yok (merdiven, asansör boşluğu), yükü kirişe gelmez; yazı Döşeme sayfasındaki aks. Kirişler ızgara olarak çözülür.' },
   'Perdeler',
   { k: 'perdeler', ad: 'Perdeli açıklıklar', birim: '', metin: 1, not: 'A/1–2: A aksında 1–2 arası; 3/A–B: 3 aksında A–B arası; noktalı virgülle ayır' },
   { k: 'perdeKal', ad: 'Perde kalınlığı b_w', birim: 'cm', not: 'Başlangıç değeri; TBDY 7.6.1 sağlanana dek büyür. Perde sayfasında kalınlık ve toplam uzunluk ayrı ayrı girilebilir' },

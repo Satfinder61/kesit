@@ -183,7 +183,8 @@ function planCiz() {
   // Döşemeler: dişli = diş çizgileri, kaset = ızgara, plak = 45° yük çizgileri ya da tek doğrultu oku
   const ic = mm(sonuc.kirisler[0]?.b ?? 0, 0) / 2 + 1;
   for (const d of sonuc.dosemeler) {
-    const x0 = X(ag.xs[d.i]), x1 = X(ag.xs[d.i + 1]), y0 = Y(ag.ys[d.j]), y1 = Y(ag.ys[d.j + 1]), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const x0 = X(d.x0), x1 = X(d.x0 + d.lx), y0 = Y(d.y0), y1 = Y(d.y0 + d.ly), // kiriş düzeninde birleşen/bölünen döşeme gerçek boyunda
+      cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     h += `<rect class="pano${durum(d, ['doseme'])}" data-ad="${d.ad}" x="${x0 + ic}" y="${y1 + ic}" width="${Math.max(0, x1 - x0 - 2 * ic)}" height="${Math.max(0, y0 - y1 - 2 * ic)}"/>`;
     if (adim !== 'doseme') continue;
     const aa = Math.min(x1 - x0, y0 - y1) / 2, yatay = k => `<line class="kirk5" x1="${x0 + ic}" y1="${y1 + (y0 - y1) * k}" x2="${x1 - ic}" y2="${y1 + (y0 - y1) * k}"/>`,
@@ -201,10 +202,10 @@ function planCiz() {
     h += `<text class="etiket" x="${cx}" y="${cy - 4}" text-anchor="middle">${d.ad}</text><text class="alt-etiket" x="${cx}" y="${cy + 9}" text-anchor="middle">h ${cm(d.h)}</text>`;
   }
   for (const k of sonuc.kirisler) {
-    const hat = ag.hatlar[k.hat], bw = mm(k.b);
+    const hat = ag.hatlar[k.hat], bw = mm(k.b), c0 = hat.ara ? hat.ara.c0 : (hat.yon === 'x' ? ag.ys : ag.xs)[hat.no]; // ara kiriş: göz içindeki doğrusu
     const [cx, cy, w, hh] = hat.yon === 'x' // x0, x1: kirişin hat boyunca uçları (kolon düzeni değişince mesnetten mesnede)
-      ? [X((k.x0 + k.x1) / 2), Y(ag.ys[hat.no]), k.L * s, bw]
-      : [X(ag.xs[hat.no]), Y((k.x0 + k.x1) / 2), bw, k.L * s];
+      ? [X((k.x0 + k.x1) / 2), Y(c0), k.L * s, bw]
+      : [X(c0), Y((k.x0 + k.x1) / 2), bw, k.L * s];
     const baslik = k.konsol || k.birlesik?.length > 1 ? `<title>${k.ad} · ${k.aks}${k.birlesik.length > 1 ? ` · ${k.birlesik.join(' + ')} birleşik` : ''}</title>` : '';
     const egik = k.p0 && (hat.yon === 'x' ? k.p0[1] !== k.p1[1] : k.p0[0] !== k.p1[0]); // kaydırılan kolona yönlendirilen dik kiriş
     if (egik) { // uçları gerçek yerinde, kiriş genişliğinde dörtgen
@@ -264,7 +265,7 @@ function planCiz() {
     const var_ = new Set(acikliklar(alan).map(aciklikAnahtar));
     const diger = new Set(acikliklar(subasmanMod ? 'perdeler' : 'subasman').map(aciklikAnahtar));
     const ad = subasmanMod ? 'su basmanı' : 'perdeyi';
-    for (const hat of ag.hatlar) hat.L.forEach((L, k) => {
+    for (const hat of ag.hatlar) if (!hat.ara) hat.L.forEach((L, k) => {
       const key = `${hat.yon}:${hat.no}:${k}`, [cx, cy, w, hh] = hat.yon === 'x' ? [(X(ag.xs[k]) + X(ag.xs[k + 1])) / 2, Y(ag.ys[hat.no]), Math.max(4, L * s - 14), 16]
         : [X(ag.xs[hat.no]), (Y(ag.ys[k]) + Y(ag.ys[k + 1])) / 2, 16, Math.max(4, L * s - 14)];
       const aks = hat.yon === 'x' ? `${hat.aks}/${k + 1}–${k + 2}` : `${hat.aks}/${HARF[k]}–${HARF[k + 1]}`;
@@ -315,6 +316,7 @@ function yerlesimAkslari() {
   const k = r.kirisler.find(e => e.ad === ad);
   if (!k) return {};
   const hat = r.ag.hatlar[k.hat];
+  if (hat.ara) return {}; // ara kiriş aksa bağlı değil
   return hat.yon === 'x' ? { ay: hat.no } : { ax: hat.no };
 }
 function yerlesimHata(yazi = '', alan) { // alan: 'ax' | 'ay' (aks) ya da 'dx' | 'dy' (tek kolon)
@@ -428,7 +430,7 @@ yerlesim.addEventListener('submit', async e => {
 // Olaylar (sayfa hücreleri kitapta: calisma.js)
 // Perde girdisi açıklık listesi olarak değişir; metin her zaman düzgün biçimde yeniden yazılır (A/1–2; 3/A–B)
 const aciklikAd = ad => { const sonuc = K.sonuc, k = sonuc.kirisler.find(e => e.ad === ad), p = sonuc.perdeler.find(e => e.ad === ad);
-  if (k) return [{ yon: sonuc.ag.hatlar[k.hat].yon, no: sonuc.ag.hatlar[k.hat].no, k: k.k }];
+  if (k) return sonuc.ag.hatlar[k.hat].ara ? [] : [{ yon: sonuc.ag.hatlar[k.hat].yon, no: sonuc.ag.hatlar[k.hat].no, k: k.k }];
   return p ? Array.from({ length: p.k1 - p.k0 + 1 }, (_, i) => ({ yon: p.yon, no: p.no, k: p.k0 + i })) : []; };
 function perdeDegistir(liste_, alan = 'perdeler') {
   if (!liste_.length) return;
@@ -444,7 +446,7 @@ function perdeDegistir(liste_, alan = 'perdeler') {
     return;
   }
   const yeni = hepsi ? var_.filter(a => !secilen.has(aciklikAnahtar(a))) : [...var_, ...liste_], yazi = perdeYaz(perdeBirlestir(yeni));
-  const den = girdiDenetle(girdiOku({ ...K.d, form: { ...K.d.form, [alan]: yazi } })), hata = den[alan] ?? den.kolonDuzen;
+  const den = girdiDenetle(girdiOku({ ...K.d, form: { ...K.d.form, [alan]: yazi } })), hata = den[alan] ?? den.kolonDuzen ?? den.kirisDuzen;
   if (hata && !girdiDenetle(girdiOku(K.d))[alan]) { // yeni bir hata doğuruyorsa uygulama: plan boşalmasın
     $('#perde-mod-ipucu').textContent = hata; $('#durum-sol').textContent = hata; return;
   }

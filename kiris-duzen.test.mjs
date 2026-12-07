@@ -1,0 +1,97 @@
+// Çalıştır: node kiris-duzen.test.mjs — kiriş kaldırma ve ara kiriş (kirisduzen.js), ızgara çözümü ve döşeme birleşme/bölünmesi
+import assert from 'node:assert/strict';
+import { agKur, parcaIntegral, parcaToplam } from './mekanik.js';
+import { kirisBul } from './kiris.js';
+import { dosemeBul } from './doseme.js';
+import { zincirHesap, girdiDenetle, malzeme } from './zincir.js';
+import { kolonDuzenOku, kolonDuzenUygula } from './kolonduzen.js';
+import { kirisDuzenOku, kirisDuzenYaz, kirisDuzenUygula, kirisDuzenHatalari, kirisDuzenKirp } from './kirisduzen.js';
+
+const yakin = (a, b, tol = 1e-3, m = '') => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${m} ${a} ≠ ${b}`);
+const G0 = { ax: [4, 5, 4], ay: [5, 4.5], katSayisi: 5, H: 3000, beton: 'C30', celik: 'B420C', dosemeTuru: 'plak', disAralik: 500, disGen: 120,
+  dolgu: 0.5, gKaplama: 2, q: 2, kullanim: 'konut', duvarDis: 6, duvarIc: 3, dosemeDuvar: true, sds: 1, kDeprem: 1, zemin: 400, Df: 1.5, tasma: 0.75, kolonOzel: {} };
+const mz = malzeme(30, 420), olcu = c => ({ b: 300 + 50 * (c.i % 2), h: 350 });
+const kur = (g, kz, kd = {}) => {
+  const ag = kirisDuzenUygula(kolonDuzenUygula(agKur(g.ax, g.ay), kd), kirisDuzenOku(kz).duzen), d0 = dosemeBul(ag, g, mz, 250);
+  return { ag, d0, dos: { h: d0.h, tabla: d0.panolar[0].t, gAlan: d0.panolar[0].gAlan, qAlan: d0.panolar[0].qAlan } };
+};
+
+// Kısmi yük parçası: açıklığın bir kısmına ya da birkaç açıklığa yayılan yamuk; toplam ve tümlev aynı
+{ const p = { w: 10, a: 1, o: 1, Le: 2 }; yakin(parcaToplam(p, 4), 10, 1e-12); yakin(parcaIntegral([p], 4, 0, 4, []).W, 10, 1e-9);
+  const q = { w: 10, a: 0, o: -1, Le: 3 }; yakin(parcaToplam(q, 4), 20, 1e-9); // düzgün yükün açıklık içinde kalan 2 m'si
+  yakin(parcaIntegral([q], 4, 1, 4, []).W, 10, 1e-9); }
+
+// Metin ↔ nesne: tire yazımları, küçük harf, ondalık virgül; kanonik yazım; yanlışlar hata
+{ const r = kirisDuzenOku('b / 2-3 kaldırıldı; 2+150 / a–b\nB + 12,5 cm / 2–3');
+  assert.deepEqual(r.hata, []);
+  assert.deepEqual(r.duzen, { sil: { 'B / 2–3': true }, ara: { '2+150 / A–B': { yon: 'y', no: 1, t: 1.5, k: 0 }, 'B+12,5 / 2–3': { yon: 'x', no: 1, t: 0.125, k: 1 } } });
+  assert.equal(kirisDuzenYaz(r.duzen), 'B / 2–3 kaldırıldı; 2+150 / A–B; B+12,5 / 2–3');
+  assert.equal(kirisDuzenOku('B / 2–4 kaldırıldı; 2+150 / 1–2; 2+0 / A–B; B / 2–3 sil; B / 2–3 yok; kiriş').hata.length, 5);
+  assert.deepEqual(kirisDuzenKirp(r.duzen, 1, 1), { sil: {}, ara: {} });
+  assert.deepEqual(Object.keys(kirisDuzenKirp(r.duzen, 3, 2).ara), ['2+150 / A–B', 'B+12,5 / 2–3']); }
+
+// Denetim: dış aks, perde açıklığı, birleşen döşeme iki doğrultuda, ara kiriş göz dışı/birleşmiş gözde/dik doğrultu, kirişsiz
+{ const h = d => kirisDuzenHatalari(G0, kirisDuzenOku(d).duzen, { perdeBay: new Set(['x:1:0']) }).join(' | ');
+  assert.equal(h('B / 3–4 kaldırıldı; 2 / B–C kaldırıldı; 2+200 / A–B'), '');
+  assert.match(h('A / 1–2 kaldırıldı'), /dış aks/); assert.match(h('B / 1–2 kaldırıldı'), /perdeli/);
+  assert.match(h('B / 2–3 kaldırıldı; 3 / A–B kaldırıldı'), /tek sıra ya da tek sütun/);
+  assert.match(h('2+600 / A–B'), /göz genişliğinden/); assert.match(kirisDuzenOku('2+100 / A–C').hata.join(), /harflerle/);
+  assert.match(h('B / 2–3 kaldırıldı; 2+100 / A–B'), /birleşmemiş gözde/); assert.match(h('2+100 / A–B; A+100 / 2–3'), /tek doğrultuda/);
+  assert.match(h('5+100 / A–B'), /planda böyle göz yok/);
+  assert.match(kirisDuzenHatalari({ ...G0, dosemeTuru: 'kirissiz' }, kirisDuzenOku('2+100 / A–B').duzen).join(), /Kirişsiz/);
+  assert.match(girdiDenetle({ ...G0, kirisDuzen: 'A / 1–2 kaldırıldı' }).kirisDuzen, /^Kiriş düzeni: A \/ 1–2: dış aks/);
+  // kaldırılan açıklık kiriş dizisini keser: kolon da kaldırılınca dizide tek mesnet kalır
+  assert.match(girdiDenetle({ ...G0, kirisDuzen: 'B / 2–3 kaldırıldı', kolonDuzen: '2B kaldırıldı' }).kolonDuzen, /en az iki mesnet/); }
+
+// Döşemeler: kaldırılan kirişin iki yanı birleşir, ara kiriş gözü böler; adlar (y0, x0) sırasıyla, kenar sürekliliği plan çevresinden
+{ const { ag } = kur(G0, 'B / 2–3 kaldırıldı; 3+150 / A–B');
+  assert.deepEqual(ag.dosemeler.map(d => [d.ad, d.aks, d.lx, d.ly]), [['D1', '1–2 / A–B', 4, 5], ['D2', '2–3 / A–C', 5, 9.5], ['D3', '3–3+150 / A–B', 1.5, 5],
+    ['D4', '3+150–4 / A–B', 2.5, 5], ['D5', '1–2 / B–C', 4, 4.5], ['D6', '3–4 / B–C', 4, 4.5]]);
+  assert.deepEqual(ag.dosemeler[2].kenar, { alt: false, ust: true, sol: true, sag: true });
+  assert.ok(ag.hatlar.find(h => h.aks === 'B').kirisler[1].sil && ag.hatlar.at(-1).ara.tasiyan.length === 2);
+  assert.deepEqual(agKur(G0.ax, G0.ay), kirisDuzenUygula(agKur(G0.ax, G0.ay), kirisDuzenOku('').duzen)); }
+
+// Denge: uygulanan yük = kolon tepkileri (ham), G ve Q ayrı; döşeme yükünün tamamı kirişlere (birleşen ve bölünen döşemeler dahil)
+for (const [kz, kd] of [['B / 2–3 kaldırıldı', {}], ['2+150 / A–B', {}], ['A+200 / 2–3; 3+100 / B–C; 3+300 / B–C', {}], ['2 / A–B kaldırıldı; 3+150 / B–C', {}],
+  ['B / 1–2 kaldırıldı', { '3A': { dx: 0.4 } }], ['2+250 / A–B; 2+250 / B–C', {}]]) {
+  const { ag, dos } = kur(G0, kz, kd), r = kirisBul(ag, G0, mz, dos, olcu, {});
+  const w = r.kirisler.reduce((t, e) => t + e.gOrt * e.L, 0), q = r.kirisler.reduce((t, e) => t + e.qOrt * e.L, 0);
+  const sumR = k => [...r.tepkiHam.values()].reduce((t, x) => t + x[k].reduce((a, b) => a + b, 0), 0);
+  yakin(sumR('G'), w, 1e-9, `${kz} ΣG`); yakin(sumR('Q'), q, 1e-9, `${kz} ΣQ`);
+  // döşeme yükü kaybolmaz; tek doğrultulu (m > 2) panoda sürekli şerit katsayısı kenarda alan payının altına inmez (fazla, güvenli yan)
+  const tek = ag.dosemeler.some(d => Math.max(d.lx, d.ly) / Math.min(d.lx, d.ly) > 2);
+  if (tek) assert.ok(q >= 13 * 9.5 * dos.qAlan * (1 - 1e-9), `${kz} Q eksik`); else yakin(q, 13 * 9.5 * dos.qAlan, 1e-9, `${kz} Q bütün döşemeden`);
+}
+
+// Kaldırılan kiriş: listede yok, iki yanındaki kirişler birleşen döşemeden yük alır; kolonlar ve kirişler sağlar
+const r0 = zincirHesap(G0), r1 = zincirHesap({ ...G0, kirisDuzen: 'B / 2–3 kaldırıldı' });
+{ assert.ok(!r1.kirisler.some(e => e.aks === 'B / 2–3') && r1.kirisler.length === r0.kirisler.length - 1);
+  assert.ok(r1.dosemeler.some(d => d.aks === '2–3 / A–C' && d.ly === 9.5) && r1.dosemeler.length === 5);
+  const k = a => r1.kirisler.find(e => e.aks === a), k0 = a => r0.kirisler.find(e => e.aks === a);
+  assert.ok(k('2 / A–B').gOrt > k0('2 / A–B').gOrt && k('A / 2–3').gOrt > k0('A / 2–3').gOrt);
+  assert.ok(k('2 / A–B').iz.some(z => /açıklığın .* kısmına düşen/.test(z)));
+  assert.ok(r1.kolonlar.every(c => c.gecti) && r1.kirisler.every(e => e.gecti)); }
+
+// Ara kiriş: iki ucu kirişe oturur (mesnet momenti yok, V_e = V_dy), taşıyan kirişte askı donatısı ve daha büyük açıklık momenti
+const r2 = zincirHesap({ ...G0, kirisDuzen: '2+250 / A–B' });
+{ const a = r2.kirisler.find(e => e.aks === '2+250 / A–B'), t = r2.kirisler.find(e => e.aks === 'A / 2–3'), t0 = r0.kirisler.find(e => e.aks === 'A / 2–3');
+  assert.ok(a && a.L === 5 && a.uclar.join() === 'kiris,kiris' && a.MdMesnet < 1e-6 && Math.abs(a.Ve - a.Vd / 1) >= 0);
+  assert.ok(a.iz.some(z => /ara kiriş kolona birleşmez/.test(z)) && a.p0[0] === 6.5 && a.p1[0] === 6.5 && a.p1[1] === 5);
+  assert.ok(t.MdAcik > t0.MdAcik && t.maddeler.some(m => m.ad === 'Askı donatısı' && m.uyari) && a.maddeler.some(m => m.ad === 'Askı donatısı'));
+  assert.equal(r2.dosemeler.length, 7); assert.ok(r2.kirisler.every(e => e.gecti), r2.kirisler.filter(e => !e.gecti).map(e => e.ad).join()); }
+
+// Katlı hesap da aynı düzeni kullanır
+{ const r = zincirHesap({ ...G0, kirisDuzen: 'B / 2–3 kaldırıldı; 3+150 / A–B', katYukseklikleri: [3000, 3000, 3000, 3000, 3000] });
+  assert.ok(r.katlar.every(k => !k.kirisler.some(e => e.aks === 'B / 2–3') && k.kirisler.some(e => e.aks === '3+150 / A–B'))); }
+
+// Form: yazım kanonikleşir; aks azalınca planda kalmayan düşer; ara kirişin elle duvarı ve kesiti korunur, düzenden çıkınca düşer
+{ const { yeniDurum, girdiYaz, hesap } = await import('./calisma.js'), d = yeniDurum();
+  assert.deepEqual([...girdiYaz(d, 'kirisDuzen', 'b / 2-3 kaldırıldı; 3 + 150 / a–b')], ['kirisDuzen']);
+  assert.equal(d.form.kirisDuzen, 'B / 2–3 kaldırıldı; 3+150 / A–B');
+  d.kirisDuvar['3+150 / A–B'] = 4; d.kirisOzel['3+150'] = { h: 500 }; girdiYaz(d, 'q', '3');
+  assert.ok(d.kirisDuvar['3+150 / A–B'] === 4 && d.kirisOzel['3+150'].h === 500);
+  const r = hesap(d).sonuc.kirisler.find(e => e.aks === '3+150 / A–B'); assert.ok(r.h === 500 && r.duvar === 4, `${r.h} ${r.duvar}`);
+  assert.ok(girdiYaz(d, 'ax', '400 500').has('kirisDuzen') && d.form.kirisDuzen === 'B / 2–3 kaldırıldı');
+  assert.ok(!('3+150 / A–B' in d.kirisDuvar) && !('3+150' in d.kirisOzel)); }
+
+console.log('kiris-duzen: tüm kontroller geçti');

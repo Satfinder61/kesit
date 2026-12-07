@@ -13,6 +13,7 @@ import { EC } from './sehim.js';
 import { perdeOku, perdeDisari, perdeYaz, perdeAg, perdeBoyHatalari, perdeDugumOlcu, perdeKismiDenetle, perdeTasarla, duraylilik } from './perde.js';
 import { katliHesap } from './katli.js';
 import { kolonDuzenOku, kolonDuzenHatalari, kolonDuzenUygula, duzenSonuc } from './kolonduzen.js';
+import { kirisDuzenOku, kirisDuzenHatalari, kirisDuzenUygula, kirisDuzenBos, aciklikOku } from './kirisduzen.js';
 import { depremCoz, kolonIstem } from './deprem.js';
 import { bicim, cm, mcm, cm2, aralik } from './bicim.js';
 export { parcaToplam, parcaAnkastre, parcaSiddet, kenarParcasi, surekliKiris, desenler, zarf, agKur, GAMMA_BA, perdeOku };
@@ -77,10 +78,16 @@ export function girdiDenetle(g) {
   }
   if (!h.ax && !h.ay) Object.assign(h, subasmanGirdi(g, pr.liste).hata);
   // Tek kolon kaldırma/kaydırma (kolonduzen.js): sözdizimi, perde düğümü, tek doğrultu, komşu kolonlara uzaklık, kiriş dizisinde en az iki mesnet
-  const kd = kolonDuzenOku(g.kolonDuzen);
+  // Kiriş kaldırma ve ara kiriş (kirisduzen.js): sözdizimi, dış aks, perde açıklığı, birleşen döşeme tek sıra/sütun, ara kiriş gözde
+  const kd = kolonDuzenOku(g.kolonDuzen), kz = kirisDuzenOku(g.kirisDuzen), temiz = !h.ax && !h.ay && !h.perdeler && !h.perdeBoyOzel && g.dosemeTuru in TUR_ADI;
+  const pa = temiz && (Object.keys(kd.duzen).length || !kirisDuzenBos(kz.duzen)) ? perdeAg(agKur(g.ax, g.ay), pr.liste, g.perdeBoyOzel) : null;
+  if (kz.hata.length) h.kirisDuzen = `Kiriş düzeni: ${kz.hata.join('; ')}`;
+  else if (pa && !kirisDuzenBos(kz.duzen)) { const l = kirisDuzenHatalari(g, kz.duzen, { perdeBay: pa.bay }); if (l.length) h.kirisDuzen = `Kiriş düzeni: ${l.join('; ')}`; }
   if (kd.hata.length) h.kolonDuzen = `Kolon düzeni: ${kd.hata.join('; ')}`;
-  else if (Object.keys(kd.duzen).length && !h.ax && !h.ay && !h.perdeler && !h.perdeBoyOzel && g.dosemeTuru in TUR_ADI) {
-    const pa = perdeAg(agKur(g.ax, g.ay), pr.liste, g.perdeBoyOzel), l = kolonDuzenHatalari(g, kd.duzen, { perdeDugum: new Set(pa.dugum.keys()), perdeBay: pa.bay });
+  else if (pa && Object.keys(kd.duzen).length) {
+    // kaldırılan kiriş açıklığı da kiriş dizisini keser (her dizide en az iki mesnet)
+    const silBay = h.kirisDuzen ? [] : Object.keys(kz.duzen.sil).map(a => { const o = aciklikOku(a); return `${o.yon}:${o.no}:${o.k}`; });
+    const l = kolonDuzenHatalari(g, kd.duzen, { perdeDugum: new Set(pa.dugum.keys()), perdeBay: new Set([...pa.bay, ...silBay]) });
     if (l.length) h.kolonDuzen = `Kolon düzeni: ${l.join('; ')}`;
   }
   // Elle verilen boyutlar (Excel hücreleri): yalnız aralık; yetip yetmediğini motor denetler (sağlanmayan madde)
@@ -117,7 +124,7 @@ export function zincirHesap(g) {
     if (Object.keys(hata).length) throw new RangeError(Object.values(hata).join('; '));
     return katliHesap(g, malzeme(BETON[g.beton], CELIK[g.celik]));
   }
-  const ag = kolonDuzenUygula(agKur(g.ax, g.ay), kolonDuzenOku(g.kolonDuzen).duzen), mz = malzeme(BETON[g.beton], CELIK[g.celik]), n = g.katSayisi, fck = mz.fck;
+  const ag = kirisDuzenUygula(kolonDuzenUygula(agKur(g.ax, g.ay), kolonDuzenOku(g.kolonDuzen).duzen), kirisDuzenOku(g.kirisDuzen).duzen), mz = malzeme(BETON[g.beton], CELIK[g.celik]), n = g.katSayisi, fck = mz.fck;
   const notlar = [], tur = g.dosemeTuru, kirissiz = tur === 'kirissiz', bt = beta(g.kullanim, n);
   const W = ag.xs.at(-1), Lp = ag.ys.at(-1), plan = W * Lp;
   const hatBoy = h => h.L.reduce((a, b) => a + b, 0);

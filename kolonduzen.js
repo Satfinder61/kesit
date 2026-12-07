@@ -181,12 +181,14 @@ const sonla = e => {
   e.gecti = e.maddeler.every(x => x.gecti || x.uyari);
 };
 export function duzenSonuc(ag, kr, kolonlar, { kirissiz = false } = {}) { // kolonlar null: kolon maddesi eklenmez (katlı hesap kat kat ekler)
-  if (!ag.duzen) return { notlar: [], duzen: null };
-  const { sil, kay } = ag.duzen, notlar = [], duzen = {};
+  if (!ag.duzen && !ag.kirisDuzen) return { notlar: [], duzen: null };
+  const { sil, kay } = ag.duzen ?? { sil: [], kay: [] }, notlar = [], duzen = {};
   for (const c of sil) duzen[c.aks] = { sil: true };
   for (const c of kay) duzen[c.aks] = c.dx ? { dx: c.dx } : { dy: c.dy };
   const kesisim = kr?.izgara?.kesisim ?? [];
-  notlar.push(`Kolon düzeni (bütün katlarda aynı): ${kolonDuzenYaz(duzen)}. Kat kat farklı düzen (kolonun bir katta kalkması, aktarma kirişi; TBDY 3.6.2.4 B3 düzensizliği) bu ön hesabın kapsamı dışında. ` +
+  if (ag.kirisDuzen && !kirissiz) notlar.push(`Kiriş düzeni (bütün katlarda aynı): ${[...ag.kirisDuzen.sil.map(a => `${a} kaldırıldı`), ...ag.kirisDuzen.ara].join('; ')}. ` +
+    'Kaldırılan kirişin iki yanındaki döşeme tek döşeme olarak, ara kirişin böldüğü gözün parçaları ayrı döşeme olarak tasarlandı; döşeme yükü kenarı değen kirişlere kenarın düştüğü boy kadar aktarıldı. Ara kiriş iki ucuyla kirişe oturur (dolaylı mesnet, TS 500 8.1.2), kolona birleşmez.');
+  if (ag.duzen) notlar.push(`Kolon düzeni (bütün katlarda aynı): ${kolonDuzenYaz(duzen)}. Kat kat farklı düzen (kolonun bir katta kalkması, aktarma kirişi; TBDY 3.6.2.4 B3 düzensizliği) bu ön hesabın kapsamı dışında. ` +
     'TBDY 17.2.4: taşıyıcı sistem eksenlerinde süreksizlik ya da eksen dışına kayma bulunan bina Bölüm 17 basitleştirilmiş yöntemiyle tasarlanamaz.');
   const uzun = kirissiz ? [] : uzunAciklik(ag, kr?.kirisler); // bilgi: uzun birleşik açıklık / konsol (kirişte 'Not' maddesi)
   for (const u of uzun) notlar.push(uzunAciklikYazi(u));

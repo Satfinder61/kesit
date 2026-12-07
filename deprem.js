@@ -110,6 +110,7 @@ export function depremCoz(p) {
   const xc = ag.xs.at(-1) / 2, yc = ag.ys.at(-1) / 2, Lx = ag.xs.at(-1), Ly = ag.ys.at(-1);
   const yut = (ad, yon) => p.perdeler.some(w => w.yon === yon && w.dugumler.includes(ad));
   const cerceveler = ag.hatlar.map((hat, hi) => {
+    if (hat.ara) return null; // ara kiriş kolona birleşmez: çerçeve değil
     const x = hat.yon === 'x', konum = x ? ag.ys[hat.no] : ag.xs[hat.no], P = x ? ag.xs : ag.ys, dugumler = [], bul = s => dugumler.findIndex(d => Math.abs(d.s - s) < 1e-6);
     for (const c of p.kolonlar) if ((x ? c.j : c.i) === hat.no && !yut(c.ad, hat.yon)) {
       const ol = k => { const b = katta(c.b, k), h = katta(c.h, k), [d, w] = x ? [b, h] : [h, b]; return { d: mm(d), w: mm(w) }; }; // d: çerçeve doğrultusundaki boyut
@@ -130,7 +131,7 @@ export function depremCoz(p) {
       return { i, j, ai, aj, L: e.x1 - e.x0, EI: kt.map(q => 0.35 * E * mm(q.b) * mm(q.h) ** 3 / 12), wG: kt.map(q => q.gOrt), wQ: kt.map(q => q.qOrt), ad: e.ad }; }).filter(e => e.L > 1e-6);
     const c = cerceve({ dugumler, kirisler, H });
     return { yon: hat.yon, r: x ? -(konum - yc) : konum - xc, dugumler, c };
-  }).filter(f => f.dugumler.some(d => d.dikey));
+  }).filter(f => f?.dugumler.some(d => d.dikey));
   // Diyafram rijitliği (kat başına u_x, u_y, θ_z)
   const K = Array.from({ length: 3 * N }, () => new Array(3 * N).fill(0));
   for (const f of cerceveler) { const t = f.yon === 'x' ? 0 : 1;

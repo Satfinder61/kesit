@@ -4,9 +4,12 @@
 // ── Mekanik (yönetmelikten bağımsız)
 
 // Simetrik yamuk yük parçası: tepe şiddeti w (kN/m), uçlardaki rampa boyu a (m). a = 0 düzgün, a = L/2 üçgen.
-export const parcaToplam = ({ w, a }, L) => w * (L - a);
+// Kiriş düzeninde (kirisduzen.js) yamuk açıklığın bir kısmına ya da birkaç açıklığa yayılır: o (yamuk tabanının açıklık başından
+// uzaklığı, m; eksi olabilir) ve Le (taban boyu); yalnız ızgara yolu (parcaSiddet, parcaIntegral, parcaToplam) bunları okur.
+export const parcaToplam = (p, L) => p.Le == null ? p.w * (L - p.a) : parcaIntegral([p], L, 0, L, []).W;
 export const parcaAnkastre = ({ w, a }, L) => w * L * L / 12 * (1 - 2 * (a / L) ** 2 + (a / L) ** 3);
-export const parcaSiddet = ({ w, a }, L, x) => a > 0 ? w * Math.min(1, x / a, (L - x) / a) : w;
+export const parcaSiddet = ({ w, a, o = 0, Le }, L, x) => { const B = Le ?? L, t = x - o;
+  return t < -1e-12 || t > B + 1e-12 ? 0 : a > 0 ? w * Math.min(1, t / a, (B - t) / a) : w; };
 
 // 45° kuralı. Pano kenarları s ≤ L, alan yükü p. İki doğrultuda (L/s ≤ 2) her kenar tepe p·s/2, rampa s/2 alır:
 // kısa kenara üçgen (alan s²/4), uzun kenara yamuk (alan s(2L − s)/4). Bir doğrultuda yük kısa doğrultuda taşınır:
@@ -124,7 +127,7 @@ export function agKur(ax, ay) {
   const dosemeler = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const kenar = { alt: j > 0, ust: j < ny - 1, sol: i > 0, sag: i < nx - 1 }; // komşu pano varsa kenar sürekli
-    dosemeler.push({ ad: `D${dosemeler.length + 1}`, i, j, lx: ax[i], ly: ay[j], kenar,
+    dosemeler.push({ ad: `D${dosemeler.length + 1}`, i, j, x0: xs[i], y0: ys[j], lx: ax[i], ly: ay[j], kenar,
       aks: `${i + 1}–${i + 2} / ${harf(j)}–${harf(j + 1)}` });
   }
   // Kiriş hatları: X yönünde her Y aksı (j = 0..ny), Y yönünde her X aksı (i = 0..nx).
@@ -182,14 +185,15 @@ const GP = [[-Math.sqrt(0.6), 5 / 9], [0, 8 / 9], [Math.sqrt(0.6), 5 / 9]];
 export function parcaIntegral(parcalar, Lb, ua, ub, s) {
   const L = ub - ua, q = t => parcalar.reduce((x, p) => x + parcaSiddet(p, Lb, ua + t), 0);
   const kir = new Set([0, L, ...s]);
-  for (const p of parcalar) for (const u of [p.a, Lb - p.a]) if (u > ua + 1e-12 && u < ub - 1e-12) kir.add(u - ua);
+  for (const p of parcalar) { const o = p.o ?? 0, B = p.Le ?? Lb;
+    for (const u of [o, o + p.a, o + B - p.a, o + B]) if (u > ua + 1e-12 && u < ub - 1e-12) kir.add(u - ua); }
   const ev = [...kir].sort((a, b) => a - b), f = [0, 0, 0, 0], Q0 = [], Q1 = [];
   let A0 = 0, A1 = 0, si = 0;
   const kayit = t => { while (si < s.length && s[si] <= t + 1e-12) { Q0.push(A0); Q1.push(A1); si++; } };
   kayit(0);
   for (let e = 1; e < ev.length; e++) {
     const t0 = ev[e - 1], t1 = ev[e], h = t1 - t0; if (h <= 0) continue;
-    const qa = q(t0), qb = q(t1), m = (t0 + t1) / 2, qm = (qa + qb) / 2;
+    const qa = q(t0 + h * 1e-9), qb = q(t1 - h * 1e-9), m = (t0 + t1) / 2, qm = (qa + qb) / 2; // aralık içinden: kısmi yükün ucundaki sıçrama
     A0 += (qa + qb) / 2 * h; A1 += h / 6 * (t0 * qa + 4 * m * qm + t1 * qb);
     for (const [g, wg] of GP) {
       const t = m + g * h / 2, x = t / L, qt = qa + (qb - qa) * (t - t0) / h, k = qt * wg * h / 2;

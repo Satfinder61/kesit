@@ -1,0 +1,150 @@
+// Kiriş düzeni: aks kirişini kaldırma ve göz içine ara kiriş (bütün katlarda). Girdi g.kirisDuzen metni (Girdiler sayfası, cm):
+// "B / 2–3 kaldırıldı; 2+150 / A–B; B+120 / 2–3".
+//  · B / 2–3 kaldırıldı: B aksının 2–3 açıklığında kiriş yok; iki yanındaki döşemeler tek döşeme olur.
+//  · 2+150 / A–B: 2 aksının 150 cm sağında, A–B gözünde Y doğrultusunda ara kiriş; B+120 / 2–3: B aksının 120 cm üstünde, 2–3 gözünde
+//    X doğrultusunda. Ara kirişin iki ucu gözün kirişlerine oturur (kolonsuz kesişim, ızgara çözümü), döşemeyi ikiye böler.
+// ponytail: birleşen döşeme tek sıra ya da tek sütun göz (iç düğümde kirişsiz kolon kalmaz); ara kiriş tek gözde, bir gözde tek
+// doğrultuda; dış aks kirişi kaldırılmaz (döşeme kenarı boşta kalır). Katlara göre farklı düzen kapsam dışı.
+import { mcm } from './bicim.js';
+
+const TOL = 1e-9, harf = j => String.fromCharCode(65 + j);
+const AKS = '([A-Z]|\\d{1,2})', SIL = new RegExp(`^${AKS}\\s*/\\s*${AKS}\\s*–\\s*${AKS}\\s+(kald[ıi]r[ıi]ld[ıi]|kald[ıi]r|sil|silindi|yok)$`, 'i'),
+  ARA = new RegExp(`^${AKS}\\s*\\+\\s*(\\d+(?:[.,]\\d)?)\\s*(?:cm)?\\s*/\\s*${AKS}\\s*–\\s*${AKS}$`, 'i');
+const sayiMi = s => /^\d+$/.test(s), no = s => sayiMi(s) ? +s - 1 : s.toLocaleUpperCase('en').charCodeAt(0) - 65; // aks adı → sıra
+const ad = (s, yon) => yon === 'sayi' ? String(s + 1) : harf(s);
+
+// Açıklık yazısı → { yon (kirişin doğrultusu), no (hattın aks sırası), k (açıklık sırası) }; geçersizse null
+export function aciklikOku(a) {
+  const m = new RegExp(`^${AKS} / ${AKS}–${AKS}$`).exec(a); if (!m) return null;
+  const [h, p, q] = [m[1], m[2], m[3]], x = !sayiMi(h);           // harfli hat X doğrultusunda (açıklıkları sayı)
+  if (x === !sayiMi(p) || sayiMi(p) !== sayiMi(q) || no(q) !== no(p) + 1) return null;
+  return { yon: x ? 'x' : 'y', no: no(h), k: no(p) };
+}
+
+// ── Metin ↔ nesne. Dönen duzen: { sil: { 'B / 2–3': true }, ara: { '2+150 / A–B': { yon, no, t (m), k } } }
+export function kirisDuzenOku(metin) {
+  if (metin && typeof metin === 'object') return { duzen: metin, hata: [] };
+  const duzen = { sil: {}, ara: {} }, hata = [];
+  for (const ham of String(metin ?? '').split(/[;\n]+/)) {
+    const s = ham.trim().replace(/[‐-―−-]/g, '–').replace(/\s+/g, ' '), yaz = `"${ham.trim().replace(/[<>&"]/g, '')}"`;
+    if (!s) continue;
+    let m = SIL.exec(s);
+    if (m) {
+      const a = `${m[1].toLocaleUpperCase('en')} / ${m[2].toLocaleUpperCase('en')}–${m[3].toLocaleUpperCase('en')}`;
+      if (!aciklikOku(a)) { hata.push(`${yaz}: açıklığı aks adıyla ve ardışık yaz (B / 2–3 ya da 2 / A–B)`); continue; }
+      if (duzen.sil[a]) { hata.push(`${yaz}: ${a} iki kez yazıldı`); continue; }
+      duzen.sil[a] = true; continue;
+    }
+    m = ARA.exec(s);
+    if (m) {
+      const [b, p, q] = [m[1], m[3], m[4]].map(x => x.toLocaleUpperCase('en')), t = Number(m[2].replace(',', '.')) / 100;
+      const yon = sayiMi(b) ? 'y' : 'x';                            // sayılı aksa paralel kiriş Y doğrultusunda
+      if (sayiMi(p) !== (yon === 'x') || sayiMi(q) !== sayiMi(p) || no(q) !== no(p) + 1) {
+        hata.push(`${yaz}: gözü ${yon === 'y' ? 'harflerle (A–B)' : 'sayılarla (2–3)'} ve ardışık yaz`); continue; }
+      if (!(t > 0)) { hata.push(`${yaz}: aksa uzaklık 0'dan büyük olmalı`); continue; }
+      const a = `${b}+${mcm(t)} / ${p}–${q}`;
+      if (duzen.ara[a]) { hata.push(`${yaz}: ${a} iki kez yazıldı`); continue; }
+      duzen.ara[a] = { yon, no: no(b), t, k: no(p) }; continue;
+    }
+    hata.push(`${yaz}: kirişi kaldırmak için "B / 2–3 kaldırıldı", ara kiriş için "2+150 / A–B" (2 aksının 150 cm sağında, A–B gözünde) yaz`);
+  }
+  return { duzen, hata };
+}
+const sirala = (a, b) => a.localeCompare(b, 'tr', { numeric: true });
+export const kirisDuzenYaz = d => [...Object.keys(d.sil ?? {}).sort(sirala).map(a => `${a} kaldırıldı`), ...Object.keys(d.ara ?? {}).sort(sirala)].join('; ');
+export const kirisDuzenBos = d => !Object.keys(d?.sil ?? {}).length && !Object.keys(d?.ara ?? {}).length;
+
+// Ara kirişin gözü: yon 'y' (2+150 / A–B) → göz (i = no, j = k); yon 'x' (B+120 / 2–3) → göz (i = k, j = no)
+const goz = o => o.yon === 'y' ? [o.no, o.k] : [o.k, o.no];
+// Aks sayısı değişince planda kalmayan girdiler düşer (ara kirişte göz genişliği denetimde)
+export function kirisDuzenKirp(d, nx, ny) {
+  const sil = Object.fromEntries(Object.keys(d.sil ?? {}).filter(a => { const o = aciklikOku(a);
+    return o && o.no <= (o.yon === 'x' ? ny : nx) && o.k < (o.yon === 'x' ? nx : ny); }).map(a => [a, true]));
+  const ara = Object.fromEntries(Object.entries(d.ara ?? {}).filter(([, o]) => { const [i, j] = goz(o); return i < nx && j < ny; }));
+  return { sil, ara };
+}
+
+// Kaldırılan açıklıkların ayırdığı gözleri birleştir: göz sırası (j·nx + i) → kök
+function birlesim(nx, ny, sil) {
+  const ust = Array.from({ length: nx * ny }, (_, p) => p), kok = p => ust[p] === p ? p : (ust[p] = kok(ust[p])), id = (i, j) => j * nx + i;
+  for (const { yon, no, k } of sil) { const [a, b] = yon === 'x' ? [id(k, no - 1), id(k, no)] : [id(no - 1, k), id(no, k)]; ust[kok(a)] = kok(b); }
+  const grup = new Map();
+  for (let p = 0; p < nx * ny; p++) { const r = kok(p); if (!grup.has(r)) grup.set(r, []); grup.get(r).push(p); }
+  return [...grup.values()];
+}
+
+// ── Denetim (girdiDenetle). perdeBay: Set(`${yön}:${no}:${açıklık}`)
+export function kirisDuzenHatalari(g, d, { perdeBay = new Set() } = {}) {
+  const nx = g.ax.length, ny = g.ay.length, h = [];
+  if (kirisDuzenBos(d)) return h;
+  if (g.dosemeTuru === 'kirissiz') return ['Kirişsiz döşemede kiriş düzeni yok: kiriş kaldırma ve ara kiriş kirişli döşemelerde'];
+  const sil = [];
+  for (const a of Object.keys(d.sil ?? {})) {
+    const o = aciklikOku(a), n = o?.yon === 'x' ? ny : nx, m = o?.yon === 'x' ? nx : ny;
+    if (!o || o.no > n || o.k >= m) { h.push(`${a}: planda böyle kiriş yok (X aksları 1–${nx + 1}, Y aksları A–${harf(ny)})`); continue; }
+    if (o.no === 0 || o.no === n) { h.push(`${a}: dış aks kirişi kaldırılamaz, döşeme kenarı boşta kalır`); continue; }
+    if (perdeBay.has(`${o.yon}:${o.no}:${o.k}`)) { h.push(`${a}: perdeli açıklık; önce perdeyi kaldır`); continue; }
+    sil.push({ ...o, a });
+  }
+  const gozGrup = new Map();
+  for (const l of birlesim(nx, ny, sil)) {
+    if (l.length < 2) continue;
+    const is = new Set(l.map(p => p % nx)), js = new Set(l.map(p => Math.floor(p / nx)));
+    for (const p of l) gozGrup.set(p, true);
+    if (is.size > 1 && js.size > 1) {
+      const ait = sil.filter(o => l.includes(o.yon === 'x' ? o.no * nx + o.k : o.k * nx + o.no)).map(o => o.a);
+      h.push(`${ait.join(', ')} birlikte kaldırılamaz: birleşen döşeme tek sıra ya da tek sütun göz olmalı (iç kolonda kiriş kalmaz)`);
+    }
+  }
+  const gozYon = new Map();
+  for (const [a, o] of Object.entries(d.ara ?? {})) {
+    const [i, j] = goz(o);
+    if (o.no > (o.yon === 'y' ? nx : ny) || i >= nx || j >= ny) { h.push(`${a}: planda böyle göz yok (X aksları 1–${nx + 1}, Y aksları A–${harf(ny)})`); continue; }
+    const L = o.yon === 'y' ? g.ax[i] : g.ay[j];
+    if (o.t >= L - TOL) { h.push(`${a}: aksa uzaklık göz genişliğinden (${mcm(L)} cm) küçük olmalı`); continue; }
+    if (gozGrup.has(j * nx + i)) { h.push(`${a}: bu gözün kirişi kaldırıldı (döşemeler birleşti); ara kiriş birleşmemiş gözde olur`); continue; }
+    const y = gozYon.get(j * nx + i);
+    if (y && y !== o.yon) { h.push(`${a}: bu gözde öbür doğrultuda ara kiriş var; bir gözde ara kirişler tek doğrultuda olur`); continue; }
+    gozYon.set(j * nx + i, o.yon);
+  }
+  return h;
+}
+
+// ── Ağa uygula (kolonDuzenUygula'dan sonra): kaldırılan açıklıkta kr.sil; ara kirişler ag.hatlar sonuna hat olarak (hat.ara: { c0 sabit
+// koordinat, s0–s1 boyunca, tasiyan: uçların oturduğu iki aks hattının sırası }); döşemeler birleşen/bölünen dikdörtgenler (x0, y0, lx, ly).
+// ag.kirisDuzen: değişiklik varsa { sil, ara } (yazılar).
+export function kirisDuzenUygula(ag, d = {}) {
+  if (kirisDuzenBos(d)) return ag;
+  const hatNo = (yon, n) => ag.hatlar.findIndex(t => t.yon === yon && t.no === n), sil = [];
+  for (const a of Object.keys(d.sil ?? {})) { const o = aciklikOku(a); ag.hatlar[hatNo(o.yon, o.no)].kirisler[o.k].sil = true; sil.push(o); }
+  let kn = ag.hatlar.reduce((t, h) => t + h.kirisler.length, 0);
+  const ara = Object.entries(d.ara ?? {}).sort(([a], [b]) => sirala(a, b));
+  for (const [a, o] of ara) {
+    const y = o.yon === 'y', c0 = (y ? ag.xs : ag.ys)[o.no] + o.t, P = y ? ag.ys : ag.xs, s0 = P[o.k], s1 = P[o.k + 1], dik = y ? 'x' : 'y';
+    ag.hatlar.push({ yon: o.yon, no: null, aks: a.split(' / ')[0], L: [s1 - s0], dis: false,
+      ara: { ...o, c0, s0, s1, tasiyan: [hatNo(dik, o.k), hatNo(dik, o.k + 1)] }, kirisler: [{ ad: `K${++kn}`, L: s1 - s0, aks: a }] });
+  }
+  ag.dosemeler = panolar(ag, sil, ara.map(([, o]) => o));
+  ag.kirisDuzen = { sil: Object.keys(d.sil ?? {}), ara: ara.map(([a]) => a) };
+  return ag;
+}
+
+// Döşemeler: birleşen gözler bir dikdörtgen, ara kirişli göz şeritlere bölünür. Sıra (y0, x0); ad D1…; kenar: plan çevresinde değilse sürekli
+// (bütün iç kenarlarda komşu döşeme var); i, j: başladığı göz.
+function panolar(ag, sil, ara) {
+  const { nx, ny, xs, ys } = ag, X = xs.at(-1), Y = ys.at(-1), l = [];
+  const yaz = (v, P, s) => { const u = P.findIndex(p => Math.abs(p - v) < 1e-6); if (u >= 0) return ad(u, s);
+    const b = P.findLastIndex(p => p < v); return `${ad(b, s)}+${mcm(v - P[b])}`; };
+  for (const g of birlesim(nx, ny, sil)) {
+    const is = g.map(p => p % nx), js = g.map(p => Math.floor(p / nx)), i = Math.min(...is), j = Math.min(...js);
+    const x0 = xs[i], y0 = ys[j], x1 = xs[Math.max(...is) + 1], y1 = ys[Math.max(...js) + 1];
+    const kes = g.length > 1 ? [] : ara.filter(o => goz(o)[0] === i && goz(o)[1] === j), yy = kes[0]?.yon === 'y';
+    const k = [...new Set(kes.map(o => (yy ? xs : ys)[o.no] + o.t))].sort((a, b) => a - b), sin = yy ? [x0, ...k, x1] : [y0, ...k, y1];
+    for (let t = 0; t + 1 < sin.length; t++) {
+      const [a0, a1, b0, b1] = kes.length && yy ? [sin[t], sin[t + 1], y0, y1] : kes.length ? [x0, x1, sin[t], sin[t + 1]] : [x0, x1, y0, y1];
+      l.push({ i, j, x0: a0, y0: b0, lx: a1 - a0, ly: b1 - b0, aks: `${yaz(a0, xs, 'sayi')}–${yaz(a1, xs, 'sayi')} / ${yaz(b0, ys, 'harf')}–${yaz(b1, ys, 'harf')}`,
+        kenar: { alt: b0 > 1e-6, ust: b1 < Y - 1e-6, sol: a0 > 1e-6, sag: a1 < X - 1e-6 } });
+    }
+  }
+  return l.sort((p, q) => p.y0 - q.y0 || p.x0 - q.x0).map((d, n) => ({ ad: `D${n + 1}`, ...d }));
+}

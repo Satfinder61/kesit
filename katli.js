@@ -11,6 +11,7 @@ import { perdeOku, perdeDisari, perdeAg, perdeDugumOlcu, perdeKismiDenetle, perd
 import { katKirissiz, katSeritRijitligi } from './katli-kirissiz.js';
 import { EC } from './sehim.js';
 import { kolonDuzenOku, kolonDuzenUygula, duzenSonuc, duzenKolonMadde } from './kolonduzen.js';
+import { kirisDuzenOku, kirisDuzenUygula } from './kirisduzen.js';
 import { kolonPay } from './doseme.js';
 import { bicim, cm, aralik } from './bicim.js';
 
@@ -30,7 +31,7 @@ export function katliHesap(g, mz) {
   const perde = perdeOku(g.perdeler);
   if (!['plak', 'disli', 'kaset', 'kirissiz'].includes(g.dosemeTuru) || perde.hata.length)
     throw new RangeError('Katlı hesap için geçerli perde ve döşeme türü girilmeli');
-  const ag = kolonDuzenUygula(agKur(g.ax, g.ay), kolonDuzenOku(g.kolonDuzen).duzen), n = g.katSayisi, H = g.katYukseklikleri, katlar = H.map((h, i) => ({ kat: i + 1, H: h }));
+  const ag = kirisDuzenUygula(kolonDuzenUygula(agKur(g.ax, g.ay), kolonDuzenOku(g.kolonDuzen).duzen), kirisDuzenOku(g.kirisDuzen).duzen), n = g.katSayisi, H = g.katYukseklikleri, katlar = H.map((h, i) => ({ kat: i + 1, H: h }));
   if (perdeDisari(perde.liste, ag.nx, ag.ny).length) throw new RangeError('Perde açıklığı aks ağının dışında');
   const kirissiz = g.dosemeTuru === 'kirissiz';
   const plan = ag.xs.at(-1) * ag.ys.at(-1), ozel = g.kolonOzel ?? {}, fck = mz.fck;

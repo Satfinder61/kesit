@@ -57,12 +57,13 @@ export function binaModeli(r, g) {
     }
     for (const e of f.kirisler) {
       const hat = ag.hatlar[e.hat], egik = e.p0 && (hat.yon === 'x' ? e.p0[1] !== e.p1[1] : e.p0[0] !== e.p1[0]);
-      const [p, q] = egik ? [e.p0, e.p1] : hat.yon === 'x' ? [[e.x0, ag.ys[hat.no]], [e.x1, ag.ys[hat.no]]] : [[ag.xs[hat.no], e.x0], [ag.xs[hat.no], e.x1]];
+      const c0 = hat.ara ? hat.ara.c0 : (hat.yon === 'x' ? ag.ys : ag.xs)[hat.no]; // ara kiriş: göz içindeki doğrusu
+      const [p, q] = egik ? [e.p0, e.p1] : hat.yon === 'x' ? [[e.x0, c0], [e.x1, c0]] : [[c0, e.x0], [c0, e.x1]];
       ekle({ ad: e.ad, tip: 'kiris', yon: hat.yon, kat: k, e, kutular: [hatKutu(p, q, m(e.b), z1 - m(e.h), z1)], geo: { p, q, z1 } });
     }
     const seritKotu = kirissiz ? gecmez(f.seritler) : [];
     for (const d of f.dosemeler) {
-      const x0 = ag.xs[d.i] + ic, x1 = ag.xs[d.i + 1] - ic, y0 = ag.ys[d.j] + ic, y1 = ag.ys[d.j + 1] - ic, h = m(d.h);
+      const x0 = d.x0 + ic, x1 = d.x0 + d.lx - ic, y0 = d.y0 + ic, y1 = d.y0 + d.ly - ic, h = m(d.h);
       const kutular = [], disler = [];
       if (d.tur === 'disli' || d.tur === 'kaset') { // tabla + diş (diş aralığı, genişliği girdiden)
         const t = m(d.t ?? r.tabla ?? 70), s = m(g.disAralik ?? 500), w = m(g.disGen ?? 120);

@@ -95,15 +95,27 @@ export function panoYuk(g, t, h) {
   const gA = oz(g, t, h) + g.gKaplama + (g.dosemeTuru === 'kirissiz' ? (g.duvarEsdeger ?? 0) : 0);
   return { g: gA, q: g.q, pd: 1.4 * gA + 1.6 * g.q };
 }
-const kenarKomsu = { alt: [0, -1, 'ust'], ust: [0, 1, 'alt'], sol: [-1, 0, 'sag'], sag: [1, 0, 'sol'] };
-const panoBul = (pl, i, j) => pl.find(p => p.d.i === i && p.d.j === j);
+// Kenar komşuları geometriden (kiriş düzeninde birleşen/bölünen döşemeler dikdörtgen ama göz sırasında değil): karşı kenarı bu kenarın
+// doğrusunda ve örtüşen panolar. Panolar listesi başına bir kez kurulur.
+const KARSI = { alt: 'ust', ust: 'alt', sol: 'sag', sag: 'sol' }, KOMSU = new WeakMap();
+const kenarDogru = (d, kn) => ({ alt: [d.y0, d.x0, d.x0 + d.lx], ust: [d.y0 + d.ly, d.x0, d.x0 + d.lx], sol: [d.x0, d.y0, d.y0 + d.ly], sag: [d.x0 + d.lx, d.y0, d.y0 + d.ly] })[kn];
+function komsular(pl, p, kn) {
+  let m = KOMSU.get(pl);
+  if (!m) { m = new Map(); for (const q of pl) for (const k of ['alt', 'ust', 'sol', 'sag']) { const key = `${k}:${Math.round(kenarDogru(q.d, k)[0] * 1e4)}`;
+    if (!m.has(key)) m.set(key, []); m.get(key).push(q); } KOMSU.set(pl, m); }
+  const [c, a0, a1] = kenarDogru(p.d, kn);
+  return (m.get(`${KARSI[kn]}:${Math.round(c * 1e4)}`) ?? []).filter(q => { const [, b0, b1] = kenarDogru(q.d, KARSI[kn]); return Math.min(a1, b1) - Math.max(a0, b0) > 1e-6; });
+}
+// Şerit komşusu: kenarı tam örtüşen tek pano (aynı genişlikte sürekli şerit)
+const tamKomsu = (pl, p, kn) => { const l = komsular(pl, p, kn), [, a0, a1] = kenarDogru(p.d, kn);
+  if (l.length !== 1) return null; const [, b0, b1] = kenarDogru(l[0].d, KARSI[kn]); return Math.abs(a0 - b0) < 1e-6 && Math.abs(a1 - b1) < 1e-6 ? l[0] : null; };
 
 // Tek doğrultuda taşıyan panoların şerit dizileri: aynı taşıma doğrultusundaki komşu panolar sürekli şerit olur.
 export function seritler(panolar, tekMi) {
   const atandi = new Set(), diziler = [];
   for (const p of panolar) {
     if (!tekMi(p) || atandi.has(p.d.ad)) continue;
-    const yon = p.geo.kisaYon, adim = (q, s) => panoBul(panolar, q.d.i + (yon === 'x' ? s : 0), q.d.j + (yon === 'y' ? s : 0));
+    const yon = p.geo.kisaYon, adim = (q, s) => tamKomsu(panolar, q, yon === 'x' ? (s < 0 ? 'sol' : 'sag') : (s < 0 ? 'alt' : 'ust'));
     const uygun = q => q && tekMi(q) && q.geo.kisaYon === yon && !atandi.has(q.d.ad);
     let bas = p;
     for (let q = adim(p, -1); uygun(q); q = adim(q, -1)) bas = q;
@@ -148,11 +160,10 @@ function plakTasarla(ag, g, h, mz, bwK) {
   }
   // Ortak mesnette büyük moment (TS 500 11.4.3; ponytail: 2/3 dağıtma yerine büyük değer, mesnet için güvenli yan)
   const mesnet = (p, kn) => {
-    const [di, dj, karsi] = kenarKomsu[kn], q = panoBul(panolar, p.d.i + di, p.d.j + dj);
-    return Math.max(neg.get(`${p.d.ad}:${kn}`) ?? 0, q ? neg.get(`${q.d.ad}:${karsi}`) ?? 0 : 0);
+    return Math.max(neg.get(`${p.d.ad}:${kn}`) ?? 0, ...komsular(panolar, p, kn).map(q => neg.get(`${q.d.ad}:${KARSI[kn]}`) ?? 0));
   };
   return panolar.map(p => {
-    const hs = hesap.get(p.d.ad), e = { ad: p.d.ad, aks: p.d.aks, i: p.d.i, j: p.d.j, tur: 'plak', lx: p.d.lx, ly: p.d.ly, m: p.geo.m,
+    const hs = hesap.get(p.d.ad), e = { ad: p.d.ad, aks: p.d.aks, i: p.d.i, j: p.d.j, x0: p.d.x0, y0: p.d.y0, tur: 'plak', lx: p.d.lx, ly: p.d.ly, m: p.geo.m,
       bir: hs.tip === 'bir', h, gAlan: yk.g, qAlan: yk.q, pd: yk.pd, maddeler: [], iz: [] };
     const sMaxK = Math.min(1.5 * h, 200), sMaxU = Math.min(1.5 * h, 250);
     // kisaKenarlar: kısa doğrultu momentinin oluştuğu (uzun) kenarlar; uzunYonKenarlar: uzun doğrultu momentinin kenarları
@@ -243,7 +254,7 @@ function disTasarla(ag, g, h, mz, bwK) {
   }
   const caplar = CAP.kiris;                                                  // diş kiriş gibi donatılır: boyuna ≥ φ12 (TS 500 11.3.3, 7.3)
   return panolar.map(p => {
-    const s = dis.get(p.d.ad), e = { ad: p.d.ad, aks: p.d.aks, i: p.d.i, j: p.d.j, tur: g.dosemeTuru, lx: p.d.lx, ly: p.d.ly, m: p.geo.m,
+    const s = dis.get(p.d.ad), e = { ad: p.d.ad, aks: p.d.aks, i: p.d.i, j: p.d.j, x0: p.d.x0, y0: p.d.y0, tur: g.dosemeTuru, lx: p.d.lx, ly: p.d.ly, m: p.geo.m,
       bir: !kaset, h, t, gAlan: yk.g, qAlan: yk.q, pd: yk.pd, maddeler: [], iz: [] };
     // Eğilme: açıklık T kesit (a ≤ t ise tabla genişliği, değilse güvenli yan bw), mesnet dikdörtgen bw
     let Ap = egilmeAs(s.Mpoz, B, d, mz);
@@ -485,7 +496,7 @@ export function kirissizDoseme(ag, g, h, mz, yk, olcuF, katKx, katKy, perdeDugum
     const csx = Math.max(sehimSerit(sx(d.j, d.i), 'cs'), sehimSerit(sx(d.j + 1, d.i), 'cs')), msx = Math.max(sehimSerit(sx(d.j, d.i), 'ms'), sehimSerit(sx(d.j + 1, d.i), 'ms'));
     const csy = Math.max(sehimSerit(sy(d.i, d.j), 'cs'), sehimSerit(sy(d.i + 1, d.j), 'cs')), msy = Math.max(sehimSerit(sy(d.i, d.j), 'ms'), sehimSerit(sy(d.i + 1, d.j), 'ms'));
     const deger = Math.max(csx + msy, csy + msx), ln = Math.max(sx(d.j, d.i).c.ln, sy(d.i, d.j).c.ln) * 1000, sinir = ln / (g.dosemeDuvar ? 480 : 360);
-    const e = { ad: d.ad, aks: d.aks, i: d.i, j: d.j, tur: 'kirissiz', lx: d.lx, ly: d.ly, m: Math.max(d.lx, d.ly) / Math.min(d.lx, d.ly), h, gAlan: yk.g, qAlan: yk.q, pd: yk.pd,
+    const e = { ad: d.ad, aks: d.aks, i: d.i, j: d.j, x0: d.x0, y0: d.y0, tur: 'kirissiz', lx: d.lx, ly: d.ly, m: Math.max(d.lx, d.ly) / Math.min(d.lx, d.ly), h, gAlan: yk.g, qAlan: yk.q, pd: yk.pd,
       durum: 'kirişsiz', sehim: { deger, sinir }, maddeler: [] };
     const hMin = Math.ceil(Math.max(200, Math.max(d.lx, d.ly) * 1000 / 30) - TOL);
     e.hMin = hMin;

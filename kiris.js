@@ -108,16 +108,31 @@ export function dosemedenKenar(d, kenar, p, tur, ag = null, bil = 'G') {
 
 // Bir açıklığa döşemelerden gelen G ve Q parçaları; Q parçası hangi panodan geldiğini taşır (p: döşeme sırası; ızgarada pano başına
 // hareketli yük yerleşimi, TS 500 6.3.3). k: hattaki açıklık sırası.
+// Açıklığa kenarı değen döşemeler: kenarı bu hattın doğrusunda ve açıklıkla örtüşen (kiriş düzeninde birleşen döşemenin kenarı
+// birkaç açıklığa, bölünen döşemeninki açıklığın bir kısmına düşer: o, Le). p: ag.dosemeler sırası. Ağ ve hat başına önbellekte.
+const KENAR_ONB = new WeakMap();
+function kenarDosemeler(ag, hat, k) {
+  let m = KENAR_ONB.get(ag); if (!m) KENAR_ONB.set(ag, m = new Map());
+  const x = hat.yon === 'x', key = `${hat.yon}:${hat.no ?? hat.kirisler[0].aks}:${k}`; if (m.has(key)) return m.get(key);
+  const c0 = hat.ara ? hat.ara.c0 : (x ? ag.ys : ag.xs)[hat.no], P = hat.ara ? [hat.ara.s0, hat.ara.s1] : x ? ag.xs : ag.ys, s0 = P[k], s1 = P[k + 1], l = [];
+  ag.dosemeler.forEach((d, p) => {
+    const [a0, a1, b0, b1] = x ? [d.x0, d.x0 + d.lx, d.y0, d.y0 + d.ly] : [d.y0, d.y0 + d.ly, d.x0, d.x0 + d.lx];
+    if (Math.min(a1, s1) - Math.max(a0, s0) <= 1e-6) return;
+    const kenar = Math.abs(b1 - c0) < 1e-6 ? (x ? 'ust' : 'sag') : Math.abs(b0 - c0) < 1e-6 ? (x ? 'alt' : 'sol') : null;
+    if (kenar) l.push({ d, p, kenar, o: a0 - s0, Le: a1 - a0 });
+  });
+  m.set(key, l); return l;
+}
 function dosemeYukleri(ag, hat, k, tur, gAlan, qAlan, L = hat.L[k]) {
   const pG = [], pQ = [], z = [];
-  const komsu = hat.yon === 'x' ? [[k, hat.no - 1, 'ust'], [k, hat.no, 'alt']] : [[hat.no - 1, k, 'sag'], [hat.no, k, 'sol']];
-  for (const [i, j, kenar] of komsu) {
-    if (i < 0 || j < 0 || i >= ag.nx || j >= ag.ny) continue;
-    const p = j * ag.nx + i, d = ag.dosemeler[p];
+  for (const { d, p, kenar, o, Le } of kenarDosemeler(ag, hat, k)) {
     const pg = dosemedenKenar(d, kenar, gAlan, tur, ag, 'G'), pq = dosemedenKenar(d, kenar, qAlan, tur, ag, 'Q');
     if (pg.w === 0) { z.push(`${d.ad}: yük vermez (tek doğrultuda taşır)`); continue; }
+    const kismi = Math.abs(o) > 1e-6 || Math.abs(Le - L) > 1e-6;
+    if (kismi) for (const y of [pg, pq]) Object.assign(y, { o, Le });
     pG.push(pg); pQ.push(Object.assign(pq, { p }));
-    z.push(`${d.ad}: ${pg.a === 0 ? 'düzgün' : 2 * pg.a >= L - TOL ? 'üçgen' : 'yamuk'}, tepe g ${tr(pg.w)} + q ${tr(pq.w)} kN/m` +
+    z.push(`${d.ad}: ${pg.a === 0 ? 'düzgün' : 2 * pg.a >= Le - TOL ? 'üçgen' : 'yamuk'}, tepe g ${tr(pg.w)} + q ${tr(pq.w)} kN/m` +
+      (kismi ? ` (döşeme kenarı ${mcm(Le)} cm, açıklığın ${mcm(Math.max(0, o))}–${mcm(Math.min(L, o + Le))} cm kısmına düşen)` : '') +
       (pg.kat || pq.kat ? ` (sürekli şerit tepkisi: g ×${tr(pg.kat ?? 1)}, q ×${tr(pq.kat ?? 1)}; TS 500 11.2.2/11.3.2, 6.3.3)` : ''));
   }
   return { pG, pQ, z };
@@ -213,6 +228,7 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
     `Orta bölge: max(V_d ${tr(e.Vd, 1)}; V_e ${tr(Ve, 1)}) − V_c ${tr(Vc, 1)} = ${tr(Vo - Vc, 1)} kN (V_c = 0,8·V_cr, TBDY 7.4.5.3) → ${e.etrOrta}`,
     c.mafsal === 2 ? `V_e = V_dy + (M_pi + M_pj)/ℓn = ${tr(Vdy, 1)} + (${tr(MpU, 1)} + ${tr(MpA, 1)}) kNm/ℓn = ${tr(Ve, 1)} kN (ℓn = ${mcm(lnH)} cm, M_p ≈ 1,4·M_r) → sarılma bölgesi (2h = ${cm(2 * h)} cm) ${e.etrSar}`
       : c.mafsal === 1 ? `V_e = V_dy + M_pi/ℓn = ${tr(Vdy, 1)} + ${tr(Math.max(MpU, MpA), 1)} kNm/ℓn = ${tr(Ve, 1)} kN (ℓn = ${mcm(lnH)} cm): kirişe oturan uçta kolon yok, deprem momenti ve mafsal yalnız kolon ucunda (TBDY Denk. 7.9, yorum) → kolon ucunda sarılma bölgesi (2h = ${cm(2 * h)} cm) ${e.etrSar}`
+      : c.ara ? `V_e = V_dy = ${tr(Ve, 1)} kN: iki ucu kirişe oturan ara kiriş kolona birleşmez, deprem mafsalı oluşmaz ((M_pi + M_pj)/ℓn terimi yok, TBDY Denk. 7.9, yorum); sarılma bölgesi (2h = ${cm(2 * h)} cm) ${e.etrSar} güvenli yanda bırakıldı`
       : `V_e = V_dy = ${tr(Ve, 1)} kN: konsolun serbest ucunda mafsal oluşmaz, (M_pi + M_pj)/ℓn terimi yok (TBDY Denk. 7.9, yorum); mesnette sarılma bölgesi (2h = ${cm(2 * h)} cm) ${e.etrSar}, serbest uçta gerekmez (TBDY 7.4.4 kolon yüzü)`,
     `Sehim: tabla ${cm(bf)} cm; δ_G ${cm(sh.dG, 2)}, δ_G+Q ${cm(sh.dGQ, 2)} → ${cm(sh.deger, 2)} cm${sh.iz ? `; ${sh.iz}` : ''}`);
   if (tbd && govdeDonati) e.iz.push('Gövde çirozlarının düşeyde en çok 60 cm ve kiriş boyunca en çok 40 cm aralıkla düzenlenmesi ve gövde çubuklarının kenetlenmesi kesin detayda denetlenir (TBDY 7.4.1.1(c)).');
@@ -267,7 +283,7 @@ export function kirisBul(ag, g, mz, dos, kolonOlcu, { perde = new Set(), hEk = n
     const W = p => p.reduce((t, x) => t + parcaToplam(x, hat.L[k]), 0);
     perdeYuk.set(`${hi}:${k}`, { G: W(y.G[0]), Q: W(y.Q[0]), duvar: dv.w * hat.L[k], iz: y.iz[0] });
   } });
-  if (ag.duzen || izgara) return izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk, boyOnb: onb, gk });
+  if (ag.duzen || ag.kirisDuzen || izgara) return izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk, boyOnb: onb, gk });
   ag.hatlar.forEach((hat, hi) => {
     const n = hat.L.length, RG = Array(n + 1).fill(0), RQ = Array(n + 1).fill(0), pMi = k => perde.has(`${hi}:${k}`);
     const hMin = yukari(Math.max(hBas, hEk.get(hi) ?? 0), 50);
@@ -364,37 +380,51 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
     const yon = c.dx ? 'x' : 'y', e = Math.abs(c.dx || c.dy), L = dikAciklik(ag.ax, ag.ay, c), y = yonlendirilir(ag.ax, ag.ay, c);
     return [c.ad, { tip: y ? 'yon' : 'bag', yon, e, L, kacik: !y }];
   }));
-  // Hatlar: düğümler (s: hat başından konum, m), elemanlar (açıklık içinde ardışık düğümler; perde açıklığında yok)
+  // Ara kiriş ucu (kiriş düzeni): taşıyan aks hattında araya giren kolonsuz kesişim; aynı noktada buluşan ara kirişlere ortak
+  const araUc = new Map(), ucBul = (hi, s) => { const t = ag.hatlar[hi], key = `${hi}:${s.toFixed(6)}`;
+    if (!araUc.has(key)) { const [x, y] = t.yon === 'x' ? [s, ag.ys[t.no]] : [ag.xs[t.no], s];
+      araUc.set(key, { ad: `${t.aks} × ${s.toFixed(3)}`, aks: `${t.aks} aksında ${ag.hatlar.find(h => h.ara?.tasiyan.includes(hi) && Math.abs(h.ara.c0 - s) < 1e-6)?.aks}`, ara: true, hi, s, x, y }); }
+    return araUc.get(key); };
+  const eleman = (hi, a, b, k, Lb, ua, ub, L) => ({ hi, a, b, k, Lb, ua, ub, L, // çözüm alanları baştan: nesne biçimi sabit kalsın
+    dv: null, w: 0, K: null, fG: null, FG: null, MG: null, Mmax: null, Mmin: null, MGQ: null, V: null, VGQ: null, FGQ: null, uG: null, uGQ: null });
+  // Hatlar: düğümler (s: hat başından konum, m), elemanlar (açıklık içinde ardışık düğümler; perde ve kaldırılan açıklıkta yok).
+  // c0: hattın sabit koordinatı (X hattında y). Ara kiriş tek açıklıklı hat, iki ucu kirişe oturur.
   const hatlar = ag.hatlar.map((hat, hi) => {
-    const P = hat.yon === 'x' ? ag.xs : ag.ys, n = hat.L.length;
+    if (hat.ara) { const { s0, s1, c0, tasiyan } = hat.ara;
+      return { hat, hi, P: [s0, s1], n: 1, c0, dg: tasiyan.map((t, u) => ({ s: u ? s1 : s0, u, c: ucBul(t, c0), destek: null, bag: true })),
+        el: [eleman(hi, 0, 1, 0, s1 - s0, 0, s1 - s0, s1 - s0)] }; }
+    const P = hat.yon === 'x' ? ag.xs : ag.ys, n = hat.L.length, c0 = (hat.yon === 'x' ? ag.ys : ag.xs)[hat.no];
     const dg = P.map((s, u) => { const c = kol(hat.yon, hat.no, u), t = durum.get(c.ad);
       return { s, u, c, destek: t.tip === 'kolon' || t.tip === 'perde' || (t.tip === 'yon' && t.yon !== hat.yon) ? c : null,
         bag: t.tip === 'bag', yonl: t.tip === 'yon' && t.yon !== hat.yon }; });
     for (const c of ag.duzen?.kay ?? []) if ((hat.yon === 'x' ? c.j : c.i) === hat.no && (hat.yon === 'x' ? c.dx : c.dy))
       dg.push({ s: hat.yon === 'x' ? c.x : c.y, u: null, c, destek: c, kay: true });
+    for (const t of ag.hatlar) if (t.ara?.tasiyan.includes(hi) && !dg.some(d => d.c === ucBul(hi, t.ara.c0))) dg.push({ s: t.ara.c0, u: null, c: ucBul(hi, t.ara.c0), destek: null, bag: true });
     dg.sort((a, b) => a.s - b.s);
     const el = [];
     let k = 0;
     for (let t = 0; t < dg.length - 1; t++) {
       if (dg[t].u != null) k = dg[t].u;
-      if (perde.has(`${hi}:${k}`)) continue;
-      el.push({ hi, a: t, b: t + 1, k, Lb: hat.L[k], ua: dg[t].s - P[k], ub: dg[t + 1].s - P[k], L: dg[t + 1].s - dg[t].s, // çözüm alanları baştan: nesne biçimi sabit kalsın
-        dv: null, w: 0, K: null, fG: null, FG: null, MG: null, Mmax: null, Mmin: null, MGQ: null, V: null, VGQ: null, FGQ: null, uG: null, uGQ: null });
+      if (perde.has(`${hi}:${k}`) || hat.kirisler[k].sil) continue;
+      el.push(eleman(hi, t, t + 1, k, hat.L[k], dg[t].s - P[k], dg[t + 1].s - P[k], dg[t + 1].s - dg[t].s));
     }
-    return { hat, hi, P, n, dg, el };
+    return { hat, hi, P, n, c0, dg, el };
   });
   // Kiriş dizileri (perde açıklıkları arası; kesit b × h dizi boyunca sabit) ve kirişler (dizide ardışık mesnetler arası ya da konsol)
   const parlar = [];
   for (const H of hatlar) for (let a = 0; a < H.n;) {
-    if (perde.has(`${H.hi}:${a}`)) { a++; continue; }
-    let son = a; while (son < H.n && !perde.has(`${H.hi}:${son}`)) son++;
+    const yok = k => perde.has(`${H.hi}:${k}`) || H.hat.kirisler[k].sil;
+    if (yok(a)) { a++; continue; }
+    let son = a; while (son < H.n && !yok(son)) son++;
     const { b: bS, h: hS } = ozel[H.hat.aks] ?? {}, hMin = yukari(Math.max(hBas, hEk.get(H.hi) ?? 0), 50);
-    const par = { no: parlar.length, H, a, son, uc: [a > 0, son < H.n], bS, hS, hMin, b: bS ?? 250, h: hS ?? hMin, enIyi: null, bos: 0, kilit: false, mesaj: [], el: H.el.filter(e => e.k >= a && e.k < son) };
+    const par = { no: parlar.length, H, a, son, uc: [a > 0 && perde.has(`${H.hi}:${a - 1}`), son < H.n && perde.has(`${H.hi}:${son}`)], bS, hS, hMin, b: bS ?? 250, h: hS ?? hMin, enIyi: null, bos: 0, kilit: false, mesaj: [], el: H.el.filter(e => e.k >= a && e.k < son) };
     for (const e of par.el) e.par = par;
     parlar.push(par); a = son;
   }
   const hatSonu = (H, t) => !H.el.some(e => e.a === t) || !H.el.some(e => e.b === t); // dizinin ucu (tek yanda eleman)
-  const dikDugum = (H, d) => { const D = hatlar[H.hat.yon === 'x' ? ag.ny + 1 + d.c.i : d.c.j]; return [D, D.dg.findIndex(x => x.u != null && x.c === d.c)]; };
+  const dikDugum = (H, d) => { if (d.c.ara) { const D = hatlar[d.c.hi === H.hi ? ag.hatlar.findIndex(t => t.ara?.tasiyan.includes(H.hi) && Math.abs(t.ara.c0 - d.s) < 1e-6) : d.c.hi];
+      return [D, D.dg.findIndex(x => x.c === d.c)]; }
+    const D = hatlar[H.hat.yon === 'x' ? ag.ny + 1 + d.c.i : d.c.j]; return [D, D.dg.findIndex(x => x.u != null && x.c === d.c)]; };
   // Öbür hattın ucundaki düğüm: o kiriş burada konsol; mesnede (kolon/perde) uzaklığı = konsol boyu
   const konsolBoy = (D, td) => { const yon = D.el.some(e => e.a === td) ? 1 : -1;
     for (let k = td + yon; k >= 0 && k < D.dg.length; k += yon) if (D.dg[k].destek) return Math.abs(D.dg[k].s - D.dg[td].s);
@@ -432,11 +462,11 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
     for (const sg of kes) {
       // Aks yazısı: uçtaki aks; hat boyunca kaydırılan kolonda o kolonun aksı ′ ile (B / 1–2′: 2B kaydı)
       const lbl = u => H.hat.yon === 'x' ? u + 1 : harfK(u), ucL = t => { const d = H.dg[t]; return d.u != null ? lbl(d.u) : `${lbl(H.hat.yon === 'x' ? d.c.i : d.c.j)}′`; };
-      sg.aks = `${H.hat.aks} / ${ucL(sg.t0)}–${ucL(sg.t1)}${sg.konsol ? ' konsol' : ''}`;
+      sg.aks = H.hat.ara ? H.hat.kirisler[0].aks : `${H.hat.aks} / ${ucL(sg.t0)}–${ucL(sg.t1)}${sg.konsol ? ' konsol' : ''}`;
       sg.birlesik = [...new Set(sg.el.map(e => H.hat.kirisler[e.k].ad))];
       sg.ici = sg.el.slice(1).map(e => e.a).filter(t => H.dg[t].bag); // açıklık içindeki kolonsuz kesişimler
       // Uçların plandaki yeri: kolona yönlendirilen dik kiriş kolonun gerçek yerine gider (plan çizimi; hesapta aks boyu)
-      const yer = t => { const d = H.dg[t]; return d.yonl ? [d.destek.x, d.destek.y] : H.hat.yon === 'x' ? [d.s, ag.ys[H.hat.no]] : [ag.xs[H.hat.no], d.s]; };
+      const yer = t => { const d = H.dg[t]; return d.yonl ? [d.destek.x, d.destek.y] : H.hat.yon === 'x' ? [d.s, H.c0] : [H.c0, d.s]; };
       sg.p0 = yer(sg.t0); sg.p1 = yer(sg.t1); sg.yonl = [sg.t0, sg.t1].map(t => H.dg[t]).filter(d => d.yonl).map(d => d.destek);
       // Serbest ucunda bir şey oturmayan kısa uç (kolon yüzünden taşma): yüksek kiriş hesabı değil, mesnet donatısının devamı (yorum)
       sg.cikinti = !!sg.konsol && !sg.ici.length && !H.dg[sg.konsol === 'sol' ? sg.t0 : sg.t1].bag;
@@ -447,12 +477,12 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
   const wOrtak = new Map(), tum = [];
   for (const H of hatlar) H.dg.forEach((d, t) => {
     if (!H.el.some(e => e.a === t || e.b === t)) return;
-    const [x, y] = H.hat.yon === 'x' ? [d.s, ag.ys[H.hat.no]] : [ag.xs[H.hat.no], d.s];
+    const [x, y] = H.hat.yon === 'x' ? [d.s, H.c0] : [H.c0, d.s];
     if (!d.destek) {
       if (d.bag) { if (!wOrtak.has(d.c.ad)) { const w = { x, y, o: 0 }; wOrtak.set(d.c.ad, w); tum.push(w); } d.w = wOrtak.get(d.c.ad); }
       else { d.w = { x, y, o: 0.1 }; tum.push(d.w); }
     }
-    const sabitT = d.u != null && durum.get(d.c.ad).tip === 'perde' && [d.u - 1, d.u].some(k => perde.has(`${H.hi}:${k}`));
+    const sabitT = d.u != null && !d.c.ara && durum.get(d.c.ad).tip === 'perde' && [d.u - 1, d.u].some(k => perde.has(`${H.hi}:${k}`));
     if (!sabitT) { d.t = { x, y, o: H.hat.yon === 'x' ? 0.2 : 0.3 }; tum.push(d.t); }
   });
   tum.sort((p, q) => p.y - q.y || p.x - q.x || p.o - q.o).forEach((d, i) => { d.i = i; });
@@ -495,7 +525,7 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
   const kolonAd = [...kolonSira.keys()];
   // Mekanik çözüm önbelleği: yalnız dizilerin rijitliği (EI) ve yayılı yükü (w) ile döşeme yüküne bağlı (mesnet ölçüsünden bağımsız);
   // komşu katlar ve turlar aynı kesit dizilerinden geçer. Eleman dizileri hesaptan sonra yalnız okunur. En çok MEK_EN kayıt.
-  const mekK = `${[...perde].sort()}|${tur}|${dos.gAlan}|${dos.qAlan}|${Ec}|`;
+  const mekK = `${ag.kirisDuzen ? JSON.stringify(ag.kirisDuzen) : ''}|${[...perde].sort()}|${tur}|${dos.gAlan}|${dos.qAlan}|${Ec}|`;
   let mekOnb = boyOnb.get('mekanik'); if (!mekOnb) boyOnb.set('mekanik', mekOnb = new Map());
   // Bir çözüm: dizilerin o anki b × h kesitleriyle bütün kirişler
   const coz = () => {
@@ -617,7 +647,7 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
       for (const c of sg.yonl) { const e = Math.abs(c.dx || c.dy); iz.push(`Dik kiriş ${c.aks} kolonuna yönlendirildi (eksen kırıklığı e = ${mcm(e)} cm, açı ${tr(Math.atan(e / sg.L) * 180 / Math.PI, 1)}°; e ≤ L/10): kiriş kolona birleşir, hesapta aks boyu ${mcm(sg.L)} cm (eğik boy ${mcm(Math.hypot(sg.L, e))} cm); kesin hesapta eğik kiriş geometrisiyle`); }
       const kr = { ad: sg.ad, aks: sg.aks, hat: H.hi, k: sg.k0, k1: sg.k1, L: sg.L, x0: sg.x0, x1: sg.x1, p0: sg.p0, p1: sg.p1, uclar: sg.uclar, konsol: sg.konsol, birlesik: sg.birlesik, par: par.no,
         b, h, duvar, ...(duvarElle && { ozel: { duvar: true } }), gOrt, qOrt, MdMesnet, MdSolUst, MdSagUst, MdSolAlt, MdSagAlt, MdAcik: Math.max(0, MdAcik), MdOrtaUst, Vd, maddeler: [], iz };
-      kirisTasarla(kr, { yon, uc, ucPay, mafsal, surekli: sg.kpN > 1 || par.uc.some(Boolean) || !!sg.konsol, lp: sg.lpK, Vdy, cikinti: sg.cikinti,
+      kirisTasarla(kr, { yon, uc, ucPay, mafsal, ara: !!H.hat.ara, surekli: sg.kpN > 1 || par.uc.some(Boolean) || !!sg.konsol, lp: sg.lpK, Vdy, cikinti: sg.cikinti,
         sehim: duzgun ? (kes, lnH, o) => aciklikSehim({ l: sg.L * 1000, ln: lnH * 1000, kesitler: kes, G: sG, GQ: sGQ, ...o })
           : (kes, lnH, o) => izgaraSehim(sg, kes, lnH, o, { sG, sGQ, b, h, EI: par.EI }),
         izBas: izBaslik(sg, ag, durum) }, { g, mz, dos, tur, dis: H.hat.dis });
@@ -701,8 +731,21 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
     kolonKiris.set(c.ad, o);
   }
   // Kolonsuz kesişimler: aktarılan kuvvet zarfı (1,4G + 1,6Q), askı donatısı (TS 500 8.1.2 dolaylı mesnet, 8.1.6)
+  const araUcAd = new Map([...araUc.values()].map(J => [J.ad, J]));
   for (const [i, [G, qp, qn]] of r.kesF.entries()) { const ad = kesD[i][1];
-    const c = ag.kolonlar.find(x => x.ad === ad), Fd = Math.max(Math.abs(1.4 * G + 1.6 * qp), Math.abs(1.4 * G + 1.6 * qn));
+    const Fd = Math.max(Math.abs(1.4 * G + 1.6 * qp), Math.abs(1.4 * G + 1.6 * qn)), J = araUcAd.get(ad);
+    if (J) { // ara kiriş ucu: taşıyan kirişe dolaylı mesnet
+      const ks = kirisler.filter(e => (e.hat === J.hi && e.x0 - TOL <= J.s && e.x1 + TOL >= J.s) || (ag.hatlar[e.hat].ara?.tasiyan.includes(J.hi) && Math.abs(ag.hatlar[e.hat].ara.c0 - J.s) < 1e-6));
+      const As = Fd * 1000 / mz.fyd, [ara, tas] = [ks.filter(e => ag.hatlar[e.hat].ara), ks.filter(e => !ag.hatlar[e.hat].ara)];
+      kesisim.push({ aks: J.aks, ad, x: J.x, y: J.y, Fd, As, kirisler: ks.map(e => e.ad), kacik: false, ara: true });
+      for (const e of ks) {
+        e.iz.push(`${J.aks}: ${ara.map(x => x.ad).join(', ')} ara kirişi ${tas.map(x => x.ad).join(', ')} kirişine oturur (kolonsuz kesişim); aktarılan F_d = ${tr(Fd, 1)} kN → askı donatısı A_s ≥ F_d/f_yd = ${cm2(As)} cm² (TS 500 8.1.2 dolaylı mesnet, 8.1.6)`);
+        madde(e, 'Askı donatısı', `${J.aks}: ${cm2(As)} cm²`, `ara kiriş ucunda F_d/f_yd (F_d = ${tr(Fd, 1)} kN), oturan kirişin yükünü üst yüze taşır`, true, 'TS 500 8.1.2, 8.1.6', null, true);
+        sonla(e);
+      }
+      continue;
+    }
+    const c = ag.kolonlar.find(x => x.ad === ad);
     const ks = kirisler.filter(e => { const H = hatlar[e.hat]; return (H.hat.yon === 'x' ? H.hat.no === c.j : H.hat.no === c.i) && e.x0 - TOL <= (H.hat.yon === 'x' ? c.gx : c.gy) && e.x1 + TOL >= (H.hat.yon === 'x' ? c.gx : c.gy); });
     const As = Fd * 1000 / mz.fyd, t = durum.get(ad);
     kesisim.push({ aks: c.aks, ad, x: c.gx, y: c.gy, Fd, As, kirisler: ks.map(e => e.ad), kacik: !!t.kacik });

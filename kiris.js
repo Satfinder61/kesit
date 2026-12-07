@@ -172,6 +172,7 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
   const phiMin = Math.min(ust.phi, alt.phi, govdeDonati?.phi ?? Infinity);
   const sar = etriyeSec(Math.max(Ve * 1000 / (fywd * d), awsMin), Math.min(d / 4, 8 * phiMin, 150));
   Object.assign(e, metin, { Ve, ust: durum ?? cn(ust), alt: durum ?? cn(altAcik), surekliUst: metin.montaj, yuksekKiris, etrSar: aralik(sar.phi, sar.s), etrOrta: aralik(orta.phi, orta.s),
+    enine: sar.phi === orta.phi ? `φ${orta.phi}/${bicim(orta.s / 10, 1)}/${bicim(sar.s / 10, 1)}` : `${aralik(orta.phi, orta.s)} · ${aralik(sar.phi, sar.s)}`, // ideCAD: φ/orta/sarılma (cm)
     AsUst: ust.As, AsAlt: alt.As, sarilma: 2 * h,
     etrKul: Math.max(Ve * 1000 / (fywd * d), (Vo - Vc) * 1000 / (fywd * d)) / (2 * alan(ETR) / 50) }); // > 1: iki kollu φ10/50 yetmez
   // Boyut koşulları (TBDY 7.4.1.1)

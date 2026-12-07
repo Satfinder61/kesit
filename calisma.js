@@ -367,11 +367,10 @@ export const SPEC = {
   kiris: () => [['Ad', 56, 0, e => e.ad], ['Aks', 96, 0, e => e.aks], S('ℓ <small>cm</small>', 56, M(e => e.L), 1),
     GK('b <small>cm</small>', 64, e => e.b, 'kiris b'), GK('h <small>cm</small>', 64, e => e.h, 'kiris h'), S('Duvar <small>kN/m</small>', 92, e => e.duvar, 2, 'giris kiris duvar'),
     S('M<sub>d</sub> mesnet', 88, e => e.MdMesnet, 1), S('M<sub>d</sub> açıklık', 88, e => e.MdAcik, 1), S('V<sub>e</sub> <small>kN</small>', 72, e => e.Ve, 1),
-    ['Üst (mesnet hesabı)', 160, 1, e => e.ust], ['Alt (açıklık hesabı)', 160, 1, e => e.alt],
-    ...[['Orta (üst / alt)', 'orta', 144], ['Sol üst ek', 'solUstEk'], ['Sol alt ek', 'solAltEk'],
-      ['Montaj (üst sürekli)', 'montaj', 156], ['Düz (alt sürekli)', 'duz', 136], ['Pilye', 'pilye'],
-      ['Sağ üst ek', 'sagUstEk'], ['Sağ alt ek', 'sagAltEk'], ['Gövde', 'govde']].map(([ad, alan, w = 120]) => [ad, w, 0, e => e[alan] ?? 'Hesaplanmadı']),
-    ['Etriye sarılma', 104, 1, e => e.etrSar], ['Etriye orta', 96, 1, e => e.etrOrta],
+    // ideCAD sırası: ilaveler kolon yüzünde, Üst/Alt açıklık boyunca sürekli; yoksa —
+    ...[['Sol üst', 'solUstEk'], ['Sol alt', 'solAltEk'], ['Üst', 'montaj'], ['Pilye', 'pilye'], ['Alt', 'duz'], ['Sağ üst', 'sagUstEk'], ['Sağ alt', 'sagAltEk']]
+      .map(([ad, alan]) => [ad, 88, 0, e => e[alan] || '—']),
+    ['Enine <small>φ/orta/sarılma</small>', 168, 1, e => e.enine ?? '—'], ['Gövde', 112, 0, e => e.govde || '—'],
     SEHIM(120), ...ORTAK],
   perde: () => [['Ad', 48, 0, e => e.ad], ['Aks', 88, 0, e => e.aks], GK('b<sub>w</sub> <small>cm</small>', 64, e => e.bw, 'perde bw'), GK('ℓ<sub>w</sub> <small>cm</small>', 92, e => e.lw, 'perde lw', 2),
     S('ℓ<sub>u</sub> <small>cm</small>', 68, MM(e => e.lu), 1), S('N<sub>G</sub> <small>kN</small>', 80, e => e.NG, 0), S('β·N<sub>Q</sub> <small>kN</small>', 84, e => e.NQ, 0),
@@ -422,7 +421,7 @@ export const SAYFALAR = [
 ];
 // Görünen sekmeler girdiden (girdi hatasında da sekmeler yerinde kalsın)
 export const gorunur = (d, r) => SAYFALAR.filter(s => !(s.yuk && r?.katlar?.length) && (!s.goster || s.goster({ tur: d.form.dosemeTuru, perde: perdeOku(d.form.perdeler).liste.length > 0, subasman: !!d.form.subasman.trim(), katli: !!d.form.katYukseklikleri.trim() })));
-const KIRIS_NOT = 'Duvar hücresine yazılan yük (kN/m) o kirişe bütün katlarda uygulanır; boşaltılınca formdaki dış/iç duvar yükü kullanılır. Kiriş donatısı düşey yük ön hesabıdır. Orta sütunu açıklık ortasındaki sürekli üst ve alt çubukları gösterir. İlave çubuk boyları, kenetlenme ve deprem etkileri kesin hesapta belirlenir.';
+const KIRIS_NOT = 'Duvar hücresine yazılan yük (kN/m) o kirişe bütün katlarda uygulanır; boşaltılınca formdaki dış/iç duvar yükü kullanılır. Kiriş donatısı düşey yük ön hesabıdır. Yazım ideCAD gibi: Üst ve Alt açıklık boyunca sürekli çubuklar; Sol/Sağ üst ve alt, o mesnetteki ilave çubuklar; Enine φ/orta/sarılma aralığı (cm), sarılma bölgesi kolon yüzünden 2h boyunca. İlave çubuk boyları, kenetlenme ve deprem etkileri kesin hesapta belirlenir.';
 const METRAJ_NOT = `Yaklaşık metraj, bütün bina: beton ve kalıp eleman ölçülerinden (kesişen hacim bir kez), donatı hesaplanan çubukların boyundan. Bindirme, kanca ve kenetlenme toplam donatıya %${Math.round(PAY * 100)} pay olarak eklenir; radyede en sık şerit aralığı her yere yayılır. Kesin metraj uygulama projesinden çıkarılır.`;
 const metrajSatir = e => [e.beton != null && `beton ${tr(e.beton)} m³`, e.kalip != null && `kalıp ${tr(e.kalip, 1)} m²`, `donatı ${tr(e.ton)} t`].filter(Boolean).join(' · ');
 // Deprem sayfası notu: yöntem, periyot, azaltma ve taban kesmesi (iki doğrultu)

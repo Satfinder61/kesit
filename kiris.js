@@ -12,12 +12,15 @@ const TOL = 1e-9;
 const tr = (x, d = 2) => bicim(x, d); // bicim.js: biçimleyici ve sonuç önbellekte
 const yukari = (x, adim) => Math.ceil(x / adim - TOL) * adim;
 const madde = (e, ad, deger, sinir, gecti, kaynak, kullanim = null, uyari = false) => e.maddeler.push({ ad, deger, sinir, gecti, kaynak, kullanim, uyari });
+// Büyütmeyi tetiklemeyen: elle donatının kendi denetimi (kullanıcının çubukları kesiti değiştirmez; uygun değilse öyle gösterilir)
+const yeter = e => e.maddeler.every(m => m.gecti || m.uyari || m.elle);
 const sonla = e => {
   e.belirleyici = e.maddeler.filter(x => !x.uyari).reduce((a, x) => (x.kullanim ?? -1) > (a?.kullanim ?? -1) ? x : a, null);
   e.gecti = e.maddeler.every(x => x.gecti || x.uyari);
   return e;
 };
 const cn = c => `${c.n}φ${c.phi}${c.sira === 2 ? ' (2 sıra)' : ''}`;
+export const ELLE_AD = { solUst: 'Sol üst', solAlt: 'Sol alt', ust: 'Üst', alt: 'Alt', sagUst: 'Sağ üst', sagAlt: 'Sağ alt' };
 const ETR = Math.max(...CAP.etriye); // sığmada en büyük etriye çapı
 const ORTU = 25;
 const NET = 4 / 3 * 22; // TS 500 9.5.2, varsayılan en büyük agrega 22 mm
@@ -35,17 +38,39 @@ function yuzDonati(b, h, mz, moment, enAzAs = 0) {
   return tek.sigar ? tek : sec(h - 75, 2);
 }
 
-function kirisDonati(e, tSlab, mz, surekli, cikinti = false) {
+// elle: Kiriş sayfasında konum konum yazılan çubuklar ({ solUst, solAlt, ust, alt, sagUst, sagAlt: { n, phi } }, ideCAD gibi; bütün
+// katlarda). Yazılan konum otomatik çubuğun yerine geçer; denetim aynı momentlerle alan cinsinden (elleDen), sığma her kesitte konan
+// çubuklarla. ponytail: iki sıralı kesitte sığma en büyük çapla, d = h − 75 mm (otomatik seçimle aynı yaklaşım).
+function kirisDonati(e, tSlab, mz, surekli, cikinti = false, elle = null) {
   const { b, h, ln } = e;
-  const ust = yuzDonati(b, h, mz, e.MdMesnet);
-  const alt = yuzDonati(b, h, mz, e.MdAcik, ust.As / 2);
+  const oUst = yuzDonati(b, h, mz, e.MdMesnet);
+  const oAlt = yuzDonati(b, h, mz, e.MdAcik, oUst.As / 2);
+  let ust = oUst, alt = oAlt;
   const adet = (As, c) => Math.ceil(As / alan(c.phi) - TOL);
   const ustS = Math.max(2, Math.ceil(ust.n / 4), e.MdOrtaUst > TOL ? adet(ust.gerekli(e.MdOrtaUst), ust) : 0);
   const altS = Math.max(2, adet(alt.gerekli(e.MdAcik), alt));
   const ustUclar = [e.MdSolUst, e.MdSagUst].map(M => Math.max(ustS, adet(ust.gerekli(M), ust)));
   const altUclar = [e.MdSolAlt, e.MdSagAlt].map((M, i) =>
     Math.max(altS, adet(Math.max(alt.gerekli(M), ustUclar[i] * alan(ust.phi) / 2), alt)));
-  const yaz = (n, c) => n > 0 ? `${n}φ${c.phi}` : 0;
+  const A = c => c.n * alan(c.phi), yaz = (n, c) => n > 0 ? `${n}φ${c.phi}` : 0;
+  const k = { ust: { n: ustS, phi: ust.phi }, alt: { n: altS, phi: alt.phi }, solUst: { n: ustUclar[0] - ustS, phi: ust.phi }, sagUst: { n: ustUclar[1] - ustS, phi: ust.phi },
+    solAlt: { n: altUclar[0] - altS, phi: alt.phi }, sagAlt: { n: altUclar[1] - altS, phi: alt.phi }, ...elle };
+  const ustU = [A(k.ust) + A(k.solUst), A(k.ust) + A(k.sagUst)], altU = [A(k.alt) + A(k.solAlt), A(k.alt) + A(k.sagAlt)];
+  let elleDen = null;
+  if (elle) {
+    const sira = l => { // kesitteki çubuklar: 1 ya da 2 sıra sığar, 3: sığmaz
+      const c = l.filter(x => x.n > 0), n = c.reduce((t, x) => t + x.n, 0), p = Math.max(0, ...c.map(x => x.phi)), w = (m, s) => 2 * (ORTU + ETR) + s + (m - 1) * Math.max(NET, p);
+      return w(n, c.reduce((t, x) => t + x.n * x.phi, 0)) <= b + TOL ? 1 : w(Math.ceil(n / 2), Math.ceil(n / 2) * p) <= b + TOL ? 2 : 3;
+    };
+    const su = Math.max(sira([k.ust, k.solUst]), sira([k.ust, k.sagUst])), sa = Math.max(sira([k.alt, k.solAlt]), sira([k.alt, k.sagAlt]));
+    const yuz = (o, s, l, As) => { const d = s > 1 ? h - 75 : h - 50, gerekli = M => Math.max(egilmeAs(M, b, d, mz), rhoMinKiris(mz) * b * d);
+      return { ...o, n: Math.max(...l.map(x => x.n)), phi: Math.max(...l.filter(x => x.n > 0).map(x => x.phi), o.phi), sira: Math.min(s, 2), d, As, sigar: s < 3, gerekli }; };
+    ust = yuz(oUst, su, [k.ust, k.solUst, k.sagUst], Math.max(...ustU)); alt = yuz(oAlt, sa, [k.alt, k.solAlt, k.sagAlt], Math.max(...altU));
+    elleDen = [['sol mesnet üst', ustU[0], ust.gerekli(e.MdSolUst)], ['sağ mesnet üst', ustU[1], ust.gerekli(e.MdSagUst)], ['açıklık alt', A(k.alt), alt.gerekli(e.MdAcik)],
+      ['sürekli üst', A(k.ust), Math.max(0.25 * Math.max(...ustU), e.MdOrtaUst > TOL ? ust.gerekli(e.MdOrtaUst) : 0, 2 * alan(12))],
+      ['sol mesnet alt', altU[0], Math.max(alt.gerekli(e.MdSolAlt), ustU[0] / 2)], ['sağ mesnet alt', altU[1], Math.max(alt.gerekli(e.MdSagAlt), ustU[1] / 2)],
+      ['sürekli alt', A(k.alt), 2 * alan(12)]];
+  }
   const yuksekKiris = !cikinti && ln > TOL && ln * 1000 < (surekli ? 2.5 : 1.5) * h - TOL; // kısa uç çıkıntısı yüksek kiriş sayılmaz (kiris.js izgaraBul)
   const serbest = h - 2 * (ORTU + ETR) - (ust.phi + alt.phi) / 2;
   const icSinir = serbest - (ust.sira - 1) * (ust.phi + NET) - (alt.sira - 1) * (alt.phi + NET);
@@ -54,7 +79,7 @@ function kirisDonati(e, tSlab, mz, surekli, cikinti = false) {
   const durum = ln <= TOL ? 'Geçersiz açıklık' : yuksekKiris ? 'Özel hesap gerekli' : !sigar ? 'Sığmıyor' : !sinirda ? 'Kesit yetersiz' : null;
 
   const tbd = ln > TOL && h > ln * 250 + TOL, ts = h - tSlab > 600 + TOL;
-  const mesnetAs = Math.max(...ustUclar.map((n, i) => n * alan(ust.phi) + altUclar[i] * alan(alt.phi)));
+  const mesnetAs = Math.max(...ustU.map((u, i) => u + altU[i]));
   const govdeAs = Math.max(tbd ? 0.30 * mesnetAs : 0, ts ? 0.001 * b * (h - 50) : 0);
   // Eşit dağılımda, dış sıra köşe donatıları ile gövde çubukları arasında da 300 mm sınırını uygula.
   let govde = null;
@@ -63,14 +88,14 @@ function kirisDonati(e, tSlab, mz, surekli, cikinti = false) {
     if (icSinir / (n + 1) >= NET + Math.max(phi, ust.phi, alt.phi) - TOL) { govde = { n, phi }; break; }
   }
   const metin = {
-    montaj: yaz(ustS, ust), duz: yaz(altS, alt), orta: `${yaz(ustS, ust)} / ${yaz(altS, alt)}`, pilye: 0,
-    solUstEk: yaz(ustUclar[0] - ustS, ust), sagUstEk: yaz(ustUclar[1] - ustS, ust),
-    solAltEk: yaz(altUclar[0] - altS, alt), sagAltEk: yaz(altUclar[1] - altS, alt),
+    montaj: yaz(k.ust.n, k.ust), duz: yaz(k.alt.n, k.alt), orta: `${yaz(k.ust.n, k.ust)} / ${yaz(k.alt.n, k.alt)}`, pilye: 0,
+    solUstEk: yaz(k.solUst.n, k.solUst), sagUstEk: yaz(k.sagUst.n, k.sagUst),
+    solAltEk: yaz(k.solAlt.n, k.solAlt), sagAltEk: yaz(k.sagAlt.n, k.sagAlt),
     govde: govde ? `${yaz(govde.n, govde)}/yüz` : govdeAs > TOL ? 'Sığmıyor' : 0,
   };
-  if (durum) for (const k of Object.keys(metin)) metin[k] = durum;
+  if (durum && !(elle && (durum === 'Sığmıyor' || durum === 'Kesit yetersiz'))) for (const k of Object.keys(metin)) metin[k] = durum; // elle çubuklar görünür kalır
 
-  return { ust, alt, ustUclar, altS, metin, durum, yuksekKiris, sigar, tbd, ts, govdeAs, govde };
+  return { ust, alt, AsUc: ustU, altOrta: k.alt, metin, durum, yuksekKiris, sigar, tbd, ts, govdeAs, govde, elleDen };
 }
 
 // Bir doğrultuda taşıyan şeritlerin süreklilik katsayısı: sürekli kiriş mesnet tepkisi / alan payı (p·s/2), kenar başına.
@@ -171,9 +196,11 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
   // Kolonlar açıklıktan genişse ℓn ≤ 0 (sehim sınırı 0/0 = NaN ya da eksi): hesapta en az 0,1 m, ayrıca 'Net açıklık' sağlanmaz
   const ln = L - (boy[0] + boy[1]) / 2, lnH = Math.max(ln, 0.1);
   Object.assign(e, { ln, maddeler: [] });
-  const { ust, alt, ustUclar, altS, metin, durum, yuksekKiris, sigar, tbd, ts, govdeAs, govde: govdeDonati } = kirisDonati(e, tSlab, mz, c.surekli, c.cikinti);
-  const AsOrtaAlt = altS * alan(alt.phi);
-  const altAcik = { ...alt, n: altS, sira: kirisCubuk(AsOrtaAlt, b, { caplar: [alt.phi], ortu: ORTU, etriye: ETR, net: NET }).sigar ? 1 : alt.sira };
+  const elle = g.kirisDonati?.[e.aks] ?? null;
+  const { ust, alt, AsUc, altOrta, metin, durum, yuksekKiris, sigar, tbd, ts, govdeAs, govde: govdeDonati, elleDen } = kirisDonati(e, tSlab, mz, c.surekli, c.cikinti, elle);
+  const AsOrtaAlt = altOrta.n * alan(altOrta.phi);
+  const altAcik = { ...alt, ...altOrta, sira: kirisCubuk(AsOrtaAlt, b, { caplar: [altOrta.phi], ortu: ORTU, etriye: ETR, net: NET }).sigar ? 1 : alt.sira };
+  if (elle) e.elleDonati = elle;
   // Kesme: TBDY 7.4.5.1 kapasite kesmesi Ve kirişin tüm boyunda enine donatıyı belirler; orta bölgede Vc = 0,8Vcr (7.4.5.3 →
   // TS 500 8.1.4), sarılma bölgesinde Vc = 0 (güvenli yan). TS 500 8.1 düşey yük kesmesi Vd de sağlanır.
   // Konsolda serbest uçta mafsal oluşmaz: V_e = V_dy; bir ucu kirişe oturan kirişte yalnız kolon ucunun M_p'si (Denk. 7.9, yorum).
@@ -201,7 +228,14 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
   const MkU = mMax(b, ust.d, mz), MkA = mMax(b, alt.d, mz);
   madde(e, 'Mesnet momenti', e.MdMesnet, `ρ ≤ min(0,02; 0,85ρb) → M ≤ ${tr(MkU, 1)} kNm`, e.MdMesnet <= MkU, 'TBDY 7.4.2.4; TS 500 Denk. 7.4, 7.5', e.MdMesnet / MkU);
   madde(e, 'Açıklık momenti', e.MdAcik, `ρ ≤ min(0,02; 0,85ρb) → M ≤ ${tr(MkA, 1)} kNm`, e.MdAcik <= MkA, 'TBDY 7.4.2.4; TS 500 Denk. 7.4, 7.5', e.MdAcik / MkA);
+  if (elleDen && !durum) { // elle donatı: konan alan ≥ gereken, her konumda (TS 500 7.1, 7.3; TBDY 7.4.2.3 mesnet alt ≥ üstün %50'si, sürekli üst ≥ %25)
+    const kul = Math.max(...elleDen.map(([, k, g]) => g / k)), kotu = elleDen.filter(([, k, g]) => k < g - TOL);
+    madde(e, 'Elle donatı', Object.keys(elle).map(a => ELLE_AD[a]).join(', '), kotu.length ? kotu.map(([a, k, g]) => `${a} ${cm2(k)} < ${cm2(g)} cm²`).join('; ')
+      : `konan ≥ gereken alan her konumda (en zorlanan: ${elleDen.reduce((x, y) => y[2] / y[1] > x[2] / x[1] ? y : x)[0]})`, !kotu.length, 'TS 500 7.1, 7.3; TBDY 7.4.2.3', Number.isFinite(kul) ? kul : 9.99);
+    e.maddeler.at(-1).elle = true;
+  }
   madde(e, 'Donatı sığma', `${cn(ust)} / ${cn(alt)}`, `en çok iki sıra, net aralık ≥ ${cm(NET, 2)} cm`, sigar, 'TS 500 9.5.2');
+  if (elle) e.maddeler.at(-1).elle = true;
   if (yuksekKiris) madde(e, 'Yüksek kiriş', 'Özel hesap gerekli', 'Gerilme dağılımı ve kesme yüksek kiriş olarak denetlenmeli', false, 'TS 500 7.3, 8.5', 2);
   if (c.cikinti && ln > TOL && ln * 1000 < 1.5 * h - TOL) madde(e, 'Kısa çıkıntı', `ℓn = ${mcm(ln)} cm < 1,5·h`, 'kolon yüzünden kısa taşma, ucunda kiriş oturmuyor: yalnız kendi yükü; bitişik açıklığın mesnet üst donatısı uca dek uzatılıp kenetlenir (yorum)', true, 'TS 500 7.3, 9.1', null, true);
   if (govdeAs > TOL && ln > TOL && !yuksekKiris) madde(e, 'Gövde donatısı', metin.govde, `iki yüzde toplam ≥ ${cm2(govdeAs)} cm², düşey aralık ≤ 30 cm`, !!govdeDonati,
@@ -216,8 +250,8 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
   // Sehim: T (iç hat) ya da L (dış hat) kesit, TS 500 6.3.6 tabla genişliği
   const lp = c.lp * L * 1000;
   const bf = dis ? Math.min(b + 0.1 * lp, b + 6 * tSlab) : Math.min(b + 0.2 * lp, b + 12 * tSlab);
-  const ucKesit = n => kesit({ bw: b, h, bf, hf: tSlab, As: n * alan(ust.phi), d: ust.d, cekme: 'ust' }, mz.fck, mz.fctd);
-  const kes = { m: kesit({ bw: b, h, bf, hf: tSlab, As: AsOrtaAlt, d: alt.d }, mz.fck, mz.fctd), s1: ucKesit(ustUclar[0]), s2: ucKesit(ustUclar[1]) };
+  const ucKesit = As => kesit({ bw: b, h, bf, hf: tSlab, As, d: ust.d, cekme: 'ust' }, mz.fck, mz.fctd);
+  const kes = { m: kesit({ bw: b, h, bf, hf: tSlab, As: AsOrtaAlt, d: alt.d }, mz.fck, mz.fctd), s1: ucKesit(AsUc[0]), s2: ucKesit(AsUc[1]) };
   const sh = c.sehim(kes, lnH, { duvar: e.duvar > 0 || g.dosemeDuvar, fck: mz.fck, rhoP: Math.min(ust.As, alt.As) / (b * d) * 0 });
   e.sehim = sh;
   madde(e, 'Sehim', sh.deger / 10, `${sh.yazi.replace(/ ≤.*/, '')} ≤ ${cm(sh.sinir, 2)} cm`, sh.deger <= sh.sinir + TOL, `TS 500 13.2, Çizelge 13.3${sh.kaynak ?? ''}`, sh.deger / sh.sinir);
@@ -302,10 +336,10 @@ export function kirisBul(ag, g, mz, dos, kolonOlcu, { perde = new Set(), hEk = n
         r = hatTasarla(ag, par, hi, g, mz, dos, kolonOlcu, rb = b, rh = h);
         if (bS != null && hS != null) break;
         // Net açıklık yoksa veya yüksek kiriş hesabı gerekiyorsa kesiti büyütmek çözmez.
-        if (r.kirisler.every(e => e.gecti || !boyutlanabilir(e))) break;
+        if (r.kirisler.every(e => yeter(e) || !boyutlanabilir(e))) break;
         // Yalnız etriye yetmiyor ve büyütme gereksinimi azaltmıyorsa dur: V_e'nin kapasite terimi (TBDY Denk. 7.9) kesitle büyür,
         // iki kollu etriye kesit büyütmekle çözülmez (sınırsız büyüme); üç adımda iyileşmezse en iyi kesitte kalınır.
-        if (r.kirisler.every(e => !boyutlanabilir(e) || e.maddeler.every(m => m.gecti || m.uyari || m.ad === 'Etriye'))) {
+        if (r.kirisler.every(e => !boyutlanabilir(e) || e.maddeler.every(m => m.gecti || m.uyari || m.elle || m.ad === 'Etriye'))) {
           const kul = Math.max(...r.kirisler.filter(boyutlanabilir).map(e => e.etrKul));
           if (!enIyi || kul < enIyi.kul - TOL) { enIyi = { r, kul, b, h }; bos = 0; }
           else if (++bos >= 3) {
@@ -674,8 +708,8 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
       if (par.kilit) continue;
       const ks = r.kirisler.filter(e => e.par === par.no), { bS, hS } = par;
       if (!ks.length || (bS != null && hS != null)) { par.kilit = true; continue; }
-      if (ks.every(e => e.gecti || !boyutlanabilir(e))) { par.enIyi = null; par.bos = 0; continue; }
-      if (ks.every(e => !boyutlanabilir(e) || e.maddeler.every(m => m.gecti || m.uyari || m.ad === 'Etriye'))) {
+      if (ks.every(e => yeter(e) || !boyutlanabilir(e))) { par.enIyi = null; par.bos = 0; continue; }
+      if (ks.every(e => !boyutlanabilir(e) || e.maddeler.every(m => m.gecti || m.uyari || m.elle || m.ad === 'Etriye'))) {
         const kul = Math.max(...ks.filter(boyutlanabilir).map(e => e.etrKul));
         if (!par.enIyi || kul < par.enIyi.kul - TOL) { par.enIyi = { kul, b: par.b, h: par.h }; par.bos = 0; }
         else if (++par.bos >= 3) {

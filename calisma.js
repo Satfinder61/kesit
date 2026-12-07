@@ -7,6 +7,7 @@ import { xlsxYap, indir } from './xlsx.js';
 import { metrajli, PAY } from './metraj.js';
 import { kolonDuzenOku, kolonDuzenYaz, kolonDuzenKirp } from './kolonduzen.js';
 import { kirisDuzenOku, kirisDuzenYaz, kirisDuzenKirp } from './kirisduzen.js';
+import { ELLE_AD } from './kiris.js';
 
 // Ekranda bütün ölçüler cm; motor kesitleri mm, plan boylarını m ile alır. Form metinleri cm (kayıtta birim: 'cm'), girdiOku çevirir.
 const CM_M = ['ax', 'ay', 'Df', 'tasma'], CM_MM = ['H', 'katYukseklikleri', 'disAralik', 'disGen', 'perdeKal', 'subasmanH', 'subasmanBw'];
@@ -42,7 +43,7 @@ export const VARSAYILAN = { ax: '400 500 400', ay: '500 450', kat: '5', H: '300'
 export const ALANLAR = Object.keys(VARSAYILAN);
 export const liste = v => v.trim() ? v.trim().split(/[\s;/]+/).map(sayiOku) : [];
 export const yeniDurum = () => ({ form: { ...VARSAYILAN }, duvar: true, tutulu: false, ozel: {}, ozelNx: liste(VARSAYILAN.ax).length,
-  kirisOzel: {}, kirisDuvar: {}, perdeOzel: {}, perdeBoyOzel: {}, dosemeOzel: null, radyeOzel: {} });
+  kirisOzel: {}, kirisDuvar: {}, kirisDonati: {}, perdeOzel: {}, perdeBoyOzel: {}, dosemeOzel: null, radyeOzel: {} });
 // Seçim alanları [değer, yazı]; eski kayıtlar (konut, atolye, depo) aynı anahtarla açılır
 const BGRUP = { konut: 'β a) konut, büro', atolye: 'β b) atölye, mağaza' };
 const DUVAR_SEC = [['elle', 'Elle (kN/m)'], ...Object.entries(DUVAR).map(([a, d]) => [a, `${d.ad} · ${tr(d.q)} kN/m²`])];
@@ -60,6 +61,9 @@ export const kullanimNot = F => { const k = KULLANIM[F.kullanim]; if (!k) return
 // Elle değer sınırları (girdiDenetle ile aynı); hücreye yazılan değer aralık dışındaysa saklanmaz
 const SINIR = { kolon: { b: [100, 10000], h: [100, 10000] }, kiris: { b: [150, 3000], h: [200, 5000] }, doseme: { h: [60, 1500], t: [40, 300] },
   perde: { bw: [150, 1500], lw: PERDE_BOY_SINIR }, radye: { h: [200, 3000], a: [0, 10] } };
+// Elle kiriş donatısı (Kiriş sayfası, ideCAD gibi): konum başına "3φ16", ilave yoksa 0; kiriş yazısıyla bütün katlarda
+const ELLE_CAP = [10, 12, 14, 16, 18, 20, 22, 24, 25, 26, 28, 30, 32], CUBUK_SINIR = 30;
+export const DONATI_ALAN = { solUst: 'solUstEk', solAlt: 'solAltEk', ust: 'montaj', alt: 'duz', sagUst: 'sagUstEk', sagAlt: 'sagAltEk' };
 const DUVAR_SINIR = [0, 50], ACIKLIK = /^([A-Z]|\d{1,2})(\+\d+(,\d)?)? \/ ([A-Z]|\d{1,2})–([A-Z]|\d{1,2})$/; // kirişe elle duvar yükü (kN/m); anahtar: açıklığın aks yazısı
 const sec = (o, s) => { const t = Object.fromEntries(Object.entries(s).filter(([x, [a, b]]) => o?.[x] != null && +o[x] >= a && +o[x] <= b).map(([x]) => [x, +o[x]]));
   return Object.keys(t).length ? t : null; };
@@ -79,6 +83,10 @@ export function durumYukle(depo = globalThis.localStorage, temizle = true) {
   if (k?.ozelNx === d.ozelNx) for (const [ad, o] of Object.entries(nesne(k.ozel))) { const t = sec(o, SINIR.kolon); if (/^S\d+$/.test(ad) && t) d.ozel[ad] = t; }
   for (const [a, o] of Object.entries(nesne(k?.kirisOzel))) { const t = sec(o, SINIR.kiris); if (/^([A-Z]|\d{1,2})(\+\d+(,\d)?)?$/.test(a) && t) d.kirisOzel[a] = t; }
   for (const [a, v] of Object.entries(nesne(k?.kirisDuvar))) if (ACIKLIK.test(a) && typeof v === 'number' && v >= DUVAR_SINIR[0] && v <= DUVAR_SINIR[1]) d.kirisDuvar[a] = v;
+  for (const [a, o] of Object.entries(nesne(k?.kirisDonati))) { // kiriş yazısı → konum → { n, phi }
+    const t = Object.fromEntries(Object.entries(nesne(o)).filter(([p, c]) => p in ELLE_AD && Number.isInteger(c?.n) && c.n >= 0 && c.n <= CUBUK_SINIR && ELLE_CAP.includes(c.phi)).map(([p, c]) => [p, { n: c.n, phi: c.phi }]));
+    if (a.length <= 40 && Object.keys(t).length) d.kirisDonati[a] = t;
+  }
   for (const [a, v] of Object.entries(nesne(k?.perdeOzel))) { const t = sec({ bw: v }, SINIR.perde); if (a.length <= 20 && t) d.perdeOzel[a] = t.bw; }
   for (const [a, v] of Object.entries(nesne(k?.perdeBoyOzel))) { const t = sec({ lw: v }, SINIR.perde); if (a.length <= 20 && t) d.perdeBoyOzel[a] = t.lw; }
   const dz = k?.dosemeOzel, dt = sec(dz, SINIR.doseme);
@@ -96,7 +104,7 @@ function eskiBirim(F, okunan) {
   if (!r.hata.length && Object.keys(r.duzen).length) F.kolonDuzen = kolonDuzenYaz(r.duzen);
 }
 export const durumMetni = d => JSON.stringify({ birim: 'cm', form: d.form, duvar: d.duvar, tutulu: d.tutulu, ozel: d.ozel, ozelNx: d.ozelNx,
-  kirisOzel: d.kirisOzel, kirisDuvar: d.kirisDuvar, perdeOzel: d.perdeOzel, perdeBoyOzel: d.perdeBoyOzel, dosemeOzel: d.dosemeOzel, radyeOzel: d.radyeOzel });
+  kirisOzel: d.kirisOzel, kirisDuvar: d.kirisDuvar, kirisDonati: d.kirisDonati, perdeOzel: d.perdeOzel, perdeBoyOzel: d.perdeBoyOzel, dosemeOzel: d.dosemeOzel, radyeOzel: d.radyeOzel });
 // Yalnız içerik değişince yazar; tarayıcı kaydında 'kesit-kayit' olayı projeler.js'e "aktif proje değişti" der (eşitleme).
 export function durumKaydet(d, depo = globalThis.localStorage) {
   try { const s = durumMetni(d); if (depo.getItem(ANAHTAR) === s) return;
@@ -116,7 +124,7 @@ export function girdiOku(d) {
     subasman: F.subasman, subasmanH: mm('subasmanH'), subasmanBw: mm('subasmanBw'), kolonDuzen: F.kolonDuzen, kirisDuzen: F.dosemeTuru === 'kirissiz' ? '' : F.kirisDuzen }; // kirişsizde yok sayılır, türe dönülünce geri gelir
   g.kolonOzel = g.ax.length === d.ozelNx ? d.ozel : {};
   if (d.dosemeOzel?.tur === F.dosemeTuru) { const { tur, ...o } = d.dosemeOzel; g.dosemeOzel = o; }
-  return Object.assign(g, { kirisOzel: d.kirisOzel, kirisDuvar: d.kirisDuvar, perdeOzel: d.perdeOzel, perdeBoyOzel: d.perdeBoyOzel, radyeOzel: d.radyeOzel });
+  return Object.assign(g, { kirisOzel: d.kirisOzel, kirisDuvar: d.kirisDuvar, kirisDonati: d.kirisDonati, perdeOzel: d.perdeOzel, perdeBoyOzel: d.perdeBoyOzel, radyeOzel: d.radyeOzel });
 }
 export function hesap(d) {
   const g = girdiOku(d), hata = girdiDenetle(g);
@@ -263,6 +271,16 @@ export function yerlesimKaydir(d, kaymalar) {
 // kolon: bir kenar girilince öbürü o anki değerle sabitlenir (elle boyutlanan kolon araçça büyütülmez); kiriş: aks hattı boyunca,
 // yalnız yazılan boyut; döşeme: kat döşemesinin tamamı; perde: perdenin yazımı ("A/1–2"); radye: tek.
 export function ozelDegistir(d, r, tip, ad, k, metin) {
+  if (tip === 'kiris' && k in DONATI_ALAN) { // elle donatı: boş = otomatik
+    const e = r.kirisler.find(x => x.ad === ad), t = String(metin).trim(), o = { ...d.kirisDonati[e.aks] };
+    const m = /^(\d{1,2})\s*[φΦøØfFxX*]\s*(\d{2})$/.exec(t), sifir = /^(0|—|-)$/.test(t);
+    if (!t) delete o[k];
+    else if (sifir) o[k] = { n: 0, phi: 12 };
+    else if (m && +m[1] <= CUBUK_SINIR && ELLE_CAP.includes(+m[2])) o[k] = { n: +m[1], phi: +m[2] };
+    else return `${ad} ${ELLE_AD[k]}: çubuk sayısı ve çapını yaz (ör. 3φ16 ya da 3x16; ilave yoksa 0). Çap ${ELLE_CAP.join(', ')} mm`;
+    if (Object.keys(o).length) d.kirisDonati[e.aks] = o; else delete d.kirisDonati[e.aks];
+    return null;
+  }
   const dv = k === 'duvar', bos = !String(metin).trim(), c = k === 'a' ? 100 : dv ? 1 : 0.1, x = sayiOku(metin), v = k === 'a' ? x / 100 : dv ? x : Number((x * 10).toFixed(6)),
     [a, b] = dv ? DUVAR_SINIR : SINIR[tip][k]; // hücre cm, durum mm (taşma m); duvar kN/m
   if (!bos && !(v >= a - 1e-9 && v <= b + 1e-9)) return `${ad} ${{ bw: 'b_w', lw: 'uzunluğu', a: 'taşma', duvar: 'duvar yükü' }[k] ?? k}: ${tr(a * c)}–${tr(b * c)} ${dv ? 'kN/m' : 'cm'} arası bir değer gir`;
@@ -397,8 +415,8 @@ export const SPEC = {
     GK('b <small>cm</small>', 64, e => e.b, 'kiris b'), GK('h <small>cm</small>', 64, e => e.h, 'kiris h'), S('Duvar <small>kN/m</small>', 92, e => e.duvar, 2, 'giris kiris duvar'),
     S('M<sub>d</sub> mesnet', 88, e => e.MdMesnet, 1), S('M<sub>d</sub> açıklık', 88, e => e.MdAcik, 1), S('V<sub>e</sub> <small>kN</small>', 72, e => e.Ve, 1),
     // ideCAD sırası: ilaveler kolon yüzünde, Üst/Alt açıklık boyunca sürekli; yoksa —
-    ...[['Sol üst', 'solUstEk'], ['Sol alt', 'solAltEk'], ['Üst', 'montaj'], ['Pilye', 'pilye'], ['Alt', 'duz'], ['Sağ üst', 'sagUstEk'], ['Sağ alt', 'sagAltEk']]
-      .map(([ad, alan]) => [ad, 88, 0, e => e[alan] || '—']),
+    ...[['Sol üst', 'solUstEk', 'solUst'], ['Sol alt', 'solAltEk', 'solAlt'], ['Üst', 'montaj', 'ust'], ['Pilye', 'pilye'], ['Alt', 'duz', 'alt'], ['Sağ üst', 'sagUstEk', 'sagUst'], ['Sağ alt', 'sagAltEk', 'sagAlt']]
+      .map(([ad, alan, k]) => [ad, 88, 0, e => e[alan] || '—', k && `giris kiris ${k}`, e => e[alan] || '—']),
     ['Enine <small>φ/orta/sarılma</small>', 168, 1, e => e.enine ?? '—'], ['Gövde', 112, 0, e => e.govde || '—'],
     SEHIM(120), ...ORTAK],
   perde: () => [['Ad', 48, 0, e => e.ad], ['Aks', 88, 0, e => e.aks], GK('b<sub>w</sub> <small>cm</small>', 64, e => e.bw, 'perde bw'), GK('ℓ<sub>w</sub> <small>cm</small>', 92, e => e.lw, 'perde lw', 2),
@@ -450,7 +468,7 @@ export const SAYFALAR = [
 ];
 // Görünen sekmeler girdiden (girdi hatasında da sekmeler yerinde kalsın)
 export const gorunur = (d, r) => SAYFALAR.filter(s => !(s.yuk && r?.katlar?.length) && (!s.goster || s.goster({ tur: d.form.dosemeTuru, perde: perdeOku(d.form.perdeler).liste.length > 0, subasman: !!d.form.subasman.trim(), katli: !!d.form.katYukseklikleri.trim() })));
-const KIRIS_NOT = 'Duvar hücresine yazılan yük (kN/m) o kirişe bütün katlarda uygulanır; boşaltılınca formdaki dış/iç duvar yükü kullanılır. Kiriş donatısı düşey yük ön hesabıdır. Yazım ideCAD gibi: Üst ve Alt açıklık boyunca sürekli çubuklar; Sol/Sağ üst ve alt, o mesnetteki ilave çubuklar; Enine φ/orta/sarılma aralığı (cm), sarılma bölgesi kolon yüzünden 2h boyunca. İlave çubuk boyları, kenetlenme ve deprem etkileri kesin hesapta belirlenir.';
+const KIRIS_NOT = 'Duvar hücresine yazılan yük (kN/m) o kirişe bütün katlarda uygulanır; boşaltılınca formdaki dış/iç duvar yükü kullanılır. Kiriş donatısı düşey yük ön hesabıdır. Yazım ideCAD gibi: Üst ve Alt açıklık boyunca sürekli çubuklar; Sol/Sağ üst ve alt, o mesnetteki ilave çubuklar; Enine φ/orta/sarılma aralığı (cm), sarılma bölgesi kolon yüzünden 2h boyunca. Donatı hücresine çubuk yazılabilir (3φ16 ya da 3x16; ilave yoksa 0): o konumdaki otomatik çubuğun yerine geçer, bütün katlarda; konan alan gerekenden azsa Elle donatı koşulu sağlanmaz, kesit bu yüzden büyütülmez. Boşaltılınca otomatik. İlave çubuk boyları, kenetlenme ve deprem etkileri kesin hesapta belirlenir.';
 const METRAJ_NOT = `Yaklaşık metraj, bütün bina: beton ve kalıp eleman ölçülerinden (kesişen hacim bir kez), donatı hesaplanan çubukların boyundan. Bindirme, kanca ve kenetlenme toplam donatıya %${Math.round(PAY * 100)} pay olarak eklenir; radyede en sık şerit aralığı her yere yayılır. Kesin metraj uygulama projesinden çıkarılır.`;
 const metrajSatir = e => [e.beton != null && `beton ${tr(e.beton)} m³`, e.kalip != null && `kalıp ${tr(e.kalip, 1)} m²`, `donatı ${tr(e.ton)} t`].filter(Boolean).join(' · ');
 // Deprem sayfası notu: yöntem, periyot, azaltma ve taban kesmesi (iki doğrultu)
@@ -474,11 +492,18 @@ export function katGorunumu(r, secili) {
     perdeler: kat.perdeler ?? [], seritler: kat.seritler ?? [], zimbD: kat.zimbD ?? [], h: kat.h ?? kat.dosemeler[0]?.h };
 }
 
+// Elle donatı hücresi (metin): çubuklar ya da —; elle yazıldıysa turuncu
+function donatiHucre(k, e, baski) {
+  const yaz = String(e[DONATI_ALAN[k]] || '—'), elle = e.elleDonati?.[k] != null;
+  if (baski) return `<td>${yaz}${elle ? ' (elle)' : ''}</td>`;
+  return `<td class="hucre-gir"><input size="1" data-tip="kiris" data-ad="${e.ad}" data-k="${k}" value="${yaz}"${elle ? ' class="ozel"' : ''} spellcheck="false" autocomplete="off" aria-label="${e.ad} ${ELLE_AD[k]} donatısı"></td>`;
+}
 // Düzenlenebilir hücre: hesaba giren değeri gösterir; elle değer uygulandıysa turuncu (kolonda durumla karşılaştırılır: aks sayısı yazılırken uygulanmaz)
 const girisDeger = (tip, k, e) => tip === 'radye' && !RADYE(e) ? undefined : e[k];
 const elleMi = (tip, k, e, d) => tip === 'kolon' ? d.ozel[e.ad]?.[k] != null && d.ozel[e.ad][k] === e[k] : !!e.ozel?.[k];
 function hucre([, , sayi, dg, sinif = ''], e, d, baski, salt = false) {
   const [tip, t2, k] = sinif.split(' ');
+  if (tip === 'giris' && t2 === 'kiris' && k in DONATI_ALAN) return donatiHucre(k, e, baski);
   const cls = [sayi && 'sayi', tip === 'ayrac' && 'sinir-sol'].filter(Boolean).join(' ');
   const v = tip === 'giris' ? girisDeger(t2, k, e) : undefined;
   if (v != null && (!salt || (t2 === 'perde' && k === 'lw') || k === 'duvar')) { // katlı görünümde yalnız bütün katlara uygulanan değerler
@@ -794,6 +819,7 @@ export function excelSayfalar(d, r = hesap(d).sonuc, { liste: kl } = {}) {
   if (dz?.t != null && disMi(d.form)) E('Döşeme tabla t', C(dz.t), 'cm', 'Döşeme sayfası');
   for (const [a, o] of Object.entries(d.kirisOzel)) for (const x of ['b', 'h']) if (o[x] != null) E(`${a} aksı kirişleri ${x}`, C(o[x]), 'cm', 'Kiriş sayfası; aks boyunca');
   for (const [a, v] of Object.entries(d.kirisDuvar)) E(`${a} kirişi duvar yükü`, v, 'kN/m', 'Kiriş sayfası; bütün katlar');
+  for (const [a, o] of Object.entries(d.kirisDonati)) E(`${a} kirişi donatısı`, Object.entries(o).map(([p, c]) => `${ELLE_AD[p]} ${c.n ? `${c.n}φ${c.phi}` : 0}`).join(', '), '', 'Kiriş sayfası; bütün katlar');
   for (const [a, o] of Object.entries(girdiOku(d).kolonOzel)) for (const x of ['b', 'h']) if (o[x] != null) E(`${a} kolonu ${x}`, C(o[x]), 'cm', 'Kolon sayfası');
   for (const [a, v] of Object.entries(d.perdeOzel)) E(`${a} perdesi b_w`, C(v), 'cm', 'Perde sayfası');
   for (const [a, v] of Object.entries(d.perdeBoyOzel)) E(`${a} perdesi ℓw`, C(v), 'cm', 'Perde sayfası; tüm katlar');

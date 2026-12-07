@@ -104,4 +104,16 @@ const r2 = zincirHesap({ ...G0, kirisDuzen: '2+250 / A–B' });
   assert.equal(d.form.kirisDuzen, 'B / 2–3 kaldırıldı; 3+250 / A–B'); assert.deepEqual(d.kirisDuvar, { '3+250 / A–B': 5 });
   kirisDuzenDegistir(d, z => { delete z.sil['B / 2–3']; }); assert.equal(d.form.kirisDuzen, '3+250 / A–B'); }
 
+// Elle kiriş donatısı (ideCAD gibi konum konum): yetmezse uygun değil ama kesit büyümez; yeterse sağlanır; kayda yazılır, boşaltılınca otomatik
+{ const { yeniDurum, hesap, ozelDegistir, durumMetni, durumYukle } = await import('./calisma.js'), d = yeniDurum(), r0 = hesap(d).sonuc;
+  const k0 = r0.kirisler.find(e => e.aks === 'A / 2–3'), deg = (k, v) => ozelDegistir(d, hesap(d).sonuc, 'kiris', k0.ad, k, v);
+  assert.match(deg('alt', '3φ15'), /çubuk sayısı/); assert.equal(deg('alt', '2x12'), null); assert.deepEqual(d.kirisDonati, { 'A / 2–3': { alt: { n: 2, phi: 12 } } });
+  let e = hesap(d).sonuc.kirisler.find(x => x.aks === 'A / 2–3');
+  assert.ok(!e.gecti && e.h === k0.h && e.b === k0.b && e.duz === '2φ12' && e.maddeler.some(m => m.ad === 'Elle donatı' && !m.gecti && /açıklık alt/.test(m.sinir)));
+  deg('alt', '4φ16'); deg('solAlt', '0'); e = hesap(d).sonuc.kirisler.find(x => x.aks === 'A / 2–3');
+  assert.ok(e.gecti && e.duz === '4φ16' && e.solAltEk === 0 && e.elleDonati.solAlt.n === 0, e.maddeler.filter(m => !m.gecti).map(m => m.ad).join());
+  const depo = { v: '', getItem() { return this.v; }, setItem(_, v) { this.v = v; } }; depo.v = durumMetni(d);
+  assert.deepEqual(durumYukle(depo).kirisDonati, d.kirisDonati);
+  deg('alt', ''); deg('solAlt', ''); assert.deepEqual(d.kirisDonati, {}); }
+
 console.log('kiris-duzen: tüm kontroller geçti');

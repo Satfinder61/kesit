@@ -492,6 +492,12 @@ export function katGorunumu(r, secili) {
     perdeler: kat.perdeler ?? [], seritler: kat.seritler ?? [], zimbD: kat.zimbD ?? [], h: kat.h ?? kat.dosemeler[0]?.h };
 }
 
+// Planda kalmayan kirişin (kolon ya da kiriş düzeni değişince adı değişen) elle donatısı düşer; yalnız geçerli, güncel sonuçla çağrılır
+export function donatiTemizle(d, r) {
+  const var_ = new Set([...(r.katlar ?? [r]).flatMap(k => k.kirisler ?? []), ...(r.kirisler ?? [])].map(e => e.aks));
+  const sil = Object.keys(d.kirisDonati).filter(a => !var_.has(a)); for (const a of sil) delete d.kirisDonati[a];
+  return sil.length > 0;
+}
 // Elle donatı hücresi (metin): çubuklar ya da —; elle yazıldıysa turuncu
 function donatiHucre(k, e, baski) {
   const yaz = String(e[DONATI_ALAN[k]] || '—'), elle = e.elleDonati?.[k] != null;
@@ -637,6 +643,7 @@ export function kitapKur(el, { yenile, secildi = () => {}, katDegisti = () => {}
     else if (zorla || !isci.iste(g, anahtar)) { isci.birak(); k.tumSonuc = metrajli(zincirHesap(g), g); k.anahtar = anahtar; }
     k.hesapta = anahtar !== k.anahtar; // işçi hesaplıyor: önceki sonuç görünür
     if (!k.hesapta) yazilan.clear();
+    if (!k.hesapta && k.tumSonuc && donatiTemizle(k.d, k.tumSonuc)) k.anahtar = JSON.stringify(girdiOku(k.d)); // sonuç değişmez
     const katlar = k.tumSonuc?.katlar ?? []; if (katlar.length && !katlar.some(x => x.kat === k.kat)) k.kat = katlar[0].kat;
     k.sonuc = katGorunumu(k.tumSonuc, k.kat); katAlan.hidden = !katlar.length;
     boySifirla.hidden = !k.hata.perdeBoyOzel;

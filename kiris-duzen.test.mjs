@@ -114,6 +114,8 @@ const r2 = zincirHesap({ ...G0, kirisDuzen: '2+250 / A–B' });
   assert.ok(e.gecti && e.duz === '4φ16' && e.solAltEk === 0 && e.elleDonati.solAlt.n === 0, e.maddeler.filter(m => !m.gecti).map(m => m.ad).join());
   const depo = { v: '', getItem() { return this.v; }, setItem(_, v) { this.v = v; } }; depo.v = durumMetni(d);
   assert.deepEqual(durumYukle(depo).kirisDonati, d.kirisDonati);
-  deg('alt', ''); deg('solAlt', ''); assert.deepEqual(d.kirisDonati, {}); }
+  deg('alt', ''); deg('solAlt', ''); assert.deepEqual(d.kirisDonati, {});
+  const { donatiTemizle } = await import('./calisma.js'); d.kirisDonati = { 'A / 2–3': { alt: { n: 4, phi: 16 } }, 'B / 9–10': { alt: { n: 4, phi: 16 } } };
+  assert.ok(donatiTemizle(d, hesap(d).sonuc) && Object.keys(d.kirisDonati).join() === 'A / 2–3' && !donatiTemizle(d, hesap(d).sonuc)); }
 
 console.log('kiris-duzen: tüm kontroller geçti');

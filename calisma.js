@@ -453,7 +453,7 @@ export const SPEC = {
     GK('b <small>cm</small>', 64, e => e.b, 'kiris b'), GK('h <small>cm</small>', 64, e => e.h, 'kiris h'), S('Duvar <small>kN/m</small>', 92, e => e.duvar, 2, 'giris kiris duvar'),
     S('M<sub>d</sub> mesnet', 88, e => e.MdMesnet, 1), S('M<sub>d</sub> açıklık', 88, e => e.MdAcik, 1), S('V<sub>e</sub> <small>kN</small>', 72, e => e.Ve, 1),
     // ideCAD sırası: ilaveler kolon yüzünde, Üst/Alt açıklık boyunca sürekli; yoksa —
-    ...[['Sol üst', 'solUstEk', 'solUst'], ['Sol alt', 'solAltEk', 'solAlt'], ['Üst', 'montaj', 'ust'], ['Pilye', 'pilye'], ['Alt', 'duz', 'alt'], ['Sağ üst', 'sagUstEk', 'sagUst'], ['Sağ alt', 'sagAltEk', 'sagAlt']]
+    ...[['Sol üst', 'solUstEk', 'solUst'], ['Sol alt', 'solAltEk', 'solAlt'], ['Üst', 'montaj', 'ust'], ['Alt', 'duz', 'alt'], ['Sağ üst', 'sagUstEk', 'sagUst'], ['Sağ alt', 'sagAltEk', 'sagAlt']]
       .map(([ad, alan, k]) => [ad, 88, 0, e => e[alan] || '—', k && `giris kiris ${k}`, e => e[alan] || '—']),
     ['Enine <small>φ/orta/sarılma</small>', 168, 1, e => e.enine ?? '—', 'giris kiris enine'], ['Gövde', 112, 0, e => e.govde || '—'],
     SEHIM(120), ...ORTAK],

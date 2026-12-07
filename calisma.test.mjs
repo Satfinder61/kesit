@@ -175,12 +175,12 @@ assert.ok(sat('Kullanım (TS 498 Çizelge 7)')[2].startsWith('Konut') && sat('S<
 assert.deepEqual(gi.filter(x => x[0] === 'Elle verilen boyutlar').map(x => [x[1], x[2]]), [['Döşeme h', 15], ['S5 kolonu b', 45], ['S5 kolonu h', S5h / 10], ['Radye h', 70], ['Radye taşması', 125]]);
 for (const x of s.slice(1, 6)) assert.ok(x.sutunlar.every(c => c.baslik && !/[<>]/.test(c.baslik)) && x.satirlar.every(r => r.length === x.sutunlar.length), x.ad);
 const ki = s[2], kc = b => ki.sutunlar.findIndex(c => c.baslik === b), K1 = ki.satirlar[0], e1 = r3.kirisler[0];
-const detay = [['Sol üst', 'solUstEk'], ['Sol alt', 'solAltEk'], ['Üst', 'montaj'], ['Pilye', 'pilye'], ['Alt', 'duz'], ['Sağ üst', 'sagUstEk'], ['Sağ alt', 'sagAltEk'], ['Gövde', 'govde']];
+const detay = [['Sol üst', 'solUstEk'], ['Sol alt', 'solAltEk'], ['Üst', 'montaj'], ['Alt', 'duz'], ['Sağ üst', 'sagUstEk'], ['Sağ alt', 'sagAltEk'], ['Gövde', 'govde']];
 const ornek = Object.fromEntries(detay.map(([, alan], i) => [alan, alan === 'solUstEk' ? 0 : `${i + 1}φ12`]));
 const kd = excelSayfalar(d2, { ...r3, kirisler: [{ ...e1, ...ornek }] })[2];
 assert.ok(detay.every(([ad, alan]) => kc(ad) >= 0 && kd.satirlar[0][kc(ad)] === (ornek[alan] || '—') && K1[kc(ad)] === (e1[alan] || '—')));
 // ideCAD sırası ve enine yazımı: φ/orta/sarılma (cm), etrOrta ve etrSar ile aynı çubuk
-assert.deepEqual(detay.map(([ad]) => kc(ad)), [...detay.keys()].map(i => kc('Sol üst') + i + (i === 7)));
+assert.deepEqual(detay.map(([ad]) => kc(ad)), [...detay.keys()].map(i => kc('Sol üst') + i + (i === 6)));
 const [, fO, sO] = e1.etrOrta.match(/^φ(\d+)\/(.+)$/), [, fS, sS] = e1.etrSar.match(/^φ(\d+)\/(.+)$/);
 assert.ok(fO === fS && K1[kc('Enine (φ/orta/sarılma)')] === `φ${fO}/${sO}/${sS}` && e1.enine === K1[kc('Enine (φ/orta/sarılma)')], e1.enine);
 assert.ok(['Orta (üst / alt)', 'Montaj (üst sürekli)', 'Etriye sarılma'].every(b => kc(b) < 0));

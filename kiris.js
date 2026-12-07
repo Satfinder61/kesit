@@ -88,7 +88,7 @@ function kirisDonati(e, tSlab, mz, surekli, cikinti = false, elle = null) {
     if (icSinir / (n + 1) >= NET + Math.max(phi, ust.phi, alt.phi) - TOL) { govde = { n, phi }; break; }
   }
   const metin = {
-    montaj: yaz(k.ust.n, k.ust), duz: yaz(k.alt.n, k.alt), orta: `${yaz(k.ust.n, k.ust)} / ${yaz(k.alt.n, k.alt)}`, pilye: 0,
+    montaj: yaz(k.ust.n, k.ust), duz: yaz(k.alt.n, k.alt), orta: `${yaz(k.ust.n, k.ust)} / ${yaz(k.alt.n, k.alt)}`,
     solUstEk: yaz(k.solUst.n, k.solUst), sagUstEk: yaz(k.sagUst.n, k.sagUst),
     solAltEk: yaz(k.solAlt.n, k.solAlt), sagAltEk: yaz(k.sagAlt.n, k.sagAlt),
     govde: govde ? `${yaz(govde.n, govde)}/yüz` : govdeAs > TOL ? 'Sığmıyor' : 0,

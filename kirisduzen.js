@@ -50,6 +50,8 @@ export function kirisDuzenOku(metin) {
   }
   return { duzen, hata };
 }
+// Ara kirişin kanonik yazısı ({ yon, no, t (m), k } → "2+150 / A–B")
+export const araAd = o => o.yon === 'y' ? `${o.no + 1}+${mcm(o.t)} / ${harf(o.k)}–${harf(o.k + 1)}` : `${harf(o.no)}+${mcm(o.t)} / ${o.k + 1}–${o.k + 2}`;
 const sirala = (a, b) => a.localeCompare(b, 'tr', { numeric: true });
 export const kirisDuzenYaz = d => [...Object.keys(d.sil ?? {}).sort(sirala).map(a => `${a} kaldırıldı`), ...Object.keys(d.ara ?? {}).sort(sirala)].join('; ');
 export const kirisDuzenBos = d => !Object.keys(d?.sil ?? {}).length && !Object.keys(d?.ara ?? {}).length;

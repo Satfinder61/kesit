@@ -1,10 +1,11 @@
 // Döşemeden temele sayfası: girdi → zincirHesap → kat planı, Excel tarzı sayfalar, ayrıntı.
 // Proje durumu, sayfalar (Girdiler dahil), hücre düzenleme ve Excel'e aktarma calisma.js'te (tablo.html de kullanır).
 import { perdeOku, perdeAciklik, perdeBirlestir, perdeYaz } from './perde.js';
-import { tr, simge, HARF, TUR_AD, ALANLAR, ANAHTAR, SECENEK, SAYFALAR, kitapKur, sekmeOk, girdiYaz, kullanimNot, tabloHtml, girdiOzet, durumYukle, excelIndir, aksKaymaSiniri, yerlesimKaydir, kolonDuzenDegistir, girdiOku } from './calisma.js';
+import { tr, simge, HARF, TUR_AD, ALANLAR, ANAHTAR, SECENEK, SAYFALAR, kitapKur, sekmeOk, girdiYaz, kullanimNot, tabloHtml, girdiOzet, durumYukle, excelIndir, aksKaymaSiniri, yerlesimKaydir, kolonDuzenDegistir, kirisDuzenDegistir, girdiOku } from './calisma.js';
 import { projeAdi } from './projeler.js';
 import { kolonDuzenOku, kolonKaymaSiniri, uzunAciklikYazi } from './kolonduzen.js';
 import { girdiDenetle } from './zincir.js';
+import { aciklikOku, araAd } from './kirisduzen.js';
 
 const $ = s => document.querySelector(s);
 const f = $('#f');
@@ -23,7 +24,7 @@ const formaYaz = (keys = [...ALANLAR, 'duvar', 'tutulu']) => { for (const k of k
   if (k === 'duvar') f.dosemeDuvar.checked = K.d.duvar; else if (k === 'tutulu') f.yanalTutulu.checked = K.d.tutulu;
   else if (f[k] && f[k].value !== K.d.form[k]) f[k].value = K.d.form[k]; } };
 
-let adim = 'doseme', perdeMod = false, yerlesimMod = false, subasmanMod = false;
+let adim = 'doseme', perdeMod = false, yerlesimMod = false, subasmanMod = false, kirisMod = false;
 const yerlesim = $('#yerlesim'), yerlesimDugme = $('#yerlesim-dugme'), yerlesimEleman = $('#yerlesim-eleman');
 const kaydirma = { ax: $('#yerlesim-x'), ay: $('#yerlesim-y') };
 const tek = $('#tek-kolon'), kolonD = { dx: $('#kolon-dx'), dy: $('#kolon-dy') };
@@ -67,6 +68,9 @@ function adimCiz() {
   $('#plan-baslik').textContent = PLAN_BASLIK[adim];
   const pd = $('#perde-dugme'); pd.hidden = !['kiris', 'kolon'].includes(adim);
   if (pd.hidden) { perdeMod = false; yerlesimMod = false; }
+  const kd = $('#kiris-duzen-dugme'); kd.hidden = adim !== 'kiris';
+  if (kd.hidden) kirisMod = false;
+  kd.setAttribute('aria-pressed', kirisMod);
   yerlesimDugme.hidden = pd.hidden;
   yerlesimDugme.setAttribute('aria-expanded', yerlesimMod);
   pd.setAttribute('aria-pressed', perdeMod);
@@ -76,8 +80,8 @@ function adimCiz() {
   sb.disabled = !K.sonuc && !subasmanMod;
   sb.setAttribute('aria-pressed', subasmanMod);
   const ipucu = $('#perde-mod-ipucu');
-  ipucu.hidden = !perdeMod && !subasmanMod;
-  ipucu.textContent = 'Açıklığa tıkla · Esc bitir';
+  ipucu.hidden = !perdeMod && !subasmanMod && !kirisMod;
+  ipucu.textContent = kirisMod ? 'Kirişe tıkla: kaldır · kesikli kirişe tıkla: geri koy · gözde sürükle: ara kiriş çiz · ara kirişi sürükle: taşı · Esc bitir' : 'Açıklığa tıkla · Esc bitir';
 }
 const baslikYaz = (plan = gorunum !== '3b') => { $('#plan-baslik').textContent = plan ? `${K.sonuc?.aktifKat && adim !== 'temel' ? `${K.sonuc.aktifKat}. kat · ` : ''}${PLAN_BASLIK[adim]}` : '3B görünüm · bütün bina'; }; // baskıda hep plan
 const ciz = () => { baslikYaz(); K.sekmeCiz(); yerlesimCiz(); planCiz(); K.sayfaCiz(); K.durumCiz(); K.secimCiz(); };
@@ -113,7 +117,7 @@ async function gorunumSec(g) {
   gorunum = g; $('.plan').dataset.gorunum = g; b3Kap.hidden = g !== '3b';
   for (const b of document.querySelectorAll('.gorunum [data-gorunum]')) b.setAttribute('aria-pressed', b.dataset.gorunum === g);
   if (g === '3b') {
-    if (yerlesimMod) yerlesimKipi(false); if (perdeMod) perdeKipi(false); if (subasmanMod) subasmanKipi(false);
+    if (yerlesimMod) yerlesimKipi(false); if (perdeMod) perdeKipi(false); if (subasmanMod) subasmanKipi(false); if (kirisMod) kirisKipi(false);
     b3 ??= await (b3Kur ??= b3Yukle().then(m => { // modül yüklenirken yeniden 3B'ye geçilirse ikinci kez kurulmasın
       const sunum = Object.assign(document.createElement('a'), { className: 'b3-dugme', href: 'bina.html', target: '_blank', rel: 'noopener', textContent: 'Sunumda aç ↗' });
       return m.kur(b3Kap, { secildi: b3Secildi, ekDugmeler: [sunum] });
@@ -152,6 +156,7 @@ function planCiz() {
   const svg = $('#plan'), sonuc = K.sonuc;
   svg.dataset.adim = adim;
   svg.toggleAttribute('data-perde', perdeMod || subasmanMod);
+  svg.toggleAttribute('data-kiris', kirisMod);
   $('#lejant-subasman').hidden = adim !== 'temel' || !sonuc?.subasmanlar?.length;
   $('#lejant-sil').hidden = !sonuc?.duzen?.sil.length;
   $('#lejant-kesisim').hidden = adim === 'temel' || !sonuc?.duzen?.kesisim.length;
@@ -165,6 +170,7 @@ function planCiz() {
   const ox = 72 + as, oy = 50 + as;
   svg.setAttribute('viewBox', `0 0 ${((W + 2 * pay) * s + 178).toFixed(1)} ${((Hh + 2 * pay) * s + 116).toFixed(1)}`);
   const X = x => ox + x * s, Y = y => oy + (Hh - y) * s, mm = (v, en = 3) => Math.max(en, v / 1000 * s);
+  planOlcek = { ox, oy, s, Hh };
   const r = (cx, cy, w, h) => `x="${(cx - w / 2).toFixed(1)}" y="${(cy - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"`;
   const durum = (e, sayfalar) => e && sayfalar.includes(K.sayfaAd) && !e.gecti ? ' degil' : '';
   let h = '';
@@ -211,9 +217,15 @@ function planCiz() {
     if (egik) { // uçları gerçek yerinde, kiriş genişliğinde dörtgen
       const [ax, ay, bx, by] = [X(k.p0[0]), Y(k.p0[1]), X(k.p1[0]), Y(k.p1[1])], l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l * bw / 2, ny = (bx - ax) / l * bw / 2;
       h += `<polygon class="kiris${k.konsol ? ' konsol' : ''}${durum(k, ['kiris'])}" data-ad="${k.ad}" points="${[[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]].map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}">${baslik || `<title>${k.ad} · ${k.aks} · kaydırılan kolona yönlendirildi</title>`}</polygon>`;
-    } else h += `<rect class="kiris${k.konsol ? ' konsol' : ''}${durum(k, ['kiris'])}" data-ad="${k.ad}" ${r(cx, cy, w, hh)}>${baslik}</rect>`;
+    } else h += `<rect class="kiris${k.konsol ? ' konsol' : ''}${hat.ara ? ' ara' : ''}${durum(k, ['kiris'])}" data-ad="${k.ad}" ${r(cx, cy, w, hh)}>${baslik}</rect>`;
     if (adim === 'kiris') h += hat.yon === 'x' ? `<text class="alt-etiket" x="${cx}" y="${cy - bw / 2 - 4}" text-anchor="middle">${k.ad} ${cm(k.b)}×${cm(k.h)}</text>`
       : `<text class="alt-etiket" x="${cx + bw / 2 + 10}" y="${cy}" text-anchor="middle" transform="rotate(-90 ${cx + bw / 2 + 10} ${cy})">${k.ad} ${cm(k.b)}×${cm(k.h)}</text>`;
+  }
+  // Kaldırılan kirişler (kiriş düzeni): kesikli boş dikdörtgen; Kiriş ekle/kaldır kipinde tıklanınca geri konur
+  if (adim !== 'temel') for (const a of ag.kirisDuzen?.sil ?? []) {
+    const o = aciklikOku(a), bw = mm(250), [cx, cy, w, hh] = o.yon === 'x' ? [(X(ag.xs[o.k]) + X(ag.xs[o.k + 1])) / 2, Y(ag.ys[o.no]), (ag.xs[o.k + 1] - ag.xs[o.k]) * s, bw]
+      : [X(ag.xs[o.no]), (Y(ag.ys[o.k]) + Y(ag.ys[o.k + 1])) / 2, bw, (ag.ys[o.k + 1] - ag.ys[o.k]) * s];
+    h += `<rect class="kiris-sil" data-kd-sil="${a}" ${r(cx, cy, w, hh)}><title>${a}: kiriş kaldırıldı (bütün katlarda)</title></rect>`;
   }
   // Perdeler: aks boyunca gerçek toplam uzunlukta taralı dikdörtgen; Perde satırına (P), temelde radye perde satırına (RP) bağlanır
   h += '<defs>' + ['tarama', 'tarama-k'].map(id => `<pattern id="${id}" class="tarama${id.endsWith('k') ? ' k' : ''}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5"/><line x1="0" y1="0" x2="0" y2="5"/></pattern>`).join('') + '</defs>';
@@ -404,7 +416,7 @@ $('#kolon-sil').addEventListener('click', () => kolonUygula({ sil: true }));
 $('#kolon-geri').addEventListener('click', () => kolonUygula(null));
 function yerlesimKipi(on) {
   yerlesimMod = on;
-  if (on) { perdeMod = false; yerlesimImza = ''; }
+  if (on) { perdeMod = false; kirisMod = false; yerlesimImza = ''; }
   adimCiz(); yerlesimCiz(); planCiz(); planSecim();
   (on ? yerlesimEleman : yerlesimDugme).focus({ preventScroll: true });
 }
@@ -457,7 +469,66 @@ function perdeDegistir(liste_, alan = 'perdeler') {
     if (ek) sayfaSec('subasman', ek.ad);
   });
 }
-const perdeKipi = on => { perdeMod = on; if (on) yerlesimMod = false; adimCiz(); yerlesimCiz(); planCiz(); K.secimCiz(); };
+const perdeKipi = on => { perdeMod = on; if (on) { yerlesimMod = false; kirisMod = false; } adimCiz(); yerlesimCiz(); planCiz(); K.secimCiz(); };
+const kirisKipi = on => { kirisMod = on; if (on) { perdeMod = false; yerlesimMod = false; } adimCiz(); yerlesimCiz(); planCiz(); K.secimCiz(); };
+$('#kiris-duzen-dugme').addEventListener('click', () => kirisKipi(!kirisMod));
+// ── Kiriş ekle/kaldır kipi (kiriş düzeni, calisma.js kirisDuzenDegistir; denetim kirisduzen.js). Ara kiriş konumu 5 cm'ye yuvarlanır,
+// göz kenarından en az 10 cm içeride.
+let planOlcek = null, kdSurukle = null;
+const planNokta = e => { const svg = $('#plan'), p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()), o = planOlcek;
+  return { x: (p.x - o.ox) / o.s, y: o.Hh - (p.y - o.oy) / o.s, cx: e.clientX, cy: e.clientY }; };
+async function kirisUygula(f, mesaj, tasi = null) {
+  K.bekleyeni();
+  const { hata, degisen } = kirisDuzenDegistir(K.d, f, tasi), ip = $('#perde-mod-ipucu');
+  if (hata) { ip.textContent = hata; $('#durum-sol').textContent = hata; planCiz(); return; }
+  if (!degisen.size) { planCiz(); return; }
+  K.simdi(); await K.hazir(); ip.textContent = `${mesaj} · Esc bitir`;
+}
+// Sürüklenen ara kirişin yeri: { yon, no, k, t } (t göz içinde, 5 cm'ye yuvarlanmış); gözü çok darsa null
+function araYeri(yon, no, k, t) {
+  const { xs, ys } = K.sonuc.ag, P = yon === 'y' ? xs : ys, w = P[no + 1] - P[no];
+  return w < 0.2 + 1e-9 ? null : { yon, no, k, t: Math.min(w - 0.1, Math.max(0.1, Math.round(t * 20) / 20)) };
+}
+function kirisBas(e) {
+  const r = K.sonuc; if (!r || e.button > 0) return;
+  const sil = e.target.closest('[data-kd-sil]');
+  if (sil) { e.preventDefault(); return kirisUygula(z => { delete z.sil[sil.dataset.kdSil]; }, `${sil.dataset.kdSil} kirişi geri kondu`); }
+  const n = planNokta(e), el = e.target.closest('.kiris[data-ad]');
+  e.preventDefault();
+  if (el) {
+    const k = r.kirisler.find(x => x.ad === el.dataset.ad), hat = r.ag.hatlar[k.hat];
+    if (hat.ara) { kdSurukle = { tur: 'tasi', ad: hat.kirisler[0].aks, o: hat.ara, bas: n }; return; }
+    const ler = []; for (let i = k.k; i <= (k.k1 ?? k.k); i++) ler.push(hat.kirisler[i].aks);
+    return kirisUygula(z => { for (const a of ler) z.sil[a] = true; }, `${ler.join(', ')} kirişi kaldırıldı`);
+  }
+  const { xs, ys } = r.ag, ara = (P, v) => P.findIndex((p, q) => q < P.length - 1 && v >= p && v <= P[q + 1]), i = ara(xs, n.x), j = ara(ys, n.y);
+  if (i >= 0 && j >= 0) kdSurukle = { tur: 'ciz', i, j, bas: n };
+}
+function kirisSonuc(d, e) { // sürüklemenin vardığı ara kiriş (yoksa null: kısa hareket tıklama sayılır)
+  const n = planNokta(e); if (Math.hypot(n.cx - d.bas.cx, n.cy - d.bas.cy) < 6) return null;
+  if (d.tur === 'tasi') return araYeri(d.o.yon, d.o.no, d.o.k, d.o.t + (d.o.yon === 'y' ? n.x - d.bas.x : n.y - d.bas.y));
+  return Math.abs(n.y - d.bas.y) > Math.abs(n.x - d.bas.x) ? araYeri('y', d.i, d.j, d.bas.x - K.sonuc.ag.xs[d.i]) : araYeri('x', d.j, d.i, d.bas.y - K.sonuc.ag.ys[d.j]);
+}
+addEventListener('pointermove', e => {
+  if (!kdSurukle) return;
+  const svg = $('#plan'), o = kirisSonuc(kdSurukle, e), { xs, ys } = K.sonuc.ag, { ox, oy, s, Hh } = planOlcek;
+  let l = svg.querySelector('.kd-onizleme'); if (!l) { l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('class', 'kd-onizleme'); svg.append(l); }
+  l.toggleAttribute('hidden', !o); if (!o) return;
+  const X = x => ox + x * s, Y = y => oy + (Hh - y) * s, c = (o.yon === 'y' ? xs : ys)[o.no] + o.t;
+  const [x1, y1, x2, y2] = o.yon === 'y' ? [X(c), Y(ys[o.k]), X(c), Y(ys[o.k + 1])] : [X(xs[o.k]), Y(c), X(xs[o.k + 1]), Y(c)];
+  Object.entries({ x1, y1, x2, y2 }).forEach(([a, v]) => l.setAttribute(a, v.toFixed(1)));
+  $('#perde-mod-ipucu').textContent = `${araAd(o)} · bırak: ${kdSurukle.tur === 'tasi' ? 'taşı' : 'ekle'}`;
+});
+addEventListener('pointerup', e => {
+  const d = kdSurukle; if (!d) return; kdSurukle = null;
+  const o = kirisSonuc(d, e); $('#plan .kd-onizleme')?.remove();
+  if (d.tur === 'tasi' && !o) return kirisUygula(z => { delete z.ara[d.ad]; }, `${d.ad} ara kirişi kaldırıldı`);
+  if (!o) return;
+  const a = araAd(o);
+  if (d.tur === 'tasi') return a === d.ad ? planCiz() : kirisUygula(z => { delete z.ara[d.ad]; z.ara[a] = o; }, `${d.ad} → ${a} taşındı`, [d.ad, a]);
+  kirisUygula(z => { z.ara[a] = o; }, `${a} ara kirişi eklendi`);
+});
+addEventListener('pointercancel', () => { kdSurukle = null; $('#plan .kd-onizleme')?.remove(); });
 const subasmanKipi = on => { subasmanMod = on; adimCiz(); planCiz(); K.secimCiz(); };
 $('#perde-dugme').addEventListener('click', () => perdeKipi(!perdeMod));
 $('#subasman-dugme').addEventListener('click', () => subasmanKipi(!subasmanMod));
@@ -466,6 +537,7 @@ addEventListener('keydown', e => {
   if (yerlesimMod) yerlesimKipi(false);
   else if (perdeMod) perdeKipi(false);
   else if (subasmanMod) subasmanKipi(false);
+  else if (kirisMod) { kdSurukle = null; kirisKipi(false); }
 });
 const adimListe = $('.adimlar'), sekmeListe = $('.sekmeler-alt');
 adimListe.addEventListener('click', e => { const b = e.target.closest('[data-adim]'); if (b) adimSec(b.dataset.adim); });
@@ -479,6 +551,7 @@ sekmeListe.addEventListener('click', async e => {
 sekmeOk(sekmeListe, '[data-sayfa]', b => b.dataset.sayfa, sayfaSec, () => K.sayfaAd);
 // Seçim pointerdown'da: bir kolon hücresinin change olayı yeniden çizmeden önce tıklanan eleman seçilmiş olur.
 $('#plan').addEventListener('pointerdown', e => {
+  if (kirisMod) return kirisBas(e);
   const bay = e.target.closest('[data-bay]');
   if (bay) { e.preventDefault(); const [yon, no, k] = bay.dataset.bay.split(':'); return perdeDegistir([{ yon, no: +no, k: +k }], subasmanMod ? 'subasman' : 'perdeler'); }
   const el = e.target.closest('[data-ad]'); if (!el) return;

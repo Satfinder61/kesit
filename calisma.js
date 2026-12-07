@@ -113,7 +113,7 @@ export function girdiOku(d) {
     gKaplama: n('g'), q: n('q'), katHareketli: katYukseklikleri.length && katQ.length ? katQ : undefined, kullanim: F.kullanim, duvarDisTur: F.duvarDisTur, duvarDis: n('duvarDis'), duvarIcTur: F.duvarIcTur, duvarIc: n('duvarIc'),
     sds: n('sds'), sd1: n('sd1'), kDeprem: n('kDeprem'), zemin: n('zemin'), Df: m('Df'), tasma: m('tasma'), yanalTutulu: d.tutulu || undefined,
     perdeler: F.perdeler, perdeKal: F.perdeKal.trim() ? mm('perdeKal') : undefined,
-    subasman: F.subasman, subasmanH: mm('subasmanH'), subasmanBw: mm('subasmanBw'), kolonDuzen: F.kolonDuzen, kirisDuzen: F.kirisDuzen };
+    subasman: F.subasman, subasmanH: mm('subasmanH'), subasmanBw: mm('subasmanBw'), kolonDuzen: F.kolonDuzen, kirisDuzen: F.dosemeTuru === 'kirissiz' ? '' : F.kirisDuzen }; // kirişsizde yok sayılır, türe dönülünce geri gelir
   g.kolonOzel = g.ax.length === d.ozelNx ? d.ozel : {};
   if (d.dosemeOzel?.tur === F.dosemeTuru) { const { tur, ...o } = d.dosemeOzel; g.dosemeOzel = o; }
   return Object.assign(g, { kirisOzel: d.kirisOzel, kirisDuvar: d.kirisDuvar, perdeOzel: d.perdeOzel, perdeBoyOzel: d.perdeBoyOzel, radyeOzel: d.radyeOzel });
@@ -179,6 +179,23 @@ export function kolonDuzenDegistir(d, aks, deger) {
   if (h.kolonDuzen) return { hata: h.kolonDuzen.replace(/^Kolon düzeni: /, '') };
   if (metin === d.form.kolonDuzen) return { degisen: new Set() };
   d.form.kolonDuzen = metin; return { degisen: new Set(['kolonDuzen']) };
+}
+// Plandan kiriş düzeni: f(düzen) değiştirir; deneme durumunda denetlenir, hata varsa uygulanmaz. tasi: [eski, yeni] ara kiriş
+// yazısı (taşınan ara kirişin elle duvar yükü ve kesiti yeni yazıya geçer).
+export function kirisDuzenDegistir(d, f, tasi = null) {
+  const r = kirisDuzenOku(d.form.kirisDuzen);
+  if (r.hata.length) return { hata: 'Önce Girdiler sayfasındaki kiriş düzeni yazım hatasını düzelt.' };
+  const yeni = { sil: { ...r.duzen.sil }, ara: { ...r.duzen.ara } }; f(yeni);
+  const metin = kirisDuzenYaz(yeni), h = girdiDenetle(girdiOku({ ...d, form: { ...d.form, kirisDuzen: metin } }));
+  const hata = h.kirisDuzen ?? h.kolonDuzen; // kaldırılan açıklık kolon düzenindeki kiriş dizisini de keser
+  if (hata) return { hata: hata.replace(/^(Kiriş|Kolon) düzeni: /, '') };
+  if (metin === d.form.kirisDuzen) return { degisen: new Set() };
+  if (tasi) {
+    const [a, b] = tasi, [ka, kb] = tasi.map(x => x.split(' / ')[0]);
+    if (a in d.kirisDuvar) d.kirisDuvar[b] = d.kirisDuvar[a]; // eskisi kullanılmıyorsa ozelTemizle düşürür
+    if (ka in d.kirisOzel) d.kirisOzel[kb] ??= d.kirisOzel[ka];
+  }
+  d.form.kirisDuzen = metin; ozelTemizle(d); return { degisen: new Set(['kirisDuzen']) };
 }
 // Bir girdiyi yaz (form alanı ya da Girdiler hücresi). kesin: değişiklik bitti (change); aks/perde/tür temizliği o zaman yapılır.
 // Dönüş: kendisi dışında değişen alanlar ('ozel': elle değerler düştü) — sayfa onları da yeniden yazar, hemen hesaplar.

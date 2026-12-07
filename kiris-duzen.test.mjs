@@ -94,4 +94,14 @@ const r2 = zincirHesap({ ...G0, kirisDuzen: '2+250 / A–B' });
   assert.ok(girdiYaz(d, 'ax', '400 500').has('kirisDuzen') && d.form.kirisDuzen === 'B / 2–3 kaldırıldı');
   assert.ok(!('3+150 / A–B' in d.kirisDuvar) && !('3+150' in d.kirisOzel)); }
 
+// Plandan düzenleme: kaldır/geri koy, ara kiriş ekle/taşı (elle duvar yükü yeni yazıya geçer), hatalıysa uygulanmaz
+{ const { yeniDurum, kirisDuzenDegistir } = await import('./calisma.js'), { araAd } = await import('./kirisduzen.js'), d = yeniDurum();
+  assert.equal(araAd({ yon: 'y', no: 2, t: 1.5, k: 0 }), '3+150 / A–B'); assert.equal(araAd({ yon: 'x', no: 1, t: 0.125, k: 1 }), 'B+12,5 / 2–3');
+  assert.match(kirisDuzenDegistir(d, z => { z.sil['A / 1–2'] = true; }).hata, /dış aks/); assert.equal(d.form.kirisDuzen, '');
+  kirisDuzenDegistir(d, z => { z.sil['B / 2–3'] = true; z.ara['3+150 / A–B'] = { yon: 'y', no: 2, t: 1.5, k: 0 }; });
+  d.kirisDuvar['3+150 / A–B'] = 5;
+  assert.ok(kirisDuzenDegistir(d, z => { delete z.ara['3+150 / A–B']; z.ara['3+250 / A–B'] = { yon: 'y', no: 2, t: 2.5, k: 0 }; }, ['3+150 / A–B', '3+250 / A–B']).degisen.has('kirisDuzen'));
+  assert.equal(d.form.kirisDuzen, 'B / 2–3 kaldırıldı; 3+250 / A–B'); assert.deepEqual(d.kirisDuvar, { '3+250 / A–B': 5 });
+  kirisDuzenDegistir(d, z => { delete z.sil['B / 2–3']; }); assert.equal(d.form.kirisDuzen, '3+250 / A–B'); }
+
 console.log('kiris-duzen: tüm kontroller geçti');

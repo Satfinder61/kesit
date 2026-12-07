@@ -4,7 +4,7 @@ import { depremCoz, katIstem } from './deprem.js';
 import { dosemeBul, GAMMA_BA } from './doseme.js';
 import { kirisBul } from './kiris.js';
 import { kontrol, kolonOner, beta } from './kurallar.js';
-import { boyunaDonati, etriye, kirisMr, katNarinlik, kolonYazim, KOLON_YAZIM, elleMadde } from './kolon.js';
+import { boyunaDonati, etriye, kirisMr, katNarinlik, kolonYazim, KOLON_YAZIM, elleMadde, elleBoyuna } from './kolon.js';
 import { alan, kolonYuzMax } from './donati.js';
 import { radyeBul } from './radye.js';
 import { perdeOku, perdeDisari, perdeAg, perdeDugumOlcu, perdeKismiDenetle, perdeTasarla, perdeYaz, duraylilikKatli } from './perde.js';
@@ -178,7 +178,7 @@ export function katliHesap(g, mz) {
       const M = ['x', 'y'].map(yon => Math.max(k < n - 1 ? moment(k, c, yon) : 0, k > 0 ? moment(k - 1, c, yon) : 0));
       const Gust = Math.max(0, G2 - b * h * H[k] / 1e9 * GAMMA_BA);
       const strongest = m => m > 0 ? { Mr: m, dugum: [[0.9 * G2, 0.9 * G2], [0.9 * Gust, 0.9 * Gust]] } : null;
-      const bd0 = boyunaDonati(b, h, Nd2, mz, strongest(M[0]), strongest(M[1]), nar[0].beta ?? Infinity, nar[1].beta ?? Infinity, istem, elle?.boyuna), bd = bd0?.cubuk ? bd0 : null;
+      const bd0 = boyunaDonati(b, h, Nd2, mz, strongest(M[0]), strongest(M[1]), nar[0].beta ?? Infinity, nar[1].beta ?? Infinity, istem, elleBoyuna(elle)), bd = bd0?.cubuk ? bd0 : null;
       // ponytail: eksenel kuvvetten bağımsız moment üst sınırı kullanılır; daha az etriye için gerçek N-M zarfı gerekir.
       const kesme = () => {
         if (kirissiz || !bd || H[k] <= beamH) return null;
@@ -218,7 +218,8 @@ export function katliHesap(g, mz) {
         brl.every(x => x.Ve <= x.Vmax + 1e-9), 'TBDY 7.5.1–7.5.2, Denk. 7.11–7.13', belirleyen.Ve / belirleyen.Vmax);
       if (belirleyen && et && !et.nGerek) {
         const kus = brl.every(x => x.kus), oran = kus ? 0.4 : 0.6, limit = kus ? 150 : 100;
-        e.sBirlesim = Math.floor(Math.min(limit, et.sSar / oran) / 10) * 10; e.etrBirlesim = aralik(et.phi, e.sBirlesim);
+        et.birlesim = { s: Math.min(limit, et.sSar / oran), oran, sLim: limit }; // elle birleşim aralığı (et.sBir) bu sınırla denetlenir (elleMadde)
+        e.sBirlesim = et.sBir ?? Math.floor(et.birlesim.s / 10) * 10; e.etrBirlesim = aralik(et.phi, e.sBirlesim);
         madde(e, 'Birleşim etriyesi', e.etrBirlesim, `sarılma etriyesinin ≥ %${oran * 100}'ı, aynı kollarla; s ≤ ${cm(limit)} cm`, true, 'TBDY 7.5.2.3');
       }
       if (kes) {

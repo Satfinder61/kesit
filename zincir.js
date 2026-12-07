@@ -5,7 +5,7 @@ import { BETON, kontrol, kolonOner, beta, Q_MIN, KULLANIM, DUVAR, duvarYuku } fr
 import { parcaToplam, parcaAnkastre, parcaSiddet, kenarParcasi, surekliKiris, desenler, zarf, agKur } from './mekanik.js';
 import { dosemeBul, kirissizDoseme, panoYuk, TUR_ADI, GAMMA_BA, oz, DIS_GEN_MIN, kolonPay } from './doseme.js';
 import { kirisBul } from './kiris.js';
-import { boyunaDonati, etriye, kirisMr, kolonVe, narinlik, kolonYazim, KOLON_YAZIM, elleMadde } from './kolon.js';
+import { boyunaDonati, etriye, kirisMr, kolonVe, narinlik, kolonYazim, KOLON_YAZIM, elleMadde, elleBoyuna } from './kolon.js';
 import { CAP, alan, kolonYuzMax } from './donati.js';
 import { radyeBul } from './radye.js';
 import { subasmanGirdi } from './subasman.js';
@@ -226,7 +226,7 @@ export function zincirHesap(g) {
       // Narinlik (TS 500 7.6): X doğrultusunda eğilmede genişlik h, derinlik b; β e_min momentini büyütür (Denk. 7.26)
       const nar = ['x', 'y'].map(yon => narinlik({ bw: yon === 'x' ? h : b, hd: yon === 'x' ? b : h, ln: lnC, H: g.H, n,
         kirisR: cevre.rijit?.(c, yon) ?? 0, Nd, Ngd: 1.4 * G, fck, tutulu: tut(yon), kat: katNar?.[yon] }));
-      const bd0 = boyunaDonati(b, h, Nd, mz, muafX ? null : { Mr: kirisX, dugum }, muafY ? null : { Mr: kirisY, dugum }, nar[0].beta ?? Infinity, nar[1].beta ?? Infinity, istem, elle?.boyuna); // null: burkulma → donatı yetmez
+      const bd0 = boyunaDonati(b, h, Nd, mz, muafX ? null : { Mr: kirisX, dugum }, muafY ? null : { Mr: kirisY, dugum }, nar[0].beta ?? Infinity, nar[1].beta ?? Infinity, istem, elleBoyuna(elle)); // null: burkulma → donatı yetmez
       const bd = bd0?.cubuk ? bd0 : null, sigmazEnAz = !!bd0?.sigmaz && bd0.enAz;
       // Kapasite kesmesi (TBDY 7.3.7), yalnız kirişli çerçevede; yüzdeki çubuklarla (ara çubuk eklenince yeniden)
       const kesme = () => bd && cevre.kirisAt ? ['x', 'y'].map(yon => kolonVe(yon === 'x' ? h : b, yon === 'x' ? b : h,
@@ -276,7 +276,8 @@ export function zincirHesap(g) {
           brl.yonlar.every(x => x.Ve <= x.Vmax + TOL), 'TBDY 7.5.1–7.5.2, Denk. 7.11–7.13', y.Ve / y.Vmax);
         if (et) { // TBDY 7.5.2.3: birleşimde alttaki kolonun sarılma etriyesinin ≥ %40 (kuşatılmış) / %60'ı; φ ≥ 8, s ≤ 150 / 100
           const [oran, sLim] = brl.kus ? [0.4, 150] : [0.6, 100];
-          e.sBirlesim = Math.floor(Math.min(sLim, et.sSar / oran) / 10) * 10; e.etrBirlesim = aralik(et.phi, e.sBirlesim);
+          et.birlesim = { s: Math.min(sLim, et.sSar / oran), oran, sLim }; // elle birleşim aralığı (et.sBir) bu sınırla denetlenir (elleMadde)
+          e.sBirlesim = et.sBir ?? Math.floor(et.birlesim.s / 10) * 10; e.etrBirlesim = aralik(et.phi, e.sBirlesim);
           madde(e, 'Birleşim etriyesi', e.etrBirlesim, `sarılma etriyesinin ≥ %${oran * 100}'ı, aynı kollarla; φ ≥ 8, s ≤ ${cm(sLim)} cm`, true, `TBDY 7.5.2.3(${brl.kus ? 'a' : 'b'})`);
         }
       }

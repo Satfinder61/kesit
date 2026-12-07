@@ -1,18 +1,24 @@
-// Kiriş düzeni: aks kirişini kaldırma ve göz içine ara kiriş (bütün katlarda). Girdi g.kirisDuzen metni (Girdiler sayfası, cm):
+// Kiriş düzeni: aks kirişini kaldırma, göz içine ara kiriş, döşeme boşluğu ve merdiven. Girdi g.kirisDuzen metni (Girdiler sayfası, cm):
 // "B / 2–3 kaldırıldı; 2+150 / A–B; B+120 / 2–3".
 //  · B / 2–3 kaldırıldı: B aksının 2–3 açıklığında kiriş yok; iki yanındaki döşemeler tek döşeme olur.
 //  · 2+150 / A–B: 2 aksının 150 cm sağında, A–B gözünde Y doğrultusunda ara kiriş; B+120 / 2–3: B aksının 120 cm üstünde, 2–3 gözünde
 //    X doğrultusunda. Ara kirişin iki ucu gözün kirişlerine oturur (kolonsuz kesişim, ızgara çözümü), döşemeyi ikiye böler.
 //  · 1–2 / A–B boşluk: o döşeme yok (asansör, şaft boşluğu); yazı Döşeme sayfasındaki aks yazısı (bölünen döşemede 3–3+150 / A–B).
 //  · 1–2 / A–B merdiven: döşeme yerine merdiven; döşeme tasarlanmaz, merdiven yükü kirişlere gelir (kiris.js dosemedenKenar).
+//  · Kat öneki (katlı hesap): "2. kat: B / 2–3 kaldırıldı", "1–3. kat: 1–2 / A–B merdiven" yalnız o katlarda; öneksiz öğe bütün katlarda.
+//    Katın düzeni = öneksiz öğeler + o katı kapsayan önekli öğeler; aynı açıklık ya da döşemede önekli öğe öneksizi ezer. Yalnız önekle:
+//    "2. kat: B / 2–3 var" (kiriş o katta kalır), "2. kat: 2+150 / A–B kaldırıldı" (ara kiriş o katta yok), "2. kat: 1–2 / A–B döşeme".
+//    Nesnede duzen.kat = { 2: { sil, ara, bos } } (kat başına, aralık açılmış; false: o katta yok). Yazımda ardışık katlar birleşir.
 // ponytail: birleşen döşeme tek sıra ya da tek sütun göz (iç düğümde kirişsiz kolon kalmaz); ara kiriş tek gözde, bir gözde tek
-// doğrultuda; dış aks kirişi kaldırılmaz (döşeme kenarı boşta kalır). Katlara göre farklı düzen kapsam dışı.
+// doğrultuda; dış aks kirişi kaldırılmaz (döşeme kenarı boşta kalır). Kolon düzeni bütün katlarda aynı (kolonduzen.js).
 import { mcm } from './bicim.js';
 
 const TOL = 1e-9, harf = j => String.fromCharCode(65 + j);
-const AKS = '([A-Z]|\\d{1,2})', SIL = new RegExp(`^${AKS}\\s*/\\s*${AKS}\\s*–\\s*${AKS}\\s+(kald[ıi]r[ıi]ld[ıi]|kald[ıi]r|sil|silindi|yok)$`, 'i'),
-  ARA = new RegExp(`^${AKS}\\s*\\+\\s*(\\d+(?:[.,]\\d)?)\\s*(?:cm)?\\s*/\\s*${AKS}\\s*–\\s*${AKS}$`, 'i'),
-  UC = `${AKS}(?:\\s*\\+\\s*(\\d+(?:[.,]\\d)?))?`, BOS = new RegExp(`^${UC}\\s*–\\s*${UC}\\s*/\\s*${UC}\\s*–\\s*${UC}\\s+(bo[şs]luk|merdiven)$`, 'i');
+const KALDIR = 'kald[ıi]r[ıi]ld[ıi]|kald[ıi]r|sil|silindi|yok';
+const AKS = '([A-Z]|\\d{1,2})', SIL = new RegExp(`^${AKS}\\s*/\\s*${AKS}\\s*–\\s*${AKS}\\s+(${KALDIR}|var)$`, 'i'),
+  ARA = new RegExp(`^${AKS}\\s*\\+\\s*(\\d+(?:[.,]\\d)?)\\s*(?:cm)?\\s*/\\s*${AKS}\\s*–\\s*${AKS}(?:\\s+(${KALDIR}))?$`, 'i'),
+  UC = `${AKS}(?:\\s*\\+\\s*(\\d+(?:[.,]\\d)?))?`, BOS = new RegExp(`^${UC}\\s*–\\s*${UC}\\s*/\\s*${UC}\\s*–\\s*${UC}\\s+(bo[şs]luk|merdiven|d[öo][şs]eme)$`, 'i'),
+  KAT = /^(\d{1,2})(?:\s*–\s*(\d{1,2}))?\s*\.\s*kat\s*:\s*(.+)$/i;
 const sayiMi = s => /^\d+$/.test(s), no = s => sayiMi(s) ? +s - 1 : s.toLocaleUpperCase('en').charCodeAt(0) - 65; // aks adı → sıra
 const ad = (s, yon) => yon === 'sayi' ? String(s + 1) : harf(s);
 
@@ -24,70 +30,124 @@ export function aciklikOku(a) {
   return { yon: x ? 'x' : 'y', no: no(h), k: no(p) };
 }
 
-// ── Metin ↔ nesne. Dönen duzen: { sil: { 'B / 2–3': true }, ara: { '2+150 / A–B': { yon, no, t (m), k } } }
+// ── Metin ↔ nesne. Dönen duzen: { sil: { 'B / 2–3': true }, ara: { '2+150 / A–B': { yon, no, t (m), k } }, bos: { '1–2 / A–B': true | 'merdiven' },
+// kat?: { 2: { sil, ara, bos } } } (kat yalnız önekli öğe varsa; değer false: o katta yok)
+// Tek öğe → [tür, kanonik yazı, değer] ya da hata metni
+function oge(s) {
+  let m = SIL.exec(s);
+  if (m) {
+    const a = `${m[1].toLocaleUpperCase('en')} / ${m[2].toLocaleUpperCase('en')}–${m[3].toLocaleUpperCase('en')}`;
+    return aciklikOku(a) ? ['sil', a, !/^var$/i.test(m[4])] : 'açıklığı aks adıyla ve ardışık yaz (B / 2–3 ya da 2 / A–B)';
+  }
+  m = BOS.exec(s);
+  if (m) { // döşeme boşluğu: aks yazısı kanonik ("3+150"), varlığı denetimde (kirisDuzenHatalari)
+    const u = (a, t) => `${a.toLocaleUpperCase('en')}${t ? `+${mcm(Number(t.replace(',', '.')) / 100)}` : ''}`;
+    const [x0, x1, y0, y1] = [u(m[1], m[2]), u(m[3], m[4]), u(m[5], m[6]), u(m[7], m[8])];
+    if (![m[1], m[3]].every(sayiMi) || [m[5], m[7]].some(sayiMi)) return 'döşemeyi Döşeme sayfasındaki gibi yaz (1–2 / A–B boşluk)';
+    return ['bos', `${x0}–${x1} / ${y0}–${y1}`, /^m/i.test(m[9]) ? 'merdiven' : /^d/i.test(m[9]) ? false : true]; // bos değeri: true boşluk, 'merdiven'
+  }
+  m = ARA.exec(s);
+  if (m) {
+    const [b, p, q] = [m[1], m[3], m[4]].map(x => x.toLocaleUpperCase('en')), t = Number(m[2].replace(',', '.')) / 100;
+    const yon = sayiMi(b) ? 'y' : 'x';                            // sayılı aksa paralel kiriş Y doğrultusunda
+    if (sayiMi(p) !== (yon === 'x') || sayiMi(q) !== sayiMi(p) || no(q) !== no(p) + 1) return `gözü ${yon === 'y' ? 'harflerle (A–B)' : 'sayılarla (2–3)'} ve ardışık yaz`;
+    if (!(t > 0)) return 'aksa uzaklık 0\'dan büyük olmalı';
+    return ['ara', `${b}+${mcm(t)} / ${p}–${q}`, m[5] ? false : { yon, no: no(b), t, k: no(p) }];
+  }
+  return 'kirişi kaldırmak için "B / 2–3 kaldırıldı", ara kiriş için "2+150 / A–B" (2 aksının 150 cm sağında, A–B gözünde), döşeme boşluğu için "1–2 / A–B boşluk", merdiven için "1–2 / A–B merdiven" yaz; yalnız bazı katlarda: başa "2. kat:" ya da "1–3. kat:"';
+}
+const YOK_YAZ = { sil: 'B / 2–3 var', ara: '2+150 / A–B kaldırıldı', bos: '1–2 / A–B döşeme' };
 export function kirisDuzenOku(metin) {
   if (metin && typeof metin === 'object') return { duzen: metin, hata: [] };
   const duzen = { sil: {}, ara: {}, bos: {} }, hata = [];
   for (const ham of String(metin ?? '').split(/[;\n]+/)) {
-    const s = ham.trim().replace(/[‐-―−-]/g, '–').replace(/\s+/g, ' '), yaz = `"${ham.trim().replace(/[<>&"]/g, '')}"`;
+    let s = ham.trim().replace(/[‐-―−-]/g, '–').replace(/\s+/g, ' ');
+    const yaz = `"${ham.trim().replace(/[<>&"]/g, '')}"`;
     if (!s) continue;
-    let m = SIL.exec(s);
-    if (m) {
-      const a = `${m[1].toLocaleUpperCase('en')} / ${m[2].toLocaleUpperCase('en')}–${m[3].toLocaleUpperCase('en')}`;
-      if (!aciklikOku(a)) { hata.push(`${yaz}: açıklığı aks adıyla ve ardışık yaz (B / 2–3 ya da 2 / A–B)`); continue; }
-      if (duzen.sil[a]) { hata.push(`${yaz}: ${a} iki kez yazıldı`); continue; }
-      duzen.sil[a] = true; continue;
-    }
-    m = BOS.exec(s);
-    if (m) { // döşeme boşluğu: aks yazısı kanonik ("3+150"), varlığı denetimde (kirisDuzenHatalari)
-      const u = (a, t) => `${a.toLocaleUpperCase('en')}${t ? `+${mcm(Number(t.replace(',', '.')) / 100)}` : ''}`;
-      const [x0, x1, y0, y1] = [u(m[1], m[2]), u(m[3], m[4]), u(m[5], m[6]), u(m[7], m[8])];
-      if (![m[1], m[3]].every(sayiMi) || [m[5], m[7]].some(sayiMi)) { hata.push(`${yaz}: döşemeyi Döşeme sayfasındaki gibi yaz (1–2 / A–B boşluk)`); continue; }
-      const a = `${x0}–${x1} / ${y0}–${y1}`;
-      if (duzen.bos[a]) { hata.push(`${yaz}: ${a} iki kez yazıldı`); continue; }
-      duzen.bos[a] = /^m/i.test(m[9]) ? 'merdiven' : true; continue; // bos değeri: true boşluk, 'merdiven'
-    }
-    m = ARA.exec(s);
-    if (m) {
-      const [b, p, q] = [m[1], m[3], m[4]].map(x => x.toLocaleUpperCase('en')), t = Number(m[2].replace(',', '.')) / 100;
-      const yon = sayiMi(b) ? 'y' : 'x';                            // sayılı aksa paralel kiriş Y doğrultusunda
-      if (sayiMi(p) !== (yon === 'x') || sayiMi(q) !== sayiMi(p) || no(q) !== no(p) + 1) {
-        hata.push(`${yaz}: gözü ${yon === 'y' ? 'harflerle (A–B)' : 'sayılarla (2–3)'} ve ardışık yaz`); continue; }
-      if (!(t > 0)) { hata.push(`${yaz}: aksa uzaklık 0'dan büyük olmalı`); continue; }
-      const a = `${b}+${mcm(t)} / ${p}–${q}`;
-      if (duzen.ara[a]) { hata.push(`${yaz}: ${a} iki kez yazıldı`); continue; }
-      duzen.ara[a] = { yon, no: no(b), t, k: no(p) }; continue;
-    }
-    hata.push(`${yaz}: kirişi kaldırmak için "B / 2–3 kaldırıldı", ara kiriş için "2+150 / A–B" (2 aksının 150 cm sağında, A–B gözünde), döşeme boşluğu için "1–2 / A–B boşluk", merdiven için "1–2 / A–B merdiven" yaz`);
+    const ko = KAT.exec(s), k0 = ko ? +ko[1] : 0, k1 = ko ? +(ko[2] ?? ko[1]) : 0;
+    if (ko && !(k0 >= 1 && k1 >= k0)) { hata.push(`${yaz}: katı 1'den, aralığı küçükten büyüğe yaz (2. kat: ya da 1–3. kat:)`); continue; }
+    if (ko) s = ko[3];
+    const o = oge(s);
+    if (typeof o === 'string') { hata.push(`${yaz}: ${o}`); continue; }
+    const [t, a, v] = o;
+    if (v === false && !ko) { hata.push(`${yaz}: bu yazım yalnız kat önekiyle olur (2. kat: ${YOK_YAZ[t]}), öneksiz öğeyi o katta ezer`); continue; }
+    const hedef = ko ? Array.from({ length: k1 - k0 + 1 }, (_, i) => [k0 + i, (duzen.kat ??= {})[k0 + i] ??= { sil: {}, ara: {}, bos: {} }]) : [[0, duzen]];
+    const cift = hedef.find(([, d]) => a in d[t]);
+    if (cift) { hata.push(`${yaz}: ${a} ${ko ? `${cift[0]}. katta ` : ''}iki kez yazıldı`); continue; }
+    for (const [, d] of hedef) d[t][a] = v;
   }
   return { duzen, hata };
 }
 // Ara kirişin kanonik yazısı ({ yon, no, t (m), k } → "2+150 / A–B")
 export const araAd = o => o.yon === 'y' ? `${o.no + 1}+${mcm(o.t)} / ${harf(o.k)}–${harf(o.k + 1)}` : `${harf(o.no)}+${mcm(o.t)} / ${o.k + 1}–${o.k + 2}`;
 const sirala = (a, b) => a.localeCompare(b, 'tr', { numeric: true });
-export const kirisDuzenYaz = d => [...Object.keys(d.sil ?? {}).sort(sirala).map(a => `${a} kaldırıldı`), ...Object.keys(d.ara ?? {}).sort(sirala),
-  ...Object.keys(d.bos ?? {}).sort(sirala).map(a => `${a} ${d.bos[a] === 'merdiven' ? 'merdiven' : 'boşluk'}`)].join('; ');
-export const kirisDuzenBos = d => !Object.keys(d?.sil ?? {}).length && !Object.keys(d?.ara ?? {}).length && !Object.keys(d?.bos ?? {}).length;
+const ogeler = d => [...Object.keys(d.sil ?? {}).sort(sirala).map(a => `${a} ${d.sil[a] === false ? 'var' : 'kaldırıldı'}`),
+  ...Object.keys(d.ara ?? {}).sort(sirala).map(a => d.ara[a] === false ? `${a} kaldırıldı` : a),
+  ...Object.keys(d.bos ?? {}).sort(sirala).map(a => `${a} ${d.bos[a] === 'merdiven' ? 'merdiven' : d.bos[a] === false ? 'döşeme' : 'boşluk'}`)];
+// Kat listesi → "1–3, 5"
+export const katlarYaz = ks => ks.reduce((l, k) => { const s = l.at(-1); if (s && s[1] === k - 1) s[1] = k; else l.push([k, k]); return l; }, [])
+  .map(([a, b]) => a === b ? `${a}` : `${a}–${b}`).join(', ');
+// Kanonik yazım: öneksiz öğeler, sonra önekli öğeler başladığı kat sırasıyla (ardışık katlarda aynı öğe tek önekle: "1–3. kat: …")
+export const kirisDuzenYaz = d => {
+  const l = ogeler(d), kat = d.kat ?? {}, yazildi = new Set();
+  for (const k of Object.keys(kat).map(Number).sort((a, b) => a - b)) for (const t of ogeler(kat[k])) {
+    if (yazildi.has(`${k}|${t}`)) continue;
+    let m = k; while (kat[m + 1] && ogeler(kat[m + 1]).includes(t)) yazildi.add(`${++m}|${t}`);
+    l.push(`${k === m ? k : `${k}–${m}`}. kat: ${t}`);
+  }
+  return l.join('; ');
+};
+const bosMu = d => !Object.keys(d?.sil ?? {}).length && !Object.keys(d?.ara ?? {}).length && !Object.keys(d?.bos ?? {}).length;
+export const kirisDuzenBos = d => bosMu(d) && Object.values(d?.kat ?? {}).every(bosMu);
+// Bir katın düzeni: öneksiz öğeler + o katın önekli öğeleri (önekli öneksizi ezer; false o katta yok). Kat öneki yoksa öneksiz nesneler.
+export function katDuzen(d, k) {
+  const o = d.kat?.[k]; if (!o) return { sil: d.sil ?? {}, ara: d.ara ?? {}, bos: d.bos ?? {} };
+  const b = t => Object.fromEntries(Object.entries({ ...d[t], ...o[t] }).filter(([, v]) => v !== false));
+  return { sil: b('sil'), ara: b('ara'), bos: b('bos') };
+}
+// Plandan düzenleme: katın gördüğü düzen once → sonra (once'nin kopyasında değişiklik). kat verilirse fark o kata önekli yazılır (öneksizle
+// aynıysa önek düşer); verilmezse değişen öğeler öneksiz yazılır ve bütün katlardaki önekleri düşer (bütün katlarda aynı olur).
+export function kirisDuzenFark(d, once, sonra, kat = null) {
+  const kop = o => ({ sil: { ...o.sil }, ara: { ...o.ara }, bos: { ...o.bos } });
+  const y = { ...kop(d), ...(d.kat || kat ? { kat: Object.fromEntries(Object.entries(d.kat ?? {}).map(([k, o]) => [k, kop(o)])) } : {}) };
+  const ayni = (u, v) => (u && typeof u === 'object' ? true : u ?? false) === (v && typeof v === 'object' ? true : v ?? false);
+  for (const t of ['sil', 'ara', 'bos']) for (const a of new Set([...Object.keys(once[t]), ...Object.keys(sonra[t])])) {
+    if (once[t][a] === sonra[t][a]) continue;
+    if (kat) { const o = y.kat[kat] ??= { sil: {}, ara: {}, bos: {} }; if (ayni(d[t][a], sonra[t][a])) delete o[t][a]; else o[t][a] = sonra[t][a] ?? false; }
+    else { if (sonra[t][a] == null) delete y[t][a]; else y[t][a] = sonra[t][a]; for (const o of Object.values(y.kat ?? {})) delete o[t][a]; }
+  }
+  return y;
+}
 
 // Ara kirişin gözü: yon 'y' (2+150 / A–B) → göz (i = no, j = k); yon 'x' (B+120 / 2–3) → göz (i = k, j = no)
 const goz = o => o.yon === 'y' ? [o.no, o.k] : [o.k, o.no];
-// Aks sayısı değişince planda kalmayan girdiler düşer (ara kirişte göz genişliği denetimde)
+// Aks sayısı değişince planda kalmayan girdiler düşer (ara kirişte göz genişliği denetimde); kat önekli öğeler de
+const araO = (a, o) => o || Object.values(kirisDuzenOku(a).duzen.ara)[0]; // o katta yok (false) yazılan ara kirişin geometrisi yazısından
 export function kirisDuzenKirp(d, nx, ny) {
-  const sil = Object.fromEntries(Object.keys(d.sil ?? {}).filter(a => { const o = aciklikOku(a);
-    return o && o.no <= (o.yon === 'x' ? ny : nx) && o.k < (o.yon === 'x' ? nx : ny); }).map(a => [a, true]));
-  const ara = Object.fromEntries(Object.entries(d.ara ?? {}).filter(([, o]) => { const [i, j] = goz(o); return i < nx && j < ny; }));
-  return { sil, ara, bos: { ...d.bos } }; // boşluk: bosKirp
+  const tek = d => ({ sil: Object.fromEntries(Object.keys(d.sil ?? {}).filter(a => { const o = aciklikOku(a);
+    return o && o.no <= (o.yon === 'x' ? ny : nx) && o.k < (o.yon === 'x' ? nx : ny); }).map(a => [a, d.sil[a]])),
+  ara: Object.fromEntries(Object.entries(d.ara ?? {}).filter(([a, o]) => { const [i, j] = goz(araO(a, o)); return i < nx && j < ny; })),
+  bos: { ...d.bos } }); // boşluk: bosKirp
+  return { ...tek(d), ...(d.kat ? { kat: Object.fromEntries(Object.entries(d.kat).map(([k, o]) => [k, tek(o)])) } : {}) };
 }
 // Aks aralıkları ve kiriş düzeninden döşemeler (boşluk denetimi ve kırpması için)
 function plDuzen(ax, ay, d) {
   const xs = [0], ys = [0]; ax.forEach(v => xs.push(xs.at(-1) + v)); ay.forEach(v => ys.push(ys.at(-1) + v));
   return panolar({ nx: ax.length, ny: ay.length, xs, ys }, Object.keys(d.sil ?? {}).map(aciklikOku).filter(Boolean), Object.values(d.ara ?? {}));
 }
-// Kiriş kaldırılınca ya da ara kiriş değişince artık olmayan döşemenin boşluğu düşer
+// Kiriş kaldırılınca ya da ara kiriş değişince artık olmayan döşemenin boşluğu düşer. Önekli katta: o katta olmayan döşemenin önekli
+// boşluğu düşer, öneksiz boşluğu o katta "döşeme" (false) yazılır (birleşen döşemede yok)
 export function bosKirp(d, ax, ay) {
-  if (!Object.keys(d.bos ?? {}).length) return d;
-  const var_ = new Set(plDuzen(ax, ay, d).map(p => p.aks));
-  return { ...d, bos: Object.fromEntries(Object.keys(d.bos).filter(a => var_.has(a)).map(a => [a, d.bos[a]])) };
+  if (!Object.keys(d.bos ?? {}).length && !d.kat) return d;
+  const var_ = sd => new Set(plDuzen(ax, ay, sd).map(p => p.aks)), v0 = Object.keys(d.bos ?? {}).length ? var_(d) : null;
+  const bos = v0 ? Object.fromEntries(Object.keys(d.bos).filter(a => v0.has(a)).map(a => [a, d.bos[a]])) : d.bos;
+  if (!d.kat) return { ...d, bos };
+  return { ...d, bos, kat: Object.fromEntries(Object.entries(d.kat).map(([k, o]) => {
+    const v = var_(katDuzen(d, k)), b = {};
+    for (const [a, x] of Object.entries(o.bos ?? {})) if (x === false ? a in bos : v.has(a)) b[a] = x;
+    for (const a of Object.keys(bos)) if (!v.has(a)) b[a] = false;
+    return [k, { ...o, bos: b }];
+  })) };
 }
 
 // Kaldırılan açıklıkların ayırdığı gözleri birleştir: göz sırası (j·nx + i) → kök
@@ -99,10 +159,24 @@ function birlesim(nx, ny, sil) {
   return [...grup.values()];
 }
 
-// ── Denetim (girdiDenetle). perdeBay: Set(`${yön}:${no}:${açıklık}`)
-export function kirisDuzenHatalari(g, d, { perdeBay = new Set() } = {}) {
+// ── Denetim (girdiDenetle). perdeBay: Set(`${yön}:${no}:${açıklık}`). Kat önekinde her katın düzeni ayrı denetlenir; hata
+// bütün katlarda değilse başına katları yazılır.
+export function kirisDuzenHatalari(g, d, o = {}) {
+  if (Object.values(d.kat ?? {}).every(bosMu)) return tekHatalari(g, d, o);
+  if (g.katYukseklikleri == null) return ['Kat kat farklı kiriş düzeni için kat yüksekliklerini gir (katlı hesap)'];
+  const n = g.katSayisi, dis = Object.keys(d.kat).map(Number).filter(k => k > n);
+  if (dis.length) return [`${katlarYaz(dis)}. kat: bina ${n} katlı (kat öneki 1–${n})`];
+  const onb = new Map(), hk = new Map();
+  for (let k = 1; k <= n; k++) {
+    const kd = katDuzen(d, k), s = kirisDuzenYaz(kd);
+    if (!onb.has(s)) onb.set(s, tekHatalari(g, kd, o));
+    for (const e of onb.get(s)) hk.set(e, [...hk.get(e) ?? [], k]);
+  }
+  return [...hk].map(([e, ks]) => ks.length === n ? e : `${katlarYaz(ks)}. kat: ${e}`);
+}
+function tekHatalari(g, d, { perdeBay = new Set() } = {}) {
   const nx = g.ax.length, ny = g.ay.length, h = [];
-  if (kirisDuzenBos(d)) return h;
+  if (bosMu(d)) return h;
   if (g.dosemeTuru === 'kirissiz') return ['Kirişsiz döşemede kiriş düzeni yok: kiriş kaldırma, ara kiriş ve döşeme boşluğu kirişli döşemelerde'];
   const sil = [];
   for (const a of Object.keys(d.sil ?? {})) {
@@ -145,7 +219,7 @@ export function kirisDuzenHatalari(g, d, { perdeBay = new Set() } = {}) {
 // koordinat, s0–s1 boyunca, tasiyan: uçların oturduğu iki aks hattının sırası }); döşemeler birleşen/bölünen dikdörtgenler (x0, y0, lx, ly).
 // ag.kirisDuzen: değişiklik varsa { sil, ara } (yazılar).
 export function kirisDuzenUygula(ag, d = {}) {
-  if (kirisDuzenBos(d)) return ag;
+  if (bosMu(d)) return ag; // kat önekli öğeler katDuzen ile (katli.js)
   const hatNo = (yon, n) => ag.hatlar.findIndex(t => t.yon === yon && t.no === n), sil = [];
   for (const a of Object.keys(d.sil ?? {})) { const o = aciklikOku(a); ag.hatlar[hatNo(o.yon, o.no)].kirisler[o.k].sil = true; sil.push(o); }
   let kn = ag.hatlar.reduce((t, h) => t + h.kirisler.length, 0);

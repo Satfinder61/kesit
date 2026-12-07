@@ -176,3 +176,51 @@ console.log('kiris-duzen: tüm kontroller geçti');
   kirisDuzenDegistir(d, z => { z.bos[a] = true; }); assert.equal(d.form.kirisDuzen, `${a} boşluk`);
   kirisDuzenDegistir(d, z => { z.sil['B / 2–3'] = true; }); assert.equal(d.form.kirisDuzen, 'B / 2–3 kaldırıldı');
   kirisDuzenDegistir(d, z => { z.bos['2–3 / A–C'] = 'merdiven'; }); assert.equal(d.form.kirisDuzen, 'B / 2–3 kaldırıldı; 2–3 / A–C merdiven'); }
+
+// Kat kat kiriş düzeni: kat öneki ("2. kat:", "1–3. kat:"); katın düzeni = öneksiz + o katın önekli öğeleri, önekli öneksizi ezer
+{ const { katDuzen } = await import('./kirisduzen.js');
+  const r = kirisDuzenOku('2–3 / A–B merdiven; 5. kat: 2–3 / A–B boşluk; 2. kat: b / 1-2 kaldırıldı; 1-3. kat: 3+200 / A–B; 4. kat: 2–3 / A–B döşeme'), d = r.duzen;
+  const t = '2–3 / A–B merdiven; 1–3. kat: 3+200 / A–B; 2. kat: B / 1–2 kaldırıldı; 4. kat: 2–3 / A–B döşeme; 5. kat: 2–3 / A–B boşluk';
+  assert.deepEqual(r.hata, []); assert.equal(kirisDuzenYaz(d), t); assert.equal(kirisDuzenYaz(kirisDuzenOku(t).duzen), t); // gidiş-dönüş
+  assert.equal(kirisDuzenYaz(kirisDuzenOku('1. kat: B / 2–3 kaldırıldı; 2. kat: B / 2–3 kaldırıldı').duzen), '1–2. kat: B / 2–3 kaldırıldı');
+  assert.deepEqual(katDuzen(d, 5).bos, { '2–3 / A–B': true }); assert.deepEqual(katDuzen(d, 4).bos, {}); assert.deepEqual(katDuzen(d, 1).bos, { '2–3 / A–B': 'merdiven' });
+  assert.deepEqual(Object.keys(katDuzen(d, 3).ara), ['3+200 / A–B']); assert.deepEqual(katDuzen(d, 4).ara, {}); assert.deepEqual(Object.keys(katDuzen(d, 2).sil), ['B / 1–2']);
+  assert.match(kirisDuzenOku('B / 2–3 var').hata.join(), /yalnız kat önekiyle/); assert.match(kirisDuzenOku('0. kat: B / 2–3 kaldırıldı').hata.join(), /katı 1'den/);
+  assert.match(kirisDuzenOku('1–3. kat: B / 2–3 kaldırıldı; 2. kat: B / 2–3 var').hata.join(), /2\. katta iki kez/);
+  const G5 = { ...G0, katYukseklikleri: [3000, 3000, 3000, 3000, 3000] };
+  assert.deepEqual(kirisDuzenHatalari(G5, d), []);
+  assert.deepEqual(kirisDuzenHatalari({ ...G5, katSayisi: 4, katYukseklikleri: [3000, 3000, 3000, 3000] }, d), ['5. kat: bina 4 katlı (kat öneki 1–4)']);
+  assert.deepEqual(kirisDuzenHatalari(G5, kirisDuzenOku('2–3. kat: A / 1–2 kaldırıldı').duzen), ['2–3. kat: A / 1–2: dış aks kirişi kaldırılamaz, döşeme kenarı boşta kalır']);
+  assert.match(girdiDenetle({ ...G0, kirisDuzen: '2. kat: B / 1–2 kaldırıldı' }).kirisDuzen, /Kat kat farklı kiriş düzeni için kat yüksekliklerini gir/); // tek tip kat × n
+  assert.throws(() => zincirHesap({ ...G0, kirisDuzen: '2. kat: B / 1–2 kaldırıldı' }), /kat yüksekliklerini gir/);
+  assert.deepEqual(kirisDuzenKirp(kirisDuzenOku('2. kat: 3+150 / A–B kaldırıldı; 3+150 / A–B; 2. kat: C / 1–2 kaldırıldı').duzen, 3, 1),
+    { sil: {}, ara: { '3+150 / A–B': { yon: 'y', no: 2, t: 1.5, k: 0 } }, bos: {}, kat: { 2: { sil: {}, ara: { '3+150 / A–B': false }, bos: {} } } }); }
+
+// Katlı hesap: yalnız 2. katta boşluk → o katın döşemesi az, öbür katlar aynı, alt kat kolon yükü küçük; katlar kendi ağıyla
+{ const { katGorunumu } = await import('./calisma.js');
+  const G3 = { ...G0, katSayisi: 3, katYukseklikleri: [3000, 3000, 3000] }, r0 = zincirHesap(G3), r = zincirHesap({ ...G3, kirisDuzen: '2. kat: 1–2 / A–B boşluk' });
+  const aks = (r, k) => r.katlar[k].dosemeler.map(x => x.aks), NG = (r, k) => r.katlar[k].kolonlar.find(c => c.aks === '1A').NG;
+  assert.deepEqual(r.katlar.map(k => k.dosemeler.length), [6, 5, 6]); assert.deepEqual(r0.katlar.map(k => k.dosemeler.length), [6, 6, 6]);
+  assert.deepEqual(aks(r, 0), aks(r0, 0)); assert.deepEqual(aks(r, 2), aks(r0, 2)); assert.ok(!aks(r, 1).includes('1–2 / A–B'));
+  assert.ok(NG(r, 0) < NG(r0, 0) - 10 && NG(r, 1) < NG(r0, 1) - 10, 'boşluklu kat yükü alt katlara az gelir');
+  assert.ok(Math.abs(NG(r, 2) - NG(r0, 2)) < 1, 'boşluğun üstündeki kat aynı');
+  assert.ok(r0.katlar.every(k => !('ag' in k)) && r.katlar.every(k => k.ag));
+  assert.deepEqual(r.katlar.map(k => k.ag.bosluklar?.length ?? 0), [0, 1, 0]); assert.equal(r.katlar[0].ag, r.katlar[2].ag); // aynı düzen: ortak ağ
+  assert.equal(katGorunumu(r, 2).ag, r.katlar[1].ag); assert.equal(r.ag, r.katlar[0].ag);
+  assert.ok(r.notlar.some(n => /Kiriş düzeni \(kat kat/.test(n) && /2\. kat: 1–2 \/ A–B boşluk/.test(n)));
+  const k2 = zincirHesap({ ...G3, sd1: 0.5, kirisDuzen: 'B / 2–3 kaldırıldı; 1. kat: B / 2–3 var; 3. kat: 3+200 / A–B' }); // deprem: kat başına kirişler
+  assert.deepEqual(k2.katlar.map(k => k.kirisler.length), [17, 16, 17]); assert.ok(k2.deprem?.x.Vt > 0 && k2.notlar.some(n => /deprem çerçevelerinde her katta o katın kirişleri/.test(n))); }
+
+// Plandan "Yalnız N. kat": değişiklik o kata önekli yazılır; kutusuz değişiklik bütün katlara (öğenin önekleri düşer)
+{ const { yeniDurum, kirisDuzenDegistir } = await import('./calisma.js'), d = yeniDurum(), a = '1–2 / A–B';
+  assert.match(kirisDuzenDegistir(d, z => { z.bos[a] = true; }, null, { kat: 2, yalniz: true }).hata, /kat yüksekliklerini gir/); assert.equal(d.form.kirisDuzen, '');
+  d.form.kat = '3'; d.form.katYukseklikleri = '300 300 300';
+  const yap = (f, kat, yalniz = true) => { const r = kirisDuzenDegistir(d, f, null, { kat, yalniz }); assert.ok(!r.hata, r.hata); return d.form.kirisDuzen; };
+  assert.equal(yap(z => { z.bos[a] = true; }, 2), '2. kat: 1–2 / A–B boşluk');
+  assert.equal(yap(z => { z.bos[a] = 'merdiven'; }, 2), '2. kat: 1–2 / A–B merdiven');
+  assert.equal(yap(z => { z.sil['B / 2–3'] = true; }, 1, false), 'B / 2–3 kaldırıldı; 2. kat: 1–2 / A–B merdiven');
+  assert.equal(yap(z => { delete z.sil['B / 2–3']; }, 3), 'B / 2–3 kaldırıldı; 2. kat: 1–2 / A–B merdiven; 3. kat: B / 2–3 var');
+  assert.equal(yap(z => { delete z.bos[a]; }, 2), 'B / 2–3 kaldırıldı; 3. kat: B / 2–3 var');
+  assert.equal(yap(z => { z.sil['B / 2–3'] = true; }, 3, false), 'B / 2–3 kaldırıldı');
+  d.form.kirisDuzen = '2–3 / A–B boşluk'; // yalnız 2. katta kiriş kalkınca o katta birleşen döşemenin öneksiz boşluğu düşer
+  assert.equal(yap(z => { z.sil['B / 2–3'] = true; }, 2), '2–3 / A–B boşluk; 2. kat: B / 2–3 kaldırıldı; 2. kat: 2–3 / A–B döşeme'); }

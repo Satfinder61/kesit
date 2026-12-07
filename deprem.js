@@ -103,7 +103,9 @@ export function cerceve({ dugumler, kirisler, H }) {
 // Bina modeli ve çözüm.
 // p: { ag, kirisler (kiris.js: hat, x0, x1, b, h, gOrt, qOrt), kolonlar: [{ ad, i, j, x, y, b, h }] (tasarlanan ve perde düğümü),
 //   perdeler (tam açıklık: yon, no, k0, k1, bw, lw, dugumler), H: kat yükseklikleri (mm), WG, WQ: kat başına ağırlık (kN, dizi),
-//   fck, SDS, SD1, kullanim; katlı hesapta kolon b, h kat başına dizi, katKirisler kat başına kiriş listesi (geometri aynı, kesit/yük katta) }
+//   fck, SDS, SD1, kullanim; katlı hesapta kolon b, h kat başına dizi, katKirisler kat başına kiriş listesi (geometri aynı, kesit/yük katta);
+//   katDuzen: kiriş düzeni katta değişir (kat önekli kiriş düzeni): çerçeve kirişleri bütün katların kirişleri, o katta olmayan kiriş o katta
+//   rijitliksiz ve yüksüz (EI ihmal edilir küçüklükte: kolonsuz uç düğümü tekil kalmasın) }
 // Döner: { T, Vt, Ra, R, D, I, n, katlar: [...], kolon: Map(ad → [kat: { G, Q, E: [E1, E2] }]) } ya da SD1 = 0 iken E'siz.
 export function depremCoz(p) {
   const { ag, fck } = p, E = EC[fck] * 1000, Gm = E / 2.4, N = p.H.length, H = p.H.map(h => h / 1000), mm = v => v / 1000, katta = (v, k) => Array.isArray(v) ? v[k] : v;
@@ -126,9 +128,11 @@ export function depremCoz(p) {
       const w = perdeler.find(q => s >= q.s0 - 1e-6 && s <= q.s1 + 1e-6); if (w) return [w.i, s - dugumler[w.i].s];
       let i = bul(s); if (i < 0) { dugumler.push({ s, dikey: null }); i = dugumler.length - 1; } return [i, 0];
     };
-    const kirisler = p.kirisler.filter(e => e.hat === hi).map(e => { const [i, ai] = uc(e.x0), [j, aj] = uc(e.x1);
-      const kt = H.map((_, k) => p.katKirisler?.[k]?.find(q => q.hat === hi && Math.abs(q.x0 - e.x0) < 1e-6 && Math.abs(q.x1 - e.x1) < 1e-6) ?? e);
-      return { i, j, ai, aj, L: e.x1 - e.x0, EI: kt.map(q => 0.35 * E * mm(q.b) * mm(q.h) ** 3 / 12), wG: kt.map(q => q.gOrt), wQ: kt.map(q => q.qOrt), ad: e.ad }; }).filter(e => e.L > 1e-6);
+    const ayni = (q, e) => q.hat === hi && Math.abs(q.x0 - e.x0) < 1e-6 && Math.abs(q.x1 - e.x1) < 1e-6, EIk = q => 0.35 * E * mm(q.b) * mm(q.h) ** 3 / 12;
+    const kl = p.katDuzen ? p.katKirisler.flat().filter((e, n, l) => e.hat === hi && l.findIndex(q => ayni(q, e)) === n) : p.kirisler.filter(e => e.hat === hi);
+    const kirisler = kl.map(e => { const [i, ai] = uc(e.x0), [j, aj] = uc(e.x1);
+      const kt = H.map((_, k) => p.katKirisler?.[k]?.find(q => ayni(q, e)) ?? (p.katDuzen ? null : e));
+      return { i, j, ai, aj, L: e.x1 - e.x0, EI: kt.map(q => q ? EIk(q) : 1e-9 * EIk(e)), wG: kt.map(q => q?.gOrt ?? 0), wQ: kt.map(q => q?.qOrt ?? 0), ad: e.ad }; }).filter(e => e.L > 1e-6);
     const c = cerceve({ dugumler, kirisler, H });
     return { yon: hat.yon, r: x ? -(konum - yc) : konum - xc, dugumler, c };
   }).filter(f => f?.dugumler.some(d => d.dikey));

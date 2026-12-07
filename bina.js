@@ -47,7 +47,7 @@ export function binaModeli(r, g) {
   }
 
   for (let k = 1; k <= n; k++) {
-    const f = katli ? r.katlar[k - 1] : r, z0 = z[k - 1], z1 = z[k];
+    const f = katli ? r.katlar[k - 1] : r, z0 = z[k - 1], z1 = z[k], ag = f.ag ?? r.ag; // kat.ag: kiriş düzeni katta değişince (ara kiriş hattı)
     const kirisH = kirissiz ? m(f.dosemeler[0]?.h ?? 0) : m(Math.max(0, ...f.kirisler.map(e => e.h)));
     const ic = kirissiz ? 0 : m(Math.max(0, ...f.kirisler.map(e => e.b))) / 2; // döşeme kiriş yarı genişliği kadar içeride (üst yüzler çakışmasın)
     for (const c of f.kolonlar) {

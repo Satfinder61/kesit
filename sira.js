@@ -160,6 +160,8 @@ function planCiz() {
   svg.dataset.adim = adim;
   svg.toggleAttribute('data-perde', perdeMod || subasmanMod);
   svg.toggleAttribute('data-kiris', kirisMod);
+  const kk = $('#kd-kat-alan'); kk.hidden = !(kirisMod && sonuc?.aktifKat); // katlı sonuçta kipte: değişiklik yalnız bu kata
+  if (!kk.hidden) $('#kd-kat-yazi').textContent = `Yalnız ${sonuc.aktifKat}. kat`;
   $('#lejant-subasman').hidden = adim !== 'temel' || !sonuc?.subasmanlar?.length;
   $('#lejant-sil').hidden = !sonuc?.duzen?.sil.length;
   $('#lejant-kesisim').hidden = adim === 'temel' || !sonuc?.duzen?.kesisim.length;
@@ -228,7 +230,7 @@ function planCiz() {
   if (adim !== 'temel') for (const a of ag.kirisDuzen?.sil ?? []) {
     const o = aciklikOku(a), bw = mm(250), [cx, cy, w, hh] = o.yon === 'x' ? [(X(ag.xs[o.k]) + X(ag.xs[o.k + 1])) / 2, Y(ag.ys[o.no]), (ag.xs[o.k + 1] - ag.xs[o.k]) * s, bw]
       : [X(ag.xs[o.no]), (Y(ag.ys[o.k]) + Y(ag.ys[o.k + 1])) / 2, bw, (ag.ys[o.k + 1] - ag.ys[o.k]) * s];
-    h += `<rect class="kiris-sil" data-kd-sil="${a}" ${r(cx, cy, w, hh)}><title>${a}: kiriş kaldırıldı (bütün katlarda)</title></rect>`;
+    h += `<rect class="kiris-sil" data-kd-sil="${a}" ${r(cx, cy, w, hh)}><title>${a}: kiriş kaldırıldı (${sonuc.katlar?.some(k => k.ag) ? `${sonuc.aktifKat}. kat` : 'bütün katlarda'})</title></rect>`;
   }
   // Döşeme boşlukları (asansör, şaft): çarpı işaretli kesikli dikdörtgen; merdiven: uzun doğrultuda basamak çizgileri.
   // Kipte tıklama: boşluk → merdiven → döşeme
@@ -492,10 +494,11 @@ const planNokta = e => { const svg = $('#plan'), p = new DOMPoint(e.clientX, e.c
   return { x: (p.x - o.ox) / o.s, y: o.Hh - (p.y - o.oy) / o.s, cx: e.clientX, cy: e.clientY }; };
 async function kirisUygula(f, mesaj, tasi = null) {
   K.bekleyeni();
-  const { hata, degisen } = kirisDuzenDegistir(K.d, f, tasi), ip = $('#perde-mod-ipucu');
+  const kat = K.sonuc?.aktifKat ?? null, yalniz = !!kat && $('#kd-kat').checked; // katlıda planda görünen kat; kutu: yalnız o kata önekli
+  const { hata, degisen } = kirisDuzenDegistir(K.d, f, tasi, { kat, yalniz }), ip = $('#perde-mod-ipucu');
   if (hata) { ip.textContent = hata; $('#durum-sol').textContent = hata; planCiz(); return; }
   if (!degisen.size) { planCiz(); return; }
-  K.simdi(); await K.hazir(); ip.textContent = `${mesaj} · Esc bitir`;
+  K.simdi(); await K.hazir(); ip.textContent = `${mesaj}${yalniz ? ` (yalnız ${kat}. kat)` : ''} · Esc bitir`;
 }
 // Sürüklenen ara kirişin yeri: { yon, no, k, t } (t göz içinde, 5 cm'ye yuvarlanmış); gözü çok darsa null
 function araYeri(yon, no, k, t) {

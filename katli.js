@@ -11,7 +11,7 @@ import { perdeOku, perdeDisari, perdeAg, perdeDugumOlcu, perdeKismiDenetle, perd
 import { katKirissiz, katSeritRijitligi } from './katli-kirissiz.js';
 import { EC } from './sehim.js';
 import { kolonDuzenOku, kolonDuzenUygula, duzenSonuc, duzenKolonMadde } from './kolonduzen.js';
-import { kirisDuzenOku, kirisDuzenUygula } from './kirisduzen.js';
+import { kirisDuzenOku, kirisDuzenUygula, katDuzen, kirisDuzenYaz } from './kirisduzen.js';
 import { kolonPay } from './doseme.js';
 import { bicim, cm, aralik } from './bicim.js';
 
@@ -31,7 +31,12 @@ export function katliHesap(g, mz) {
   const perde = perdeOku(g.perdeler);
   if (!['plak', 'disli', 'kaset', 'kirissiz'].includes(g.dosemeTuru) || perde.hata.length)
     throw new RangeError('Katlı hesap için geçerli perde ve döşeme türü girilmeli');
-  const ag = kirisDuzenUygula(kolonDuzenUygula(agKur(g.ax, g.ay), kolonDuzenOku(g.kolonDuzen).duzen), kirisDuzenOku(g.kirisDuzen).duzen), n = g.katSayisi, H = g.katYukseklikleri, katlar = H.map((h, i) => ({ kat: i + 1, H: h }));
+  // Kat başına kiriş düzeni (kat önekli öğeler, kirisduzen.js katDuzen): aynı düzendeki katlar aynı ağı (ve kiris.js ağ önbelleklerini) paylaşır.
+  // ag: taban katın ağı (kolon, perde, aks hatları bütün katlarda aynı; ara kiriş hatları sonda, katta farklı olabilir)
+  const n = g.katSayisi, H = g.katYukseklikleri, katlar = H.map((h, i) => ({ kat: i + 1, H: h })), kz = kirisDuzenOku(g.kirisDuzen).duzen, kd = kolonDuzenOku(g.kolonDuzen).duzen, agImza = new Map();
+  const agKat = H.map((_, k) => { const d = katDuzen(kz, k + 1), s = kirisDuzenYaz(d);
+    if (!agImza.has(s)) agImza.set(s, kirisDuzenUygula(kolonDuzenUygula(agKur(g.ax, g.ay), kd), d)); return agImza.get(s); });
+  const ag = agKat[0], katDuzenli = agImza.size > 1, onbAg = new Map(), onbK = a => onbAg.get(a) ?? onbAg.set(a, new Map()).get(a); // kiriş boyutlandırma önbelleği ağ başına (anahtarında düzen yok)
   if (perdeDisari(perde.liste, ag.nx, ag.ny).length) throw new RangeError('Perde açıklığı aks ağının dışında');
   const kirissiz = g.dosemeTuru === 'kirissiz';
   const plan = ag.xs.at(-1) * ag.ys.at(-1), ozel = g.kolonOzel ?? {}, fck = mz.fck;
@@ -53,7 +58,7 @@ export function katliHesap(g, mz) {
       WQ[k] = y.reduce((s, x) => s + x.Q1, 0) + kat.perdeler.reduce((s, p) => s + kat.perdeHamQ.get(p.ad) - (ust?.perdeHamQ.get(p.ad) ?? 0), 0);
     });
     try {
-      dep = depremCoz({ ag, kirisler: katlar[0].kirisler, katKirisler: katlar.map(kat => kat.kirisler),
+      dep = depremCoz({ ag, kirisler: katlar[0].kirisler, katKirisler: katlar.map(kat => kat.kirisler), katDuzen: katDuzenli,
         kolonlar: ag.kolonlar.filter(c => !c.sil).map(c => ({ ...c, b: H.map((_, k) => olcu(k, c).b), h: H.map((_, k) => olcu(k, c).h) })),
         perdeler: katlar[0].perdeler.filter(p => !p.kismi), H, WG, WQ, fck, SDS: g.sds, SD1: g.sd1 ?? 0, kullanim: g.kullanim });
       depHata = null;
@@ -91,8 +96,9 @@ export function katliHesap(g, mz) {
     });
   });
   const qKat = k => g.katHareketli?.[k] ?? g.q; // kat hareketli yükü (tabandan; yoksa bütün katlarda q)
-  const dosOnb = [], onb = new Map(); // kat → döşeme (girdisi turlarda değişmez: bir kez boyutlanır); kiriş ve kirişsiz döşeme boyutlandırma önbelleği
+  const dosOnb = []; // kat → döşeme (girdisi turlarda değişmez: bir kez boyutlanır); kiriş ve kirişsiz döşeme boyutlandırma önbelleği onbK(ağ)
   const hesapKirisler = () => katlar.forEach((kat, k) => {
+    const agk = agKat[k], onb = onbK(agk);
     if (kirissiz) {
       const d = katKirissiz(ag, { ...g, q: qKat(k) }, mz, H[k], c => {
         const alt = olcu(k, c), ust = k + 1 < n ? olcu(k + 1, c) : alt;
@@ -102,12 +108,12 @@ export function katliHesap(g, mz) {
         kirisler: [], kalkma: [], flatYukler: d.yukler, perdeYuk: new Map() });
       return;
     }
-    const kg = { ...g, H: H[k], q: qKat(k) }, d = dosOnb[k] ??= dosemeBul(ag, kg, mz, 250);
+    const kg = { ...g, H: H[k], q: qKat(k) }, d = dosOnb[k] ??= dosemeBul(agk, kg, mz, 250);
     kat.h = d.h; kat.tabla = d.panolar[0].t; kat.dosemeler = d.panolar;
     if (g.dosemeOzel?.h != null || g.dosemeOzel?.t != null) for (const e of kat.dosemeler) e.ozel = { h: g.dosemeOzel.h != null, t: g.dosemeOzel.t != null };
     const dos = { h: d.h, tabla: kat.tabla, gAlan: d.panolar[0].gAlan, qAlan: d.panolar[0].qAlan };
     // Üst düğümde hem alt hem üst kolon vardır; dar olan yüz kirişe mesnet sayılır.
-    const kr = kirisBul(ag, kg, mz, dos, c => {
+    const kr = kirisBul(agk, kg, mz, dos, c => {
       const alt = olcu(k, c), ust = k + 1 < n ? olcu(k + 1, c) : alt;
       return { b: Math.min(alt.b, ust.b), h: Math.min(alt.h, ust.h) };
     }, { perde: pd.bay, ozel: g.kirisOzel, hEk: hEk[k], onb });
@@ -342,9 +348,14 @@ export function katliHesap(g, mz) {
   const kisaPerdeler = pd.perdeler.filter(p => p.kismi);
   if (kisaPerdeler.length) notlar.push(`Kısa perdeler (${kisaPerdeler.map(p => p.ad).join(', ')}): çerçeve korunarak yalnız perde öz ağırlığı radyeye eklendi. Perde ile kiriş ve döşeme arasındaki yük aktarımı ve yanal rijitlik ayrıca çözülmeli.`);
   for (const kat of katlar) if (kat.kalkma.length && !kat.izgara) notlar.push(`${kat.kat}. kat ${kat.kalkma.join(', ')}: kısa uç açıklığında mesnet kalkıyor; kolon yükü alan payıyla alındı.`);
-  const dz = duzenSonuc(ag, kirissiz ? null : { ...taban, kolonKiris: taban.kolonKiris }, null, { kirissiz }); notlar.unshift(...dz.notlar, ...(kayYaz.length ? [`Kaydırılan kolonlar (taban kat): ${kayYaz.join('; ')}.`] : [])); // kolon düzeni, taban katın ızgarasıyla
+  const dz = duzenSonuc(ag, kirissiz ? null : { ...taban, kolonKiris: taban.kolonKiris }, null, { kirissiz, katDuzen: katDuzenli ? { yazi: kirisDuzenYaz(kz),
+    bos: agKat.some(a => a.kirisDuzen?.bos.length), mer: agKat.some(a => a.kirisDuzen?.mer.length) } : null }); notlar.unshift(...dz.notlar, ...(kayYaz.length ? [`Kaydırılan kolonlar (taban kat): ${kayYaz.join('; ')}.`] : [])); // kolon düzeni, taban katın ızgarasıyla
   for (const kat of katlar.slice(1)) if (kat.izgara && kat.kalkma.length) notlar.push(`${kat.kat}. kat ${kat.kalkma.join(', ')}: ızgara tepkisi en elverişsiz yerleşimde çekmeye dönüyor (kalkma); kolon yükü alan payıyla alttan sınırlandı.`);
-  for (const kat of katlar) { delete kat.kolonKiris; delete kat.izgara; }
+  for (const kat of katlar) { if (katDuzenli) kat.duzen = { ...dz.duzen, kesisim: kat.izgara?.kesisim ?? [] }; delete kat.kolonKiris; delete kat.izgara; } // planda o katın kolonsuz kesişimleri
+  if (katDuzenli) { // kat başına plan (calisma.js katGorunumu, bina.js): yalnız düzen katta değişince
+    katlar.forEach((kat, k) => { kat.ag = agKat[k]; });
+    if (dep) notlar.push('Kiriş düzeni katta değişiyor: deprem çerçevelerinde her katta o katın kirişleri ve kesitleri kullanıldı (o katta olmayan kiriş çerçevede yok), kat ağırlıkları o katın döşeme ve kiriş yükleriyle. Ara kiriş kolona birleşmediğinden çerçeveye girmez. Kat rijitliği ve döşeme boşluğu düzensizlikleri (TBDY 3.6.2) kesin hesapta denetlenmeli.');
+  }
   const katKolonYukleri = katlar.flatMap(kat => kat.kolonlar.map(c => ({ kat: kat.kat, ad: c.ad, aks: c.aks, NG: c.NG, NQ: c.NQ, Nd: c.Nd })));
   return { ag, tur: g.dosemeTuru, katSayisi: n, beta: beta(g.kullanim, n), h: taban.h, tabla: taban.tabla, katYukAlan: ort, katKolonYukleri,
     dosemeler: taban.dosemeler, seritler: taban.seritler, zimbD: taban.zimbD, kirisler: taban.kirisler, kolonlar: taban.kolonlar, perdeler: taban.perdeler,

@@ -86,7 +86,8 @@ export function girdiDenetle(g) {
   if (kd.hata.length) h.kolonDuzen = `Kolon düzeni: ${kd.hata.join('; ')}`;
   else if (pa && Object.keys(kd.duzen).length) {
     // kaldırılan kiriş açıklığı da kiriş dizisini keser (her dizide en az iki mesnet)
-    const silBay = h.kirisDuzen ? [] : Object.keys(kz.duzen.sil).map(a => { const o = aciklikOku(a); return `${o.yon}:${o.no}:${o.k}`; });
+    const silBay = h.kirisDuzen ? [] : [...new Set([kz.duzen, ...Object.values(kz.duzen.kat ?? {})].flatMap(o => Object.keys(o.sil).filter(a => o.sil[a])))] // bir katta kalkan da
+      .map(a => { const o = aciklikOku(a); return `${o.yon}:${o.no}:${o.k}`; });
     const l = kolonDuzenHatalari(g, kd.duzen, { perdeDugum: new Set(pa.dugum.keys()), perdeBay: new Set([...pa.bay, ...silBay]) });
     if (l.length) h.kolonDuzen = `Kolon düzeni: ${l.join('; ')}`;
   }
@@ -124,7 +125,9 @@ export function zincirHesap(g) {
     if (Object.keys(hata).length) throw new RangeError(Object.values(hata).join('; '));
     return katliHesap(g, malzeme(BETON[g.beton], CELIK[g.celik]));
   }
-  const ag = kirisDuzenUygula(kolonDuzenUygula(agKur(g.ax, g.ay), kolonDuzenOku(g.kolonDuzen).duzen), kirisDuzenOku(g.kirisDuzen).duzen), mz = malzeme(BETON[g.beton], CELIK[g.celik]), n = g.katSayisi, fck = mz.fck;
+  const kz = kirisDuzenOku(g.kirisDuzen).duzen;
+  if (!kirisDuzenBos({ kat: kz.kat })) throw new RangeError('Kat kat farklı kiriş düzeni için kat yüksekliklerini gir (katlı hesap)'); // tek tip kat × n
+  const ag = kirisDuzenUygula(kolonDuzenUygula(agKur(g.ax, g.ay), kolonDuzenOku(g.kolonDuzen).duzen), kz), mz = malzeme(BETON[g.beton], CELIK[g.celik]), n = g.katSayisi, fck = mz.fck;
   const notlar = [], tur = g.dosemeTuru, kirissiz = tur === 'kirissiz', bt = beta(g.kullanim, n);
   const W = ag.xs.at(-1), Lp = ag.ys.at(-1), plan = W * Lp;
   const hatBoy = h => h.L.reduce((a, b) => a + b, 0);

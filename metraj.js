@@ -31,7 +31,7 @@ function kalip(el, beton, r) {
   switch (el.tip) {
     case 'kolon': return 2 * m(e.b + e.h) * Math.max(0, 2 * k.h - el.geo.kirisH);
     case 'perde': return 2 * (2 * k.a + 2 * k.b) * Math.max(0, 2 * k.h - hD);
-    case 'kiris': { const Ln = beton / (m(e.b) * m(e.h)), yan = Math.max(0, m(e.h) - hD); return Ln * (m(e.b) + 2 * yan + (r.ag.hatlar[e.hat]?.dis ? hD : 0)); }
+    case 'kiris': { const Ln = beton / (m(e.b) * m(e.h)), yan = Math.max(0, m(e.h) - hD); return Ln * (m(e.b) + 2 * yan + ((f.ag ?? r.ag).hatlar[e.hat]?.dis ? hD : 0)); }
     case 'doseme': return (el.geo.x1 - el.geo.x0) * (el.geo.y1 - el.geo.y0);
     case 'radye': return 2 * (2 * k.a + 2 * k.b) * 2 * k.h;
     case 'subasman': return 2 * 2 * k.a * 2 * k.h;

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { parseCubuk, parseEtriye, yazCubuk, yazEtriye, adimAralik, adimSayi, adimCap } from './donati-pencere.js';
+assert.deepEqual(parseCubuk('3φ16'), { sayi: 3, cap: 16 });
+assert.equal(yazCubuk(parseCubuk('3φ16')), '3φ16');
+assert.deepEqual(parseEtriye('φ8/18/9'), { cap: 8, orta: 18, sarilma: 9 });
+assert.equal(yazEtriye(parseEtriye('φ8/18/9')), 'φ8/18/9');
+assert.deepEqual(parseEtriye('φ8/15/6/10/10'), { cap: 8, aciklik: 15, sarilma: 6, birlesim: 10, ortaEk: 10 });
+assert.equal(yazEtriye(parseEtriye('φ8/7,5/9')), 'φ8/7,5/9');
+assert.equal(adimAralik(5, -1), 5); assert.equal(adimAralik(30, 1), 30);
+assert.equal(adimSayi(5, 1, true), 8); assert.equal(adimSayi(0, -1), 0);
+assert.equal(adimCap(12, 1, [10, 12, 14]), 14); assert.equal(adimCap(12, -1, [10, 12, 14]), 10);
+assert.equal(parseCubuk('abc'), null); assert.equal(parseEtriye('φ8/7x/9'), null);

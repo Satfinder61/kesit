@@ -1,5 +1,6 @@
 // Döşemeden temele sayfası: girdi → zincirHesap → kat planı, Excel tarzı sayfalar, ayrıntı.
 // Proje durumu, sayfalar (Girdiler dahil), hücre düzenleme ve Excel'e aktarma calisma.js'te (tablo.html de kullanır).
+import { donatiPencereKur } from './donati-pencere.js';
 import { perdeOku, perdeAciklik, perdeBirlestir, perdeYaz } from './perde.js';
 import { tr, simge, HARF, TUR_AD, ALANLAR, ANAHTAR, SECENEK, SAYFALAR, kitapKur, sekmeOk, girdiYaz, kullanimNot, tabloHtml, girdiOzet, durumYukle, excelIndir, aksKaymaSiniri, yerlesimKaydir, kolonDuzenDegistir, kirisDuzenDegistir, girdiOku } from './calisma.js';
 import { projeAdi } from './projeler.js';
@@ -30,6 +31,7 @@ const kaydirma = { ax: $('#yerlesim-x'), ay: $('#yerlesim-y') };
 const tek = $('#tek-kolon'), kolonD = { dx: $('#kolon-dx'), dy: $('#kolon-dy') };
 let yerlesimImza = '', tekImza = '';
 const sayfa = $('#sayfa');
+donatiPencereKur(sayfa);
 const K = kitapKur({ sayfa, kap: $('.kap'), sekmeler: [$('.sekmeler-alt')], ad: $('#ad-kutusu'), formul: $('#formul'), durumSol: $('#durum-sol'), durumSag: $('#durum-sag'),
   ayrinti: $('#ayrinti'), ayrintiBaslik: $('#ayrinti-baslik'), ayrintiNot: $('#ayrinti-not'), iz: $('#iz') },
   { yenile: () => hesapla(), secildi: () => { planSecim(); b3Sec(); }, katDegisti: () => { ozetCiz(); ciz(); }, girdiYazildi: (k, ek) => formaYaz([k, ...ek]) });

@@ -541,7 +541,7 @@ function donatiHucre(tip, k, e, baski) {
   const kl = tip === 'kolon', o = e.elleDonati?.[k], elle = o != null;
   const yaz = String((kl ? e[KOLON_DONATI[k]] ?? (elle ? kolonDonatiYaz(k, o) : null) : e[DONATI_ALAN[k]]) || '—');
   if (baski) return `<td${kl ? ' class="sayi"' : ''}>${yaz}${elle ? ' (elle)' : ''}</td>`;
-  return `<td class="hucre-gir"><input size="1" data-tip="${tip}" data-ad="${e.ad}" data-k="${k}" value="${yaz}"${elle ? ' class="ozel"' : ''} spellcheck="false" autocomplete="off" aria-label="${e.ad} ${kl ? { major: 'majör', minor: 'minör' }[k] ?? k : ELLE_AD[k] ?? 'Enine'} donatısı"></td>`;
+  return `<td class="hucre-gir donati-hucre"><input size="1" data-donati data-hesap="${yaz}" data-tip="${tip}" data-ad="${e.ad}" data-k="${k}" value="${yaz}"${elle ? ' class="ozel"' : ''} spellcheck="false" autocomplete="off" aria-label="${e.ad} ${kl ? { major: 'majör', minor: 'minör' }[k] ?? k : ELLE_AD[k] ?? 'Enine'} donatısı"><button type="button" class="donati-ac" tabindex="-1" aria-label="${e.ad} ${kl ? { major: 'majör', minor: 'minör' }[k] ?? k : ELLE_AD[k] ?? 'Enine'} donatısını düzenle">±</button></td>`;
 }
 // Düzenlenebilir hücre: hesaba giren değeri gösterir; elle değer uygulandıysa turuncu (kolonda durumla karşılaştırılır: aks sayısı yazılırken uygulanmaz)
 const girisDeger = (tip, k, e) => tip === 'radye' && !RADYE(e) ? undefined : e[k];

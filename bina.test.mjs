@@ -38,6 +38,9 @@ assert.equal(cubukOku(0), null); assert.equal(cubukOku('—'), null);
   const cb = donatiCubuklari(c), boy = cb.filter(x => x.tur === 'boyuna'), et = cb.filter(x => x.tur === 'etriye');
   assert.equal(boy.length, cubukOku(c.e.boyuna).n);
   assert.equal(et.length % 4, 0); assert.ok(et.length > 0);
+  { // Majör/Minör farklı çap: "8φ16 + 4φ14" → köşe ve majör yüz φ16, minör yüz araları φ14 (b ≤ h: b yüzleri majör)
+    const k = { ...c, e: { ...c.e, boyuna: '8φ16 + 4φ14', b: 400, h: 500, nb: 4, nh: 4 } }, r2 = donatiCubuklari(k).filter(x => x.tur === 'boyuna').map(x => Math.round(x.r * 2000));
+    assert.deepEqual([r2.length, r2.filter(d => d === 16).length, r2.filter(d => d === 14).length], [12, 8, 4]); }
   const kotlar = [...new Set(et.map(x => x.a[2].toFixed(4)))].map(Number).sort((a, b) => a - b);
   yakin(kotlar[1] - kotlar[0], cubukOku(c.e.etrSar).s / 1000, 1e-9);
   const orta = kotlar.findIndex(z => z > 3 + 1.5); yakin(kotlar[orta + 1] - kotlar[orta], cubukOku(c.e.etrOrta).s / 1000, 1e-9);

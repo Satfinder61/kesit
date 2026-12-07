@@ -77,6 +77,8 @@ export function kolonCubuk(As, { caplar = CAP.kolon, enAz = 4 } = {}) {
 // Kolon: bir yüze tek sırada sığan en çok çubuk (köşeler dahil). TS 500 9.5.2: kolonda net aralık ≥ 1,5φ, ≥ 40 mm, ≥ 4/3·Dmax
 // (Dmax ≤ 30 mm varsayımı: 40 mm belirler); örtü 25 + en büyük kolon etriyesi (φ12, güvenli yan).
 export const kolonYuzMax = (D, phi, { ortu = 25, etriye = Math.max(...CAP.kolonEtriye) } = {}) => { const s = Math.max(1.5 * phi, 40); return Math.floor((D - 2 * (ortu + etriye) + s) / (phi + s) + 1e-9); };
+// Köşeleri phiK, araları phiA olan yüze n çubuk tek sırada sığar mı (net aralık ≥ max(1,5φ_büyük; 40 mm); phiK = phiA: kolonYuzMax ile aynı)
+export const kolonYuzSigar = (D, n, phiK, phiA, { ortu = 25, etriye = Math.max(...CAP.kolonEtriye) } = {}) => { const s = Math.max(1.5 * Math.max(phiK, phiA), 40); return 2 * phiK + (n - 2) * phiA + (n - 1) * s <= D - 2 * (ortu + etriye) + 1e-9; };
 
 // Etriye: gereken Asw/s (mm²/mm) için çap ve aralık; aralık 10 mm'ye aşağı yuvarlanır, sMax'ı aşmaz.
 // Önce küçük çap; aralık sAlt'tan küçük kalırsa büyük çap.

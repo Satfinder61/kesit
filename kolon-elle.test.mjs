@@ -1,9 +1,12 @@
 // Çalıştır: node kolon-elle.test.mjs — elle kolon donatısı (Kolon sayfası; calisma.js ozelDegistir, kolon.js elleMadde, zincir.js/katli.js)
 import assert from 'node:assert/strict';
 import { yeniDurum, hesap, ozelDegistir, durumMetni, durumYukle, girdiYaz, excelSayfalar, tabloHtml, katGorunumu, SAYFALAR } from './calisma.js';
+import { boyunaDonati, elleBoyuna } from './kolon.js';
+import { alan, kolonYuzMax, kolonYuzSigar } from './donati.js';
 
 const kolon = (r, ad = 'S6') => r.kolonlar.find(x => x.ad === ad), M = (e, ad) => e.maddeler.find(m => m.ad === ad);
 const elleKotu = e => e.maddeler.filter(m => !m.gecti && !m.uyari).every(m => m.elle); // yalnız elle donatı maddeleri bozuk
+const yakin = (a, b) => Math.abs(a - b) <= 1e-9 * Math.abs(b), yuzde = x => (x * 100).toFixed(2).replace('.', ',');
 
 // Tek kat yolu (zincir.js): yetmeyen elle donatı uygun değil ama kesit otomatiktekiyle aynı; yeten sağlanır; yanlış yazım hata verir
 { const d = yeniDurum(), r0 = hesap(d).sonuc, k0 = kolon(r0), deg = (k, v) => ozelDegistir(d, hesap(d).sonuc, 'kolon', 'S6', k, v);
@@ -62,7 +65,7 @@ const elleKotu = e => e.maddeler.filter(m => !m.gecti && !m.uyari).every(m => m.
   assert.match(tabloHtml(SAYFALAR.find(s => s.ad === 'kolon'), hesap(d).sonuc, d), /data-k="etriye" value="φ8\/25\/20" class="ozel"/); } // etriye kurulamasa da yazılan görünür
 
 // Majör/Minör (ideCAD gibi): yüz dağılımı verilen; S6 500×450 (b > h: majör yüzler h yüzleri, nh). Yalnız Majör yazılırsa Minör 0 (ara çubuk yok),
-// yalnız Minör yazılırsa Majör 4 (yalnız köşeler). Toplam ile Majör/Minör birlikte saklanmaz: son yazılan kalır. Çaplar aynı olmalı.
+// yalnız Minör yazılırsa Majör 4 (yalnız köşeler). Toplam ile Majör/Minör birlikte saklanmaz: son yazılan kalır. Çaplar farklı olabilir (aşağıda).
 { const d = yeniDurum(), r0 = hesap(d).sonuc, k0 = kolon(r0), deg = (k, v) => ozelDegistir(d, hesap(d).sonuc, 'kolon', 'S6', k, v), sf = SAYFALAR.find(s => s.ad === 'kolon');
   assert.ok(k0.b === 500 && k0.h === 450 && k0.boyuna === '12φ16' && k0.boyunaMajor === '8φ16' && k0.boyunaMinor === '4φ16', `${k0.b}×${k0.h} ${k0.boyuna}`);
   for (const v of ['7φ16', '2φ16', '8φ12', '0']) assert.match(deg('major', v), /majör .*çift sayıda, en az 4 çubuk/, v);
@@ -73,8 +76,9 @@ const elleKotu = e => e.maddeler.filter(m => !m.gecti && !m.uyari).every(m => m.
   let e = kolon(hesap(d).sonuc), m = M(e, 'Elle donatı');
   assert.ok(!e.gecti && e.b === k0.b && e.h === k0.h && e.boyuna === '8φ14' && e.boyunaMajor === '8φ14' && e.boyunaMinor === '—' && e.nb === 2 && e.nh === 4, `${e.boyuna} ${e.nb}/${e.nh}`);
   assert.ok(/ρ = %0,55/.test(m.sinir) && !M(e, 'Boyuna donatı').gecti && elleKotu(e), m.sinir);
-  // ideCAD: Majör 8φ14, Minör 4φ14 → 12φ14, yüz başına 4/4 (yetmez: ρ = %0,82); öbürünün çapıyla farklı çap yazılırsa öbürü de o çapa geçer
-  assert.equal(deg('minor', '4φ16'), null); assert.deepEqual(d.kolonDonati.S6, { major: { n: 8, phi: 16 }, minor: { n: 4, phi: 16 } });
+  // ideCAD: Majör 8φ14, Minör 4φ14 → 12φ14, yüz başına 4/4 (yetmez: ρ = %0,82); farklı çap yazılınca öbürünün çapı değişmez (8φ14 + 4φ16)
+  assert.equal(deg('minor', '4φ16'), null); assert.deepEqual(d.kolonDonati.S6, { major: { n: 8, phi: 14 }, minor: { n: 4, phi: 16 } });
+  assert.equal(kolon(hesap(d).sonuc).boyuna, '8φ14 + 4φ16');
   assert.equal(deg('minor', '4x14'), null); assert.deepEqual(d.kolonDonati.S6, { major: { n: 8, phi: 14 }, minor: { n: 4, phi: 14 } }); e = kolon(hesap(d).sonuc); m = M(e, 'Elle donatı');
   assert.ok(!e.gecti && e.boyuna === '12φ14' && e.boyunaMajor === '8φ14' && e.boyunaMinor === '4φ14' && e.nb === 4 && e.nh === 4 && /ρ = %0,82/.test(m.sinir) && elleKotu(e), `${e.boyuna} ${m.sinir}`);
   // Çap değiştirmek: Minör 0 (ara çubuk yok, kayıttan düşer), Majör 8φ16, Minör 8φ16 → 16φ16, dağılım verilen (b yüzlerinde 6, otomatikte 4): yeter
@@ -98,17 +102,72 @@ const elleKotu = e => e.maddeler.filter(m => !m.gecti && !m.uyari).every(m => m.
   e = kolon(hesap(d).sonuc); assert.ok(!e.gecti && e.boyuna === '8φ16' && e.boyunaMajor === '4φ16' && e.boyunaMinor === '4φ16' && e.nb === 4 && e.nh === 2 && elleKotu(e), `${e.boyuna} ${e.nb}/${e.nh}`);
   assert.match(tabloHtml(sf, hesap(d).sonuc, d), /data-k="major" value="4φ16" spellcheck/); // yazılmayan Majör türetilen (turuncu değil)
   assert.equal(deg('major', '8φ16'), null); assert.deepEqual(Object.keys(d.kolonDonati.S6).sort(), ['etriye', 'major', 'minor']);
-  // Kayıt: Majör/Minör ve 5 parçalı etriye yazılıp okunur; bozuk kayıtta toplam varsa Majör/Minör, çaplar farklıysa ikisi düşer
+  // Kayıt: Majör/Minör ve 5 parçalı etriye yazılıp okunur; bozuk kayıtta toplam varsa Majör/Minör düşer, farklı çaplı Majör/Minör kalır
   assert.equal(deg('etriye', 'φ8/15/6/10/10'), null);
   const depo = { v: '', getItem() { return this.v; }, setItem(_, v) { this.v = v; } }; depo.v = durumMetni(d);
   assert.deepEqual(durumYukle(depo).kolonDonati, { S6: { major: { n: 8, phi: 16 }, minor: { n: 4, phi: 16 }, etriye: { phi: 8, sOrta: 150, sSar: 60, sBir: 100, sEk: 100 } } });
   const k = JSON.parse(depo.v); k.kolonDonati = { S5: { boyuna: { n: 8, phi: 16 }, major: { n: 8, phi: 16 } }, S6: { major: { n: 8, phi: 16 }, minor: { n: 4, phi: 14 } },
     S7: { minor: { n: 4, phi: 16 }, etriye: { phi: 8, sOrta: 150, sSar: 60, sEk: 100 } } }; depo.v = JSON.stringify(k);
-  assert.deepEqual(durumYukle(depo).kolonDonati, { S5: { boyuna: { n: 8, phi: 16 } }, S7: { minor: { n: 4, phi: 16 } } });
+  assert.deepEqual(durumYukle(depo).kolonDonati, { S5: { boyuna: { n: 8, phi: 16 } }, S6: { major: { n: 8, phi: 16 }, minor: { n: 4, phi: 14 } }, S7: { minor: { n: 4, phi: 16 } } });
   // Boşaltınca otomatik: Majör ve Minör (ve etriye) silinince sonuç otomatiktekiyle aynı
   for (const x of ['major', 'minor', 'etriye']) assert.equal(deg(x, x === 'minor' ? '—' : ''), null);
   assert.deepEqual(d.kolonDonati, {}); e = kolon(hesap(d).sonuc);
   assert.ok(e.gecti && !e.elleDonati && e.boyuna === k0.boyuna && e.boyunaMajor === k0.boyunaMajor && e.boyunaMinor === k0.boyunaMinor && e.enine === k0.enine); }
+
+// Farklı çaplı Majör/Minör: köşeler ve majör yüzler Majör çapında, minör yüzlerin ara çubukları Minör çapında. A_s, ρ ve yüz alanları
+// (M_r: e_min, güçlü kolon, eğik eğilme, V_e) çubuk başına; sığma yüzün büyük çapıyla; φw ≥ φl,max/3, 6φl ve 12φl aralıkları φl,min ile
+{ const mz = { fck: 30, fyk: 420, fcd: 20, fctd: 1.278, fyd: 365.2, k1: 0.82 }, A16 = alan(16), A14 = alan(14), As = 8 * A16 + 4 * A14;
+  const el = elleBoyuna({ major: { n: 8, phi: 16 }, minor: { n: 4, phi: 14 } });
+  assert.deepEqual(el, { n: 12, phi: 16, major: 8, phim: 14 });
+  // b > h: majör yüzler h yüzleri (AfX = 4φ16), minör b yüzleri 2 köşe φ16 + 2φ14 (AfY); b ≤ h: tersi
+  let bd = boyunaDonati(500, 450, 1000, mz, null, null, 1, 1, null, el);
+  assert.ok(bd.nb === 4 && bd.nh === 4 && yakin(bd.cubuk.As, As) && yakin(bd.rho, As / (500 * 450)) && yakin(bd.AfX, 4 * A16) && yakin(bd.AfY, 2 * A16 + 2 * A14), JSON.stringify(bd.cubuk));
+  bd = boyunaDonati(450, 500, 1000, mz, null, null, 1, 1, null, el);
+  assert.ok(yakin(bd.AfY, 4 * A16) && yakin(bd.AfX, 2 * A16 + 2 * A14) && bd.elleDen.find(x => x.ad === 'sığma').yazi.startsWith('8φ16 + 4φ14 yüzlere tek sırada sığıyor (4/4)'));
+  const d = yeniDurum(), k0 = kolon(hesap(d).sonuc), deg = (k, v) => ozelDegistir(d, hesap(d).sonuc, 'kolon', 'S6', k, v), sf = SAYFALAR.find(s => s.ad === 'kolon');
+  const ik = (maj, min) => { assert.equal(deg('major', maj), null); assert.equal(deg('minor', min), null); return kolon(hesap(d).sonuc); };
+  // Yetmeyen: S6 500×450, 8φ16 + 4φ14: A_s = 8·201,1 + 4·153,9 = 2224 mm², ρ = %0,99 < %1; kesit aynı. Otomatik etriye aralıkları φ14 ile (6φ = 8,4 → 8 cm, 12φ = 16,8 → 16 cm)
+  let e = ik('8φ16', '4φ14'), m = M(e, 'Elle donatı');
+  assert.deepEqual(d.kolonDonati.S6, { major: { n: 8, phi: 16 }, minor: { n: 4, phi: 14 } });
+  assert.ok(!e.gecti && e.b === k0.b && e.h === k0.h && e.boyuna === '8φ16 + 4φ14' && e.boyunaMajor === '8φ16' && e.boyunaMinor === '4φ14' && e.nb === 4 && e.nh === 4, `${e.boyuna} ${e.nb}/${e.nh}`);
+  assert.ok(yakin(e.rho, As / (500 * 450)) && m.sinir.startsWith(`ρ = %${yuzde(As / (500 * 450))} `) && yuzde(e.rho) === '0,99' && M(e, 'Boyuna donatı').deger === '8φ16 + 4φ14 (%0,99)', m.sinir);
+  assert.ok(!M(e, 'Boyuna donatı').gecti && elleKotu(e) && /^φ8\/16\/8\//.test(e.enine), e.enine);
+  // Yüz alanları çubuk başına: X (h yüzleri, majör 4φ16) 12φ16'daki gibi, Y (b yüzü 2φ16 + 2φ14) 12φ14 ile 12φ16 arasında
+  const e16 = ik('8φ16', '4φ16'), e14 = ik('8φ14', '4φ14'), kul = x => M(x, 'Eğik eğilme').kullanim;
+  assert.ok(e.VeX === e16.VeX && e14.VeY < e.VeY && e.VeY < e16.VeY && kul(e16) < kul(e) && kul(e) < kul(e14), `${e14.VeY} ${e.VeY} ${e16.VeY}`);
+  // Yeten: 8φ16 + 8φ14 → ρ = %1,26, b yüzlerinde 6 (2 köşe φ16 + 4φ14): sağlanır
+  e = ik('8φ16', '8φ14'); m = M(e, 'Elle donatı');
+  assert.ok(e.gecti && m.gecti && e.b === k0.b && e.h === k0.h && e.boyuna === '8φ16 + 8φ14' && e.nb === 6 && e.nh === 4 && yakin(e.rho, 8 * (A16 + A14) / (500 * 450)), `${e.boyuna} ${m.sinir}`);
+  assert.ok(M(e, 'Boyuna donatı').deger === '8φ16 + 8φ14 (%1,26)' && m.deger === 'Majör 8φ16 · Minör 8φ14' && /^konan donatı koşulları sağlıyor: ρ, sığma/.test(m.sinir));
+  // Gösterim: toplam hücresi 8φ16 + 8φ14 (türetilen), Majör/Minör kendi çaplarıyla (elle); Excel Girdiler ve Kolon sayfası
+  const r = hesap(d).sonuc, ex = excelSayfalar(d, r), ks = ex.find(s => s.ad === 'Kolon'), sut = ks.sutunlar.map(c => c.baslik), sat = ks.satirlar.find(x => x[0] === 'S6');
+  assert.match(tabloHtml(sf, r, d, true), /<td class="sayi">8φ16 \+ 8φ14<\/td><td class="sayi">8φ16 \(elle\)<\/td><td class="sayi">8φ14 \(elle\)<\/td>/);
+  assert.match(tabloHtml(sf, r, d), /data-ad="S6" data-k="boyuna" value="8φ16 \+ 8φ14" spellcheck.*data-k="major" value="8φ16" class="ozel".*data-k="minor" value="8φ14" class="ozel"/);
+  assert.ok(ex[0].satirlar.some(x => x[1] === 'S6 kolonu donatısı' && x[2] === 'Majör 8φ16 · Minör 8φ14'));
+  assert.deepEqual(['Boyuna toplam', 'Majör', 'Minör'].map(c => sat[sut.indexOf(c)]), ['8φ16 + 8φ14', '8φ16', '8φ14']);
+  // Sığma yüzün büyük çapıyla: minör b yüzünde 8 çubuk (2 köşe φ16 + 6φ20), 50 cm'ye φ20 ile 7 sığar (φ16 ile 8); aynı çapta 20φ16 sığar
+  assert.ok(kolonYuzMax(500, 20) === 7 && kolonYuzMax(500, 16) === 8);
+  e = ik('8φ16', '12φ20'); m = M(e, 'Elle donatı');
+  assert.ok(!e.gecti && e.b === k0.b && e.h === k0.h && e.boyuna === '8φ16 + 12φ20' && e.nb === 8 && /^8φ16 \+ 12φ20 yüzlere tek sırada sığmıyor/.test(m.sinir) && elleKotu(e), m.sinir);
+  e = ik('8φ16', '12φ16'); assert.ok(e.gecti && e.boyuna === '20φ16' && e.nb === 8 && /sığma/.test(M(e, 'Elle donatı').sinir));
+  // Elle etriye: sarılma s ≤ 6φl,min (8φ20 + 4φ14: 6·14 = 8,4 cm); φw ≥ φl,max/3 (8φ28: 9,3 mm)
+  assert.equal(deg('etriye', 'φ8/15/10'), null); e = ik('8φ20', '4φ14'); m = M(e, 'Elle donatı');
+  assert.ok(!e.gecti && /sarılma s = 10 > min\(b\/3; 15 cm; 6φl,min\) = 8,4 cm/.test(m.sinir) && !/etriye φ8 </.test(m.sinir) && elleKotu(e), m.sinir);
+  e = ik('8φ28', '4φ14'); assert.match(M(e, 'Elle donatı').sinir, /etriye φ8 < φl,max\/3 = 9,3 mm/);
+  // Kayıt: farklı çap yazılıp okunur
+  assert.equal(deg('etriye', ''), null); ik('8φ16', '4φ14');
+  const depo = { v: '', getItem() { return this.v; }, setItem(_, v) { this.v = v; } }; depo.v = durumMetni(d);
+  assert.deepEqual(durumYukle(depo).kolonDonati, { S6: { major: { n: 8, phi: 16 }, minor: { n: 4, phi: 14 } } }); }
+
+// Katlı: farklı çaplı Majör/Minör her katta aynı çubuklarla; zeminde (500×500) ρ = %0,89 yetmez (kesit büyümez), üst katlarda (450×450) %1,10 yeter
+{ const d = yeniDurum(); girdiYaz(d, 'katYukseklikleri', '400 300 300 300 300');
+  const r0 = hesap(d).sonuc, As = 8 * alan(16) + 4 * alan(14), sf = SAYFALAR.find(s => s.ad === 'kolon');
+  ozelDegistir(d, r0, 'kolon', 'S6', 'major', '8φ16'); ozelDegistir(d, r0, 'kolon', 'S6', 'minor', '4φ14');
+  const r = hesap(d).sonuc;
+  r.katlar.forEach((k, i) => { const e = kolon(k), e0 = kolon(r0.katlar[i]), m = M(e, 'Elle donatı'), rho = As / (e.b * e.h);
+    assert.ok(e.boyuna === '8φ16 + 4φ14' && e.boyunaMajor === '8φ16' && e.boyunaMinor === '4φ14' && e.nb === 4 && e.nh === 4 && e.b === e0.b && e.h === e0.h && M(e, 'Boyuna donatı').deger === '8φ16 + 4φ14', `${k.kat}. kat ${e.b}×${e.h} ${e.boyuna}`);
+    assert.ok(i ? e.gecti && m.gecti && rho >= 0.01 && yuzde(rho) === '1,10' : !e.gecti && e.b * e.h === 500 * 500 && m.sinir.startsWith(`ρ = %${yuzde(rho)} `) && yuzde(rho) === '0,89' && elleKotu(e), `${k.kat}. kat ${m.sinir}`); });
+  assert.match(tabloHtml(sf, katGorunumu(r, 3), d), /data-ad="S6" data-k="boyuna" value="8φ16 \+ 4φ14" spellcheck.*data-k="major" value="8φ16" class="ozel".*data-k="minor" value="4φ14" class="ozel"/); }
 
 // 5 parçalı etriye (φ/orta/sarılma/birleşim/ek): birleşim aralığı TBDY 7.5.2.3 sınırıyla (sarılma etriyesinin %40/%60'ı, aynı kollarla; s ≤ 15/10 cm),
 // ek bölgesi s ≤ min(b_min/3; 15 cm) ve orta bölgeden seyrek değil (TBDY 7.3.3.1); yetmezse Elle donatı sağlanmaz, kesit büyümez
@@ -157,3 +216,7 @@ const elleKotu = e => e.maddeler.filter(m => !m.gecti && !m.uyari).every(m => m.
   assert.ok(!e.gecti && e.b === k0.b && e.h === k0.h && e.nb === 6 && e.nh === 2 && /12φ16 yüzlere tek sırada sığmıyor/.test(M(e, 'Elle donatı').sinir) && elleKotu(e), M(e, 'Elle donatı').sinir); }
 
 console.log('kolon-elle: tüm kontroller geçti');
+
+// Karışık çapta sığma: 50 cm yüze 2φ20 köşe + 6φ16 ara sığar, 8φ20 sığmaz; tek çapta kolonYuzMax ile aynı
+assert.ok(kolonYuzSigar(500, 8, 20, 16) && !kolonYuzSigar(500, 8, 20, 20));
+for (const D of [250, 300, 400, 500, 700]) for (const f of [14, 16, 20, 28]) assert.equal(kolonYuzMax(D, f), [...Array(30).keys()].filter(n => n >= 2 && kolonYuzSigar(D, n, f, f)).at(-1) ?? 1, `${D} φ${f}`);

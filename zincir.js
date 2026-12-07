@@ -5,7 +5,7 @@ import { BETON, kontrol, kolonOner, beta, Q_MIN, KULLANIM, DUVAR, duvarYuku } fr
 import { parcaToplam, parcaAnkastre, parcaSiddet, kenarParcasi, surekliKiris, desenler, zarf, agKur } from './mekanik.js';
 import { dosemeBul, kirissizDoseme, panoYuk, TUR_ADI, GAMMA_BA, oz, DIS_GEN_MIN, kolonPay } from './doseme.js';
 import { kirisBul, MERDIVEN_G, merdivenQ } from './kiris.js';
-import { boyunaDonati, etriye, kirisMr, kolonVe, narinlik, kolonYazim, KOLON_YAZIM, elleMadde, elleBoyuna } from './kolon.js';
+import { boyunaDonati, etriye, kirisMr, kolonVe, narinlik, kolonYazim, KOLON_YAZIM, elleMadde, elleBoyuna, cubukYaz } from './kolon.js';
 import { CAP, alan, kolonYuzMax } from './donati.js';
 import { radyeBul } from './radye.js';
 import { subasmanGirdi } from './subasman.js';
@@ -228,23 +228,23 @@ export function zincirHesap(g) {
         kirisR: cevre.rijit?.(c, yon) ?? 0, Nd, Ngd: 1.4 * G, fck, tutulu: tut(yon), kat: katNar?.[yon] }));
       const bd0 = boyunaDonati(b, h, Nd, mz, muafX ? null : { Mr: kirisX, dugum }, muafY ? null : { Mr: kirisY, dugum }, nar[0].beta ?? Infinity, nar[1].beta ?? Infinity, istem, elleBoyuna(elle)); // null: burkulma → donatı yetmez
       const bd = bd0?.cubuk ? bd0 : null, sigmazEnAz = !!bd0?.sigmaz && bd0.enAz;
-      // Kapasite kesmesi (TBDY 7.3.7), yalnız kirişli çerçevede; yüzdeki çubuklarla (ara çubuk eklenince yeniden)
+      // Kapasite kesmesi (TBDY 7.3.7), yalnız kirişli çerçevede; yüzdeki çubuklarla (yüz alanı AfX/AfY: farklı çaplı Majör/Minör; ara çubuk eklenince yeniden)
       const kesme = () => bd && cevre.kirisAt ? ['x', 'y'].map(yon => kolonVe(yon === 'x' ? h : b, yon === 'x' ? b : h,
-        (yon === 'x' ? bd.nh : bd.nb) * alan(bd.cubuk.phi), Nd, n, lnC, 1.4 * ((yon === 'x' ? kirisX : kirisY) ?? 0), mz)) : null;
+        yon === 'x' ? bd.AfX : bd.AfY, Nd, n, lnC, 1.4 * ((yon === 'x' ? kirisX : kirisY) ?? 0), mz)) : null;
       let ve = kesme();
       const etr = () => etriye(b, h, bd.cubuk.phi, Nd, lnC, mz, bd.nb, bd.nh, ve && { VeX: ve[0].Ve, VeY: ve[1].Ve, Nmin: Nd / n }, elle);
       let et = bd && etr();
       for (let t = 0; t < 3 && et?.nGerek; t++) { // kollar yüzdeki çubuktan çok: aynı çaptan ara çubuk ekle (%4 ve TS 500 9.5.2 sığma içinde), olmazsa kesit büyür
         const phi = bd.cubuk.phi, A = alan(phi), n2 = et.nGerek;
         if (!(n2 * A <= 0.04 * b * h && et.nb <= kolonYuzMax(b, phi) && et.nh <= kolonYuzMax(h, phi))) { et = null; break; }
-        Object.assign(bd, { cubuk: { n: n2, phi, As: n2 * A }, rho: n2 * A / (b * h), nb: et.nb, nh: et.nh, araCubuk: n2 - bd.cubuk.n + (bd.araCubuk ?? 0) });
+        Object.assign(bd, { cubuk: { n: n2, phi, As: n2 * A }, rho: n2 * A / (b * h), nb: et.nb, nh: et.nh, AfX: et.nh * A, AfY: et.nb * A, araCubuk: n2 - bd.cubuk.n + (bd.araCubuk ?? 0) });
         ve = kesme(); et = etr(); // ara çubuk M_r'yi, dolayısıyla V_e'yi artırır; etriye yeni çubuklarla yeniden seçilir
       }
       if (et?.nGerek) et = null;
       const brl = bd && cevre.kirisAt ? birlesim(cevre.kirisAt, c, b, h) : null;
       e = { ad: c.ad, aks: c.aks, i: c.i, j: c.j, b, h, NG: G, NQ: Q, Q1Ham: Q1, Ndm, Nd, Nk: G + Q, NE, tur: r.tur, ozel: sabit,
         oneri: kolonOner({ fck, Ndm, Nd, kirissizAciklik: kirissizL }), maddeler: [...r.maddeler], iz: [...iz] };
-      madde(e, 'Boyuna donatı', bd ? `${bd.cubuk.n}φ${bd.cubuk.phi} (%${tr(bd.rho * 100, 2)})` : bd0?.sigmaz ? 'sığmaz' : 'yetmez',
+      madde(e, 'Boyuna donatı', bd ? `${cubukYaz(bd.cubuk)} (%${tr(bd.rho * 100, 2)})` : bd0?.sigmaz ? 'sığmaz' : 'yetmez',
         `%1 ≤ ρ ≤ %4; e_min${istem ? ', çerçeve momentleri (eğik eğilme)' : ''} ve güçlü kolon sağlanmalı; yüzde net aralık ≥ max(1,5φ; 4 cm)`, !!bd, `TBDY 7.3.2, 7.3.5${istem ? ', 4.4.4' : ''}; TS 500 6.3.10, 9.5.2`, bd ? bd.rho / 0.04 : 1.01); // donatı yoksa asıl neden (ör. kısa kenar) belirleyici kalsın
       if (bd?.istemEn) { const q = bd.istemEn;
         madde(e, 'Eğik eğilme', `${q.kat}. kat ${q.ad}: N ${tr(q.N, 0)} kN, M_x ${tr(q.mx, 0)} / M_y ${tr(q.my, 0)} kNm`,
@@ -284,7 +284,7 @@ export function zincirHesap(g) {
       // Çift etriye: bir doğrultuda ≥ 4 kol gerekiyorsa çirozlar yerine iç içe iki kapalı etriye (özel deprem etriyesi, TBDY 7.2.8);
       // iki etriye her doğrultuda en çok 4 kol verir, tek sayılı ya da 4'ü aşan kollar çirozla (TBDY 7.3.4.1(a): a ≤ 25φ)
       const cift = et && Math.max(et.kx, et.ky) >= 4;
-      if (bd && et) Object.assign(e, { boyuna: `${bd.cubuk.n}φ${bd.cubuk.phi}`, rho: bd.rho, nb: bd.nb, nh: bd.nh, etrSar: aralik(et.phi, et.sSar), etrOrta: aralik(et.phi, et.sOrta),
+      if (bd && et) Object.assign(e, { boyuna: cubukYaz(bd.cubuk), rho: bd.rho, nb: bd.nb, nh: bd.nh, etrSar: aralik(et.phi, et.sSar), etrOrta: aralik(et.phi, et.sOrta),
         ...kolonYazim(b, h, bd, et, e.sBirlesim),
         kol: `${et.kx}×${et.ky}${cift ? ` (çift etriye${et.kx > 4 || et.ky > 4 || et.kx % 2 || et.ky % 2 ? ' + çiroz' : ''})` : ''}`, kx: et.kx, ky: et.ky, ciftEtriye: cift, sarBoy: et.sarBoy });
       if (ve) Object.assign(e, { VeX: ve[0].Ve, VeY: ve[1].Ve });
@@ -303,7 +303,7 @@ export function zincirHesap(g) {
           (x.tutulu ? '' : `; N_k = ${tr(x.NkS, 0)} kN (ötelenmeli k, R_m ≈ 0, 7.23), ${x.katToplam ? `kat ΣN_d/ΣN_k = ${tr(x.oranS, 3)} (bütün kolonlar)` : `ilk tur: N_d/N_k = ${tr(x.oranS, 3)}`} → β_s = ${bT(x.bs)}${x.carpim ? ', Denk. 7.29: β·β_s' : ', max(β; β_s)'}`) + ` → M_d çarpanı ${bT(x.beta)}`) +
         (x.lamMax > 100 + TOL ? `; λ = ${tr(x.lamMax, 0)} > 100: yaklaşık yöntem geçersiz (7.6.1), kesit büyütülmeli` : '') +
         (x.durMax > 1 + TOL ? `; kat ΣN_d > 0,45·ΣN_k (Denk. 7.28): kolon ya da kiriş rijitliği artırılmalı` : ''));
-      if (bd) e.iz.push(`Boyuna: ${bd.cubuk.n}φ${bd.cubuk.phi} (yüz başına: b yüzünde ${bd.nb}, h yüzünde ${bd.nh}), ρ = %${tr(bd.rho * 100, 2)}; M_r (N_d altında) X ${tr(bd.MrX, 0)} / Y ${tr(bd.MrY, 0)} kNm ≥ β·N_d·e_min ${tr(bd.MdX, 0)} / ${tr(bd.MdY, 0)} kNm` +
+      if (bd) e.iz.push(`Boyuna: ${cubukYaz(bd.cubuk)} (yüz başına: b yüzünde ${bd.nb}, h yüzünde ${bd.nh}), ρ = %${tr(bd.rho * 100, 2)}; M_r (N_d altında) X ${tr(bd.MrX, 0)} / Y ${tr(bd.MrY, 0)} kNm ≥ β·N_d·e_min ${tr(bd.MdX, 0)} / ${tr(bd.MdY, 0)} kNm` +
         (bd.araCubuk ? `; etriye kollarının saracağı ${bd.araCubuk} ara çubuk eklendi (TBDY 7.3.4 → 7.2.8)` : ''));
       else if (sigmazEnAz) e.iz.push(`%1 en az donatı bile φ${CAP.kolon.join('/φ')} ile yüzlere (uzun yüze kaydırılarak) tek sırada sığmıyor (TS 500 9.5.2): ` +
         `çubuk sayısı alanla, yer çevreyle arttığından kesiti büyütmek bunu çözmez; daha büyük çap ya da demet donatı (TS 500 9.5.3) gerekir`);

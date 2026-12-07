@@ -68,7 +68,7 @@ const ELLE_CAP = [10, 12, 14, 16, 18, 20, 22, 24, 25, 26, 28, 30, 32], CUBUK_SIN
 export const DONATI_ALAN = { solUst: 'solUstEk', solAlt: 'solAltEk', ust: 'montaj', alt: 'duz', sagUst: 'sagUstEk', sagAlt: 'sagAltEk', enine: 'enine' };
 const KIRIS_ETR = CAP.kolonEtriye, kirisEnineGecerli = o => KIRIS_ETR.includes(o?.phi) && [o.sOrta, o.sSar].every(s => Number.isFinite(s) && s >= 50 && s <= 300); // kiriş etriyesi φ8–φ12, 5–30 cm
 const enineYaz = o => `φ${o.phi}/${tr(o.sOrta / 10, 1)}/${tr(o.sSar / 10, 1)}`;
-// Elle kolon donatısı (Kolon sayfası): boyuna toplam { n, phi } (çift, ≥ 4) ya da Majör { n, phi } (çift, ≥ 4) / Minör { n, phi } (çift, ≥ 2; aynı çap),
+// Elle kolon donatısı (Kolon sayfası): boyuna toplam { n, phi } (çift, ≥ 4) ya da Majör { n, phi } (çift, ≥ 4; köşeler dahil) / Minör { n, phi } (çift, ≥ 2; çapı farklı olabilir),
 // etriye { phi, sOrta, sSar, sBir?, sEk? } (mm); kolon adıyla bütün katlarda (d.ozel gibi aks sayısına bağlı). Toplam ile Majör/Minör birlikte saklanmaz.
 export const KOLON_DONATI = { boyuna: 'boyuna', major: 'boyunaMajor', minor: 'boyunaMinor', etriye: 'enine' }; // hücre → gösterilen sonuç alanı
 const KOLON_ALAN = { boyuna: ['n', 'phi'], major: ['n', 'phi'], minor: ['n', 'phi'], etriye: ['phi', 'sOrta', 'sSar', 'sBir', 'sEk'] }; // kayıttaki alanlar
@@ -95,7 +95,7 @@ export function durumYukle(depo = globalThis.localStorage, temizle = true) {
   if (k?.ozelNx === d.ozelNx) for (const [ad, o] of Object.entries(nesne(k.ozel))) { const t = sec(o, SINIR.kolon); if (/^S\d+$/.test(ad) && t) d.ozel[ad] = t; }
   if (k?.ozelNx === d.ozelNx) for (const [ad, o] of Object.entries(nesne(k.kolonDonati))) { // kolon adı → { boyuna | major, minor, etriye }
     const t = Object.fromEntries(Object.entries(nesne(o)).filter(([x, v]) => kolonDonatiGecerli(x, v)).map(([x, v]) => [x, Object.fromEntries(KOLON_ALAN[x].filter(a => v[a] != null).map(a => [a, v[a]]))]));
-    if (t.boyuna || (t.major && t.minor && t.major.phi !== t.minor.phi)) { delete t.major; delete t.minor; } // toplam ya da Majör/Minör (aynı çap)
+    if (t.boyuna) { delete t.major; delete t.minor; } // toplam ya da Majör/Minör
     if (/^S\d+$/.test(ad) && Object.keys(t).length) d.kolonDonati[ad] = t;
   }
   for (const [a, o] of Object.entries(nesne(k?.kirisOzel))) { const t = sec(o, SINIR.kiris); if (/^([A-Z]|\d{1,2})(\+\d+(,\d)?)?$/.test(a) && t) d.kirisOzel[a] = t; }
@@ -310,12 +310,11 @@ export function ozelDegistir(d, r, tip, ad, k, metin) {
     const m = k !== 'etriye' ? /^(\d{1,2})\s*[φΦøØfFxX*]\s*(\d{2})$/.exec(t)
       : /^[φΦøØfF]?\s*(\d{1,2})\s*\/\s*(\d{1,2}(?:\.\d)?)\s*\/\s*(\d{1,2}(?:\.\d)?)(?:\s*\/\s*(\d{1,2}(?:\.\d)?))?(?:\s*\/\s*(\d{1,2}(?:\.\d)?))?$/.exec(t);
     const v = m && (k !== 'etriye' ? { n: +m[1], phi: +m[2] } : { phi: +m[1], sOrta: s(m[2]), sSar: s(m[3]), ...(m[4] && { sBir: s(m[4]) }), ...(m[5] && { sEk: s(m[5]) }) });
-    const ob = { major: 'minor', minor: 'major' }[k]; // Majör ↔ Minör aynı çapta: yeni çap öbürüne de geçer (ponytail: farklı çap yok)
     if (/^(|—|-)$/.test(t) || (k === 'minor' && t === '0')) delete o[k];
     else if (!kolonDonatiGecerli(k, v)) return k === 'etriye' ? `${ad} etriye: çap ve orta/sarılma aralığını yaz (ör. φ10/15/10; birleşim ve ek bölgesiyle φ8/15/6/10/10, cm; ${ETR_S[0] / 10}–${ETR_S[1] / 10} cm). Çap ${CAP.kolonEtriye.join(', ')} mm`
       : `${ad} ${{ boyuna: 'boyuna', major: 'majör (iki majör yüz, köşeler dahil)', minor: 'minör (öbür iki yüzün köşesiz ara çubukları; yoksa 0)' }[k]}: çift sayıda, ` +
         `en az ${k === 'minor' ? 2 : KOLON_CUBUK[0]} çubuk ve çapını yaz (ör. ${k === 'minor' ? 4 : 8}φ16 ya da ${k === 'minor' ? 4 : 8}x16; en çok ${KOLON_CUBUK[1]}). Çap ${KOLON_CAP.join(', ')} mm`;
-    else { o[k] = v; if (o[ob]) o[ob] = { ...o[ob], phi: v.phi }; for (const x of { boyuna: ['major', 'minor'], major: ['boyuna'], minor: ['boyuna'] }[k] ?? []) delete o[x]; } // son yazılan geçerli
+    else { o[k] = v; for (const x of { boyuna: ['major', 'minor'], major: ['boyuna'], minor: ['boyuna'] }[k] ?? []) delete o[x]; } // son yazılan geçerli
     if (Object.keys(o).length) d.kolonDonati[ad] = o; else delete d.kolonDonati[ad];
     return null;
   }
@@ -587,7 +586,7 @@ const IPUCU = {
   girdi: ' · Değer hücresine yaz, Enter ya da ↓ sonraki satır; hesap kendiliğinden yenilenir',
   doseme: r => ` · h${r.tur === 'disli' || r.tur === 'kaset' ? ', t' : ''} hücresine yaz: kat döşemesi elle (turuncu, denetlenir), sil: otomatik`,
   kiris: ' · Düşey yük ön hesabı · b, h hücresine yaz: aks boyunca elle (turuncu, denetlenir) · donatı (3φ16) ve Enine (φ8/18/9) hücresine yaz: elle, bütün katlarda · sil: otomatik',
-  kolon: ' · b, h hücresine yaz: elle boyut · Boyuna toplam (8φ16) ya da Majör/Minör (8φ14, 4φ14; aynı çap) ve Etriye (φ8/15/6/10/10: φ/orta/sarılma/birleşim/ek, cm; birleşim ve ek yazılmazsa türetilir) hücresine yaz: elle donatı, bütün katlarda (turuncu, denetlenir; yetmezse kesit büyütülmez) · sil: otomatik',
+  kolon: ' · b, h hücresine yaz: elle boyut · Boyuna toplam (8φ16) ya da Majör/Minör (8φ16, 4φ14; çaplar farklı olabilir) ve Etriye (φ8/15/6/10/10: φ/orta/sarılma/birleşim/ek, cm; birleşim ve ek yazılmazsa türetilir) hücresine yaz: elle donatı, bütün katlarda (turuncu, denetlenir; yetmezse kesit büyütülmez) · sil: otomatik',
   perde: ' · ℓ<sub>w</sub> tüm katlar için toplam perde uzunluğu, sil: otomatik',
   subasman: ' · Net uzunluk mevcut mesnet yüzleri arasındadır. Radyeye perde öz ağırlığı eklenir.',
   radye: ' · Radye satırında h, taşma hücresine yaz: elle (turuncu, denetlenir), sil: otomatik',

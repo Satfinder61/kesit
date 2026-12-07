@@ -3,7 +3,7 @@
 // β ile büyütülür (TS 500 7.6.2); güçlü kolon TBDY 7.3.5 (ΣMr,kolon ≥ 1,2·ΣMr,kiriş); etriye TBDY 7.3.4 (sarılma Denk. 7.1,
 // orta bölge 7.3.4.2) ve kesme güvenliği TBDY 7.3.7.
 // ponytail: detay kuralları her zaman süneklik düzeyi yüksek (DTS 1–2) — DTS 3–4 için de güvenli yan.
-import { kolonCubuk, kolonYuzMax, alan, CAP } from './donati.js';
+import { kolonCubuk, kolonYuzMax, kolonYuzSigar, alan, CAP } from './donati.js';
 import { EC } from './sehim.js';
 import { bicim, aralik } from './bicim.js';
 
@@ -54,7 +54,8 @@ export const yuzlar = (n, uzunB, mb = Infinity, mh = Infinity) => {
 // ponytail: doğrusal etkileşim (Bresler yük çizgisi α = 1) güvenli yan; kesin eğik eğilme yüzeyi daha az donatı verebilir.
 // elle (Kolon sayfası, bütün katlarda; elleBoyuna): { n, phi } konan çubuklar; seçim yapılmaz, aynı koşullar bu çubuklarla denetlenir (elleDen;
 // sığmasa da eşit dağılımla hesaplanır). Karede iki yerleşimden daha az koşul bozan alınır. major (Majör/Minör yazıldıysa): majör yüzlerdeki
-// çubuk sayısı; yüz dağılımı (nb, nh) kolonYazim'deki gibi sabit, aynı koşullar o dağılımla.
+// çubuk sayısı; yüz dağılımı (nb, nh) kolonYazim'deki gibi sabit, aynı koşullar o dağılımla. phim: minör yüzlerin köşesiz ara çubuklarının çapı
+// (köşeler ve majör yüzler phi): A_s, ρ ve yüz alanları (AfX, AfY; M_r, güçlü kolon, eğik eğilme) çubuk başına, sığma yüzün en büyük çapıyla.
 export function boyunaDonati(b, h, Nd, mz, gucluX, gucluY, bX = 1, bY = 1, istem = null, elle = null) {
   const Ac = b * h, dp = DP;
   const eX = 15 + 0.03 * b, eY = 15 + 0.03 * h;         // TS 500 6.3.10 (b: X doğrultusundaki boyut)
@@ -75,22 +76,24 @@ export function boyunaDonati(b, h, Nd, mz, gucluX, gucluY, bX = 1, bY = 1, istem
   // Güçlü kolon her düğümde: M_ra (alttaki kolon, N_alt) + M_rü (üstteki, N_üst); en küçüğü belirler (TBDY 7.3.5.1–2)
   const gEn = (gl, MrN) => (gl?.dugum ?? []).reduce((m, [Na, Nu], i) => { const a = MrN(Na), v = a + (Nu === Na ? a : MrN(Nu)); return v < m.v ? { v, i } : m; }, { v: Infinity, i: -1 }); // N_alt = N_üst: bir kez
   if (elle) {
-    const { n, phi, major } = elle, A = alan(phi), rho = n * A / Ac, kotu = r => r.elleDen.filter(x => !x.ok).length;
+    const { n, phi, major, phim = phi } = elle, A = alan(phi), dA = alan(phim) - A, kotu = r => r.elleDen.filter(x => !x.ok).length; // dA = 0: tek çap
+    const As = n * A + (major ? (n - major) * dA : 0), rho = As / Ac, cubuk = { n, phi, As, ...(phim !== phi && { phim, major }) }, P = Math.max(phi, phim);
     const D = major && (b <= h ? [major / 2, (n - major) / 2 + 2] : [(n - major) / 2 + 2, major / 2]); // Majör/Minör: [nb, nh] verilen (b ≤ h: b yüzleri majör)
+    const [pb, ph] = b <= h ? [phi, P] : [P, phi]; // toplam yazıldıysa tek çap; Majör/Minör: majör yüz phi, minör yüz 2 köşe phi + ara phim
     return (D ? [null] : b === h ? [true, false] : [b > h]).map(uzunB => {
-      const yer = D ? (D[0] <= kolonYuzMax(b, phi) && D[1] <= kolonYuzMax(h, phi) ? D : null) : yuzlar(n, uzunB, kolonYuzMax(b, phi), kolonYuzMax(h, phi));
-      const [nb, nh] = yer ?? D ?? yuzlar(n, uzunB), AfX = nh * A, AfY = nb * A;
+      const yer = D ? ((b <= h ? D[0] <= kolonYuzMax(b, phi) && kolonYuzSigar(h, D[1], phi, phim) : kolonYuzSigar(b, D[0], phi, phim) && D[1] <= kolonYuzMax(h, phi)) ? D : null) : yuzlar(n, uzunB, kolonYuzMax(b, pb), kolonYuzMax(h, ph));
+      const [nb, nh] = yer ?? D ?? yuzlar(n, uzunB), AfX = nh * A + (b <= h ? (nh - 2) * dA : 0), AfY = nb * A + (b > h ? (nb - 2) * dA : 0); // minör yüz: 2 köşe phi + ara phim
       const MrX = kolonMr(h, b, AfX, dp, Nd, mz), MrY = kolonMr(b, h, AfY, dp, Nd, mz), MdX = bX * Nd * eX / 1000, MdY = bY * Nd * eY / 1000;
       const gx = gEn(gucluX, N => kolonMr(h, b, AfX, dp, N, mz)), gy = gEn(gucluY, N => kolonMr(b, h, AfY, dp, N, mz)), io = istemOran(AfX, AfY, true);
       const gk = [[gucluX, gx.v, 'X'], [gucluY, gy.v, 'Y']].filter(([gl]) => gl?.dugum?.length);
       const elleDen = [ // madde: bozulunca sağlanmaz sayılan madde (ilk bulunan; katli.js'te Güçlü kolon ve e_min ayrı madde değil)
         { ad: 'ρ', yazi: `ρ = %${tr(rho * 100)} (%1 ≤ ρ ≤ %4)`, ok: rho >= 0.01 - 1e-9 && rho <= 0.04 + 1e-9, madde: ['Boyuna donatı'] },
-        { ad: 'sığma', yazi: `${n}φ${phi} yüzlere tek sırada ${yer ? `sığıyor (${nb}/${nh})` : 'sığmıyor'} (net aralık ≥ max(1,5φ; 4 cm))`, ok: !!yer, madde: ['Boyuna donatı'] },
+        { ad: 'sığma', yazi: `${cubukYaz(cubuk)} yüzlere tek sırada ${yer ? `sığıyor (${nb}/${nh})` : 'sığmıyor'} (net aralık ≥ max(1,5φ; 4 cm))`, ok: !!yer, madde: ['Boyuna donatı'] },
         { ad: 'e_min', yazi: `M_r X ${tr(MrX, 0)} / Y ${tr(MrY, 0)} ${MrX >= MdX && MrY >= MdY ? '≥' : '<'} β·N_d·e_min ${tr(MdX, 0)} / ${tr(MdY, 0)} kNm`, ok: MrX >= MdX && MrY >= MdY, madde: ['En küçük dışmerkezlik', 'Boyuna donatı'] },
         ...gk.map(([gl, v, y]) => ({ ad: `güçlü kolon ${y}`, yazi: `güçlü kolon ${y}: M_ra + M_rü ${tr(v, 0)} ${v >= 1.2 * gl.Mr ? '≥' : '<'} 1,2·ΣM_r ${tr(1.2 * gl.Mr, 0)} kNm`, ok: v >= 1.2 * gl.Mr, madde: ['Güçlü kolon', 'Boyuna donatı'] })),
         ...(istem?.length ? [{ ad: 'eğik eğilme', yazi: `eğik eğilme β·M_x/M_rx + β·M_y/M_ry = ${tr(io.oran)} ${io.oran <= 1 + 1e-9 ? '≤' : '>'} 1`, ok: io.oran <= 1 + 1e-9, madde: ['Eğik eğilme', 'Boyuna donatı'] }] : []),
       ];
-      return { cubuk: { n, phi, As: n * A }, rho, MrX, MrY, MdX, MdY, gX: gx.v, gY: gy.v, gXi: gx.i, gYi: gy.i, AfX, AfY, nb, nh,
+      return { cubuk, rho, MrX, MrY, MdX, MdY, gX: gx.v, gY: gy.v, gXi: gx.i, gYi: gy.i, AfX, AfY, nb, nh,
         istemOran: io.oran, istemEn: io.en?.MrX != null ? io.en : null, elleDen }; // burkulmada (β sonsuz) istem M_r'siz döner
     }).reduce((a, r) => kotu(r) < kotu(a) ? r : a);
   }
@@ -125,9 +128,9 @@ export const KOLON_YAZIM = 'Yazım (ideCAD gibi): Majör, majör eksen eğilmesi
   'Minör, öbür iki yüzün köşesiz ara çubukları; Majör + Minör = toplam. Etriye φ/orta/sarılma/birleşim/ek (cm): ek bölgesi, boyuna bindirmesinin yapıldığı ' +
   'kolon orta üçte biri, s ≤ b_min/3 ve 15 cm (TBDY 7.3.3.1).';
 export function kolonYazim(b, h, bd, et, sB = et.sBir ?? et.sSar) {
-  const [nM, nm] = b <= h ? [bd.nb, bd.nh] : [bd.nh, bd.nb], f = bd.cubuk.phi;
+  const [nM, nm] = b <= h ? [bd.nb, bd.nh] : [bd.nh, bd.nb], f = bd.cubuk.phi; // Minör ara çubukları kendi çapıyla (phim)
   const sEk = et.sEk ?? Math.floor(Math.min(Math.min(b, h) / 3, 150, et.sOrta) / 10) * 10;
-  return { boyunaMajor: `${2 * nM}φ${f}`, boyunaMinor: nm > 2 ? `${2 * (nm - 2)}φ${f}` : '—', etrEk: aralik(et.phi, sEk),
+  return { boyunaMajor: `${2 * nM}φ${f}`, boyunaMinor: nm > 2 ? `${2 * (nm - 2)}φ${bd.cubuk.phim ?? f}` : '—', etrEk: aralik(et.phi, sEk),
     enine: `φ${et.phi}/${[et.sOrta, et.sSar, sB, sEk].map(s => bicim(s / 10, 1)).join('/')}` };
 }
 
@@ -140,9 +143,11 @@ export function kolonYazim(b, h, bd, et, sB = et.sBir ?? et.sSar) {
 // Seçim sırası: kollar çubuğa yeter ve kesme yeter > ara çubukla kesme yeter > kesme yetmez (kesme = false: kesit büyümeli).
 // elle (Kolon sayfası): { boyuna | major, minor, etriye: { phi, sOrta, sSar, sBir?, sEk? } (mm) }. Elle etriyede çap ve aralıklar konan (kollar yine
 // A_sh ve 25φw ile), kesme: konan aralıkla V_r ≥ V_e (aralık sınırları elleMadde'de); sBir, sEk dönüşe geçer (kolonYazim, birleşim);
-// elle boyunada ara çubuk eklenemez: kollar çubuktan çoksa nGerek yerine kolEksik.
+// elle boyunada ara çubuk eklenemez: kollar çubuktan çoksa nGerek yerine kolEksik. Farklı çaplı Majör/Minör (phiL Majör çapı, phim elle'den):
+// φw ≥ φl/3 büyük çapla, 6φl ve 12φl aralık sınırları küçük çapla (güvenli yan).
 export function etriye(b, h, phiL, Nd, ln, mz, nb, nh, kes = null, elle = null) {
   const bmin = Math.min(b, h), bmax = Math.max(b, h), Ac = b * h, Ack = (b - 2 * ORTU) * (h - 2 * ORTU), E = elle?.etriye;
+  const pm = elleBoyuna(elle)?.phim ?? phiL, lMax = Math.max(phiL, pm), lMin = Math.min(phiL, pm);
   const sarBoy = Math.max(ln / 6, 1.5 * bmax, 500);                                   // TBDY 7.3.4.1
   const katsayi = Nd * 1000 > 0.2 * Ac * mz.fck ? 1 : 2 / 3;                         // Denk. 7.1; Nd ≤ 0,2·Ac·fck ise 2/3
   const fywk = mz.fyk, fywd = mz.fyk / 1.15, dX = b - DP, dY = h - DP;
@@ -150,15 +155,15 @@ export function etriye(b, h, phiL, Nd, ln, mz, nb, nh, kes = null, elle = null) 
   const VcX = vc(h, dX), VcY = vc(b, dY), sifir = !!kes && kes.Nmin * 1000 <= 0.05 * Ac * mz.fck;   // TBDY 7.3.7.6
   let ek = null, kesmesiz = null;
   for (const phi of E ? [E.phi] : CAP.kolonEtriye) {
-    if (phi < phiL / 3 && !E) continue;                                              // TS 500 7.4.1: φw ≥ φl/3
-    const sSar0 = Math.max(50, Math.floor(Math.min(bmin / 3, 150, 6 * phiL) / 10) * 10), sA = E?.sSar ?? sSar0; // TBDY 7.3.4.1(a)
+    if (phi < lMax / 3 && !E) continue;                                              // TS 500 7.4.1: φw ≥ φl/3
+    const sSar0 = Math.max(50, Math.floor(Math.min(bmin / 3, 150, 6 * lMin) / 10) * 10), sA = E?.sSar ?? sSar0; // TBDY 7.3.4.1(a)
     const kol = dim => {
       const bk = dim - 2 * ORTU - phi;
       const Ash = katsayi * Math.max(0.30 * sA * bk * (Ac / Ack - 1) * mz.fck / fywk, 0.075 * sA * bk * mz.fck / fywk);
       return Math.max(2, Math.ceil(Ash / alan(phi) - 1e-9), Math.ceil(bk / (25 * phi)) + 1); // kol aralığı ≤ 25φw
     };
     const kx = kol(b), ky = kol(h);                                                  // b doğrultusundaki boyut için kol sayısı
-    const sOrta0 = Math.floor(Math.min(bmin / 2, 200, 12 * phiL) / 10) * 10;         // TBDY 7.3.4.2; TS 500 7.4.1
+    const sOrta0 = Math.floor(Math.min(bmin / 2, 200, 12 * lMin) / 10) * 10;         // TBDY 7.3.4.2; TS 500 7.4.1
     // V_w = (A_sw/s)·f_ywd·d (TS 500 Denk. 8.5) ≥ V_e − V_c → s ≤ A_sw·f_ywd·d/(V_e − V_c)
     const sK = (n, d, Ve, Vc) => Ve > Vc ? n * alan(phi) * fywd * d / ((Ve - Vc) * 1000) : Infinity;
     const Vr = (n, d, Vc, s) => Vc + n * alan(phi) * fywd * d / s / 1000;
@@ -179,10 +184,11 @@ export function etriye(b, h, phiL, Nd, ln, mz, nb, nh, kes = null, elle = null) 
   return son;
 }
 
-// Elle boyuna (Kolon sayfası): toplam { n, phi } ya da Majör/Minör dağılımı → { n, phi, major } (boyunaDonati). Yazılmayan taraf en az:
-// Majör yoksa yalnız 4 köşe, Minör yoksa ara çubuk yok. ponytail: Majör ve Minör aynı çapta (ideCAD farklı çapa da izin verir); farklı çap için
-// yüz alanları (AfX, AfY) ve sığma çap başına hesaplanmalı.
-export const elleBoyuna = o => o?.boyuna ?? (o?.major || o?.minor ? { n: (o.major?.n ?? 4) + (o.minor?.n ?? 0), phi: (o.major ?? o.minor).phi, major: o.major?.n ?? 4 } : null);
+// Elle boyuna (Kolon sayfası): toplam { n, phi } ya da Majör/Minör dağılımı → { n, phi, major, phim } (boyunaDonati; phi Majör çapı, köşeler
+// dahil; phim Minör çapı). Yazılmayan taraf en az: Majör yoksa yalnız 4 köşe (Minör çapında), Minör yoksa ara çubuk yok.
+export const elleBoyuna = o => o?.boyuna ?? (o?.major || o?.minor ? { n: (o.major?.n ?? 4) + (o.minor?.n ?? 0), phi: (o.major ?? o.minor).phi, major: o.major?.n ?? 4, phim: (o.minor ?? o.major).phi } : null);
+// Boyuna yazımı (toplam hücresi, madde): 12φ14; farklı çaplı Majör/Minör 8φ16 + 4φ14
+export const cubukYaz = c => c.phim ? `${c.major}φ${c.phi} + ${c.n - c.major}φ${c.phim}` : `${c.n}φ${c.phi}`;
 // Elle donatı maddesi (zincir.js, katli.js; sonla'dan önce): konan boyuna (bd.elleDen) ve etriyenin denetimleri tek maddede. Sağlanmasa da
 // kesit bu yüzden büyütülmez (elle: true; büyütme kararları saymaz). Konan donatıyla hesaplanan maddeler de işaretlenir; bozulan denetim
 // kendi maddesini de sağlanmaz yapar (ör. ρ < %1 → Boyuna donatı).
@@ -194,13 +200,14 @@ export const kolonDonatiMetin = o => ['boyuna', 'major', 'minor', 'etriye'].filt
 // Elle birleşim aralığı: birleşim hesabı varsa et.birlesim (zincir.js, katli.js: TBDY 7.5.2.3, sarılma etriyesinin %40/%60'ı aynı kollarla ve
 // s ≤ 15/10 cm) sınırıyla, yoksa (kirişsiz) sarılma bölgesi kadar sık; ek bölgesi s ≤ min(b_min/3; 15 cm) (TBDY 7.3.3.1) ve orta bölgeden seyrek değil.
 export function elleMadde(e, elle, bd, et) {
-  const E = elle.etriye, phiL = bd?.cubuk.phi, bmin = Math.min(e.b, e.h), sS = Math.min(bmin / 3, 150, 6 * phiL), sO = Math.min(bmin / 2, 200, 12 * phiL);
-  const okF = E?.phi >= phiL / 3 - 1e-9, okS = E?.sSar <= sS + 1e-9, okO = E?.sOrta <= sO + 1e-9, le = ok => ok ? '≤' : '>';
+  const E = elle.etriye, p = bd?.cubuk.phi, pm = bd?.cubuk.phim ?? p, lMax = Math.max(p, pm), lMin = Math.min(p, pm), [fx, fn] = pm !== p ? ['φl,max', 'φl,min'] : ['φl', 'φl']; // farklı çap: güvenli yan
+  const bmin = Math.min(e.b, e.h), sS = Math.min(bmin / 3, 150, 6 * lMin), sO = Math.min(bmin / 2, 200, 12 * lMin);
+  const okF = E?.phi >= lMax / 3 - 1e-9, okS = E?.sSar <= sS + 1e-9, okO = E?.sOrta <= sO + 1e-9, le = ok => ok ? '≤' : '>';
   const sE = Math.min(bmin / 3, 150, E?.sOrta), okE = E?.sEk <= sE + 1e-9, B = et?.birlesim, sB = B?.s ?? E?.sSar, okB = E?.sBir <= sB + 1e-9;
   const den = [...(elleBoyuna(elle) ? bd?.elleDen ?? [] : []), ...(E && bd ? [ // konan etriye: aralıklar kesilmemiş sınırlarla (TBDY 7.3.4.1–2), kesme konan aralıkla (etriye)
-    { ad: 'φw', yazi: `etriye φ${E.phi} ${okF ? '≥' : '<'} φl/3 = ${tr(phiL / 3, 1)} mm`, ok: okF, madde: ['Etriye'] },
-    { ad: 'sarılma aralığı', yazi: `sarılma s = ${tr(E.sSar / 10, 1)} ${le(okS)} min(b/3; 15 cm; 6φl) = ${tr(sS / 10, 1)} cm`, ok: okS, madde: ['Etriye'] },
-    { ad: 'orta aralık', yazi: `orta s = ${tr(E.sOrta / 10, 1)} ${le(okO)} min(b/2; 20 cm; 12φl) = ${tr(sO / 10, 1)} cm`, ok: okO, madde: ['Etriye'] },
+    { ad: 'φw', yazi: `etriye φ${E.phi} ${okF ? '≥' : '<'} ${fx}/3 = ${tr(lMax / 3, 1)} mm`, ok: okF, madde: ['Etriye'] },
+    { ad: 'sarılma aralığı', yazi: `sarılma s = ${tr(E.sSar / 10, 1)} ${le(okS)} min(b/3; 15 cm; 6${fn}) = ${tr(sS / 10, 1)} cm`, ok: okS, madde: ['Etriye'] },
+    { ad: 'orta aralık', yazi: `orta s = ${tr(E.sOrta / 10, 1)} ${le(okO)} min(b/2; 20 cm; 12${fn}) = ${tr(sO / 10, 1)} cm`, ok: okO, madde: ['Etriye'] },
     ...(E.sBir ? [{ ad: 'birleşim aralığı', yazi: `birleşim s = ${tr(E.sBir / 10, 1)} ${le(okB)} ${B ? `min(${tr(B.sLim / 10, 1)} cm; sarılma s/${tr(B.oran, 1)})` : 'sarılma s (birleşim hesabı yok)'} = ${tr(sB / 10, 1)} cm`, ok: okB, madde: ['Birleşim etriyesi', 'Etriye'] }] : []),
     ...(E.sEk ? [{ ad: 'ek bölgesi aralığı', yazi: `ek bölgesi s = ${tr(E.sEk / 10, 1)} ${le(okE)} min(b/3; 15 cm; orta s) = ${tr(sE / 10, 1)} cm`, ok: okE, madde: ['Etriye'] }] : []),
     ...(et?.VrSarX != null ? [{ ad: 'kesme', yazi: `V_e ${le(et.kesme)} V_r (sarılma ve orta bölge, X ve Y)`, ok: et.kesme, madde: ['Kolon kesmesi', 'Kolon kapasite kesmesi'] }] : [])] : []),

@@ -404,7 +404,7 @@ export const SAYFALAR = [
   { ad: 'katKolonYukleri', baslik: 'Kat kolon yükleri', adim: 'kolon', yuk: true,
     dizi: r => (r.katKolonYukleri ?? []).map(e => ({ ...e, kolonAd: e.ad, ad: `${e.kat}-${e.ad}` })), spec: SPEC.katKolonYukleri },
   { ad: 'perde', baslik: 'Perde', adim: 'kolon', dizi: r => r.perdeler, spec: SPEC.perde, goster: r => r.perde },
-  { ad: 'deprem', baslik: 'Deprem', adim: 'kolon', ozet: true, dizi: r => r.deprem?.katlar ?? [], spec: SPEC.deprem, not: r => depremNot(r), goster: r => r.tur !== 'kirissiz' && !r.katli },
+  { ad: 'deprem', baslik: 'Deprem', adim: 'kolon', ozet: true, dizi: r => r.deprem?.katlar ?? [], spec: SPEC.deprem, not: r => depremNot(r), goster: r => r.tur !== 'kirissiz' },
   { ad: 'radye', baslik: 'Radye', adim: 'temel', dizi: r => [r.radye, ...r.radyeSerit, ...r.radyePerde], spec: SPEC.radye },
   { ad: 'subasman', baslik: 'Su basman', adim: 'temel', dizi: r => r.subasmanlar ?? [], spec: SPEC.subasman, goster: r => r.subasman },
   { ad: 'radyeZ', baslik: 'Radye zımbalama', adim: 'temel', dizi: r => r.radyeZimb, spec: SPEC.zimb },
@@ -417,7 +417,7 @@ const METRAJ_NOT = `Yaklaşık metraj, bütün bina: beton ve kalıp eleman öl�
 const metrajSatir = e => [e.beton != null && `beton ${tr(e.beton)} m³`, e.kalip != null && `kalıp ${tr(e.kalip, 1)} m²`, `donatı ${tr(e.ton)} t`].filter(Boolean).join(' · ');
 // Deprem sayfası notu: yöntem, periyot, azaltma ve taban kesmesi (iki doğrultu)
 const depremNot = r => { const d = r?.deprem;
-  if (!d) return 'Deprem çözümlemesi yok: kirişsiz döşemede deprem perdelerle karşılanır, katlı hesapta yalnız düşey yük.';
+  if (!d) return 'Deprem çözümlemesi yok: kirişsiz döşemede deprem perdelerle karşılanır.';
   if (!d.deprem) return 'S_D1 = 0: deprem yükü uygulanmadı; çerçeveler yalnız düşey yükle çözüldü (kolon momentleri 1,4G + 1,6Q).';
   const y = (a, D) => `${a}: T = ${tr(D.T, 3)} s (Rayleigh ${tr(D.TR, 3)} s, ≤ 1,4·T_pA = ${tr(1.4 * d.TpA, 3)} s), S_ae = ${tr(D.Sae, 3)}, R = ${D.R}, D = ${tr(D.D, 1)}, R_a = ${tr(D.Ra, 2)}, ` +
     `V_t = ${tr(D.Vt, 0)} kN${D.enAz ? ' (alt sınır 0,04·W·I·S_DS)' : ''}${d.perdeli ? `, çerçeve payı %${tr(D.pay * 100, 0)}` : ''}`;

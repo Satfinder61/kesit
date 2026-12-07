@@ -45,9 +45,10 @@ const ters = A => A.map((_, j) => coz(A.map(r => r.slice()), A.map((_, i) => +(i
 
 // Düzlem çerçeve. dugumler: [{ s (m), dikey: { EI, GA, EA } | null, ad? }], kirisler: [{ i, j, ai, aj (rijit kol: esnek uç = s + a),
 // EI, L, wG, wQ (kN/m) }], H: kat yükseklikleri (m). Serbest düğümün (dikey eleman yok) düşey yer değiştirmesi tutulu (dik kirişe oturur).
+// EI, GA, EA, wG, wQ sayı ya da kat başına dizi olabilir (katlı hesap: kesitler katta değişir).
 // Serbestlikler kat kat: [u_k, (v, φ) düğüm başına]; taban ankastre.
 export function cerceve({ dugumler, kirisler, H }) {
-  const N = H.length, idx = [], kat = [];
+  const N = H.length, idx = [], kat = [], at = (v, k) => Array.isArray(v) ? v[k] : v;
   let n = 0;
   for (let k = 0; k < N; k++) {
     const u = n++, d = dugumler.map(x => ({ v: x.dikey ? n++ : -1, f: n++ }));
@@ -59,13 +60,13 @@ export function cerceve({ dugumler, kirisler, H }) {
     dugumler.forEach((x, i) => { if (!x.dikey) return;
       // kolon k: alt kat k − 1 (taban −1), üst kat k; eğilmede w = −u (dikey çubuğun sol normali)
       elemanlar.push({ tip: 'd', k, i, d: [dof(k - 1, i, 'u'), dof(k - 1, i, 'f'), dof(k, i, 'u'), dof(k, i, 'f')], sg: [-1, 1, -1, 1],
-        K: egilmeK(x.dikey.EI, x.dikey.GA, H[k]), ea: x.dikey.EA / H[k], v: [dof(k - 1, i, 'v'), dof(k, i, 'v')] });
+        K: egilmeK(at(x.dikey.EI, k), at(x.dikey.GA, k), H[k]), ea: at(x.dikey.EA, k) / H[k], v: [dof(k - 1, i, 'v'), dof(k, i, 'v')] });
     });
     for (const e of kirisler) {
-      const T = [[1, e.ai, 0, 0], [0, 1, 0, 0], [0, 0, 1, e.aj], [0, 0, 0, 1]], K = egilmeK(e.EI, 0, e.L);
+      const T = [[1, e.ai, 0, 0], [0, 1, 0, 0], [0, 0, 1, e.aj], [0, 0, 0, 1]], K = egilmeK(at(e.EI, k), 0, e.L);
       const Kg = T[0].map((_, a) => T[0].map((_, b) => T.reduce((s, r, p) => s + r[a] * T.reduce((t, q, m) => t + K[p][m] * q[b], 0), 0)));
       const L = e.L, fef = w => [w * L / 2, w * L * L / 12, w * L / 2, -w * L * L / 12]; // aşağı yayılı yükün ankastrelik uç kuvvetleri
-      elemanlar.push({ tip: 'k', k, e, T, K, Kg, d: [dof(k, e.i, 'v'), dof(k, e.i, 'f'), dof(k, e.j, 'v'), dof(k, e.j, 'f')], fG: fef(e.wG), fQ: fef(e.wQ) });
+      elemanlar.push({ tip: 'k', k, e, T, K, Kg, d: [dof(k, e.i, 'v'), dof(k, e.i, 'f'), dof(k, e.j, 'v'), dof(k, e.j, 'f')], fG: fef(at(e.wG, k)), fQ: fef(at(e.wQ, k)) });
     }
   }
   let B = 0;
@@ -102,17 +103,18 @@ export function cerceve({ dugumler, kirisler, H }) {
 // Bina modeli ve çözüm.
 // p: { ag, kirisler (kiris.js: hat, x0, x1, b, h, gOrt, qOrt), kolonlar: [{ ad, i, j, x, y, b, h }] (tasarlanan ve perde düğümü),
 //   perdeler (tam açıklık: yon, no, k0, k1, bw, lw, dugumler), H: kat yükseklikleri (mm), WG, WQ: kat başına ağırlık (kN, dizi),
-//   fck, SDS, SD1, kullanim }
+//   fck, SDS, SD1, kullanim; katlı hesapta kolon b, h kat başına dizi, katKirisler kat başına kiriş listesi (geometri aynı, kesit/yük katta) }
 // Döner: { T, Vt, Ra, R, D, I, n, katlar: [...], kolon: Map(ad → [kat: { G, Q, E: [E1, E2] }]) } ya da SD1 = 0 iken E'siz.
 export function depremCoz(p) {
-  const { ag, fck } = p, E = EC[fck] * 1000, Gm = E / 2.4, N = p.H.length, H = p.H.map(h => h / 1000), mm = v => v / 1000;
+  const { ag, fck } = p, E = EC[fck] * 1000, Gm = E / 2.4, N = p.H.length, H = p.H.map(h => h / 1000), mm = v => v / 1000, katta = (v, k) => Array.isArray(v) ? v[k] : v;
   const xc = ag.xs.at(-1) / 2, yc = ag.ys.at(-1) / 2, Lx = ag.xs.at(-1), Ly = ag.ys.at(-1);
   const yut = (ad, yon) => p.perdeler.some(w => w.yon === yon && w.dugumler.includes(ad));
   const cerceveler = ag.hatlar.map((hat, hi) => {
     const x = hat.yon === 'x', konum = x ? ag.ys[hat.no] : ag.xs[hat.no], P = x ? ag.xs : ag.ys, dugumler = [], bul = s => dugumler.findIndex(d => Math.abs(d.s - s) < 1e-6);
     for (const c of p.kolonlar) if ((x ? c.j : c.i) === hat.no && !yut(c.ad, hat.yon)) {
-      const [d, w] = x ? [c.b, c.h] : [c.h, c.b], A = mm(d) * mm(w); // d: çerçeve doğrultusundaki boyut
-      dugumler.push({ s: x ? c.x : c.y, ad: c.ad, dikey: { EI: 0.7 * E * mm(w) * mm(d) ** 3 / 12, GA: Gm * A * 5 / 6, EA: E * A } });
+      const ol = k => { const b = katta(c.b, k), h = katta(c.h, k), [d, w] = x ? [b, h] : [h, b]; return { d: mm(d), w: mm(w) }; }; // d: çerçeve doğrultusundaki boyut
+      const o = H.map((_, k) => ol(k));
+      dugumler.push({ s: x ? c.x : c.y, ad: c.ad, dikey: { EI: o.map(({ d, w }) => 0.7 * E * w * d ** 3 / 12), GA: o.map(({ d, w }) => Gm * d * w * 5 / 6), EA: o.map(({ d, w }) => E * d * w) } });
     }
     const perdeler = p.perdeler.filter(w => w.yon === hat.yon && w.no === hat.no).map(w => {
       const s0 = P[w.k0], s1 = P[w.k1 + 1], A = mm(w.bw) * mm(w.lw);
@@ -124,7 +126,8 @@ export function depremCoz(p) {
       let i = bul(s); if (i < 0) { dugumler.push({ s, dikey: null }); i = dugumler.length - 1; } return [i, 0];
     };
     const kirisler = p.kirisler.filter(e => e.hat === hi).map(e => { const [i, ai] = uc(e.x0), [j, aj] = uc(e.x1);
-      return { i, j, ai, aj, L: e.x1 - e.x0, EI: 0.35 * E * mm(e.b) * mm(e.h) ** 3 / 12, wG: e.gOrt, wQ: e.qOrt, ad: e.ad }; }).filter(e => e.L > 1e-6);
+      const kt = H.map((_, k) => p.katKirisler?.[k]?.find(q => q.hat === hi && Math.abs(q.x0 - e.x0) < 1e-6 && Math.abs(q.x1 - e.x1) < 1e-6) ?? e);
+      return { i, j, ai, aj, L: e.x1 - e.x0, EI: kt.map(q => 0.35 * E * mm(q.b) * mm(q.h) ** 3 / 12), wG: kt.map(q => q.gOrt), wQ: kt.map(q => q.qOrt), ad: e.ad }; }).filter(e => e.L > 1e-6);
     const c = cerceve({ dugumler, kirisler, H });
     return { yon: hat.yon, r: x ? -(konum - yc) : konum - xc, dugumler, c };
   }).filter(f => f.dugumler.some(d => d.dikey));
@@ -189,16 +192,15 @@ export function depremCoz(p) {
 
 // Kolonun tasarım istemleri (kat başına; her katta alt ve üst ucun büyüğü): 1,4G + 1,6Q; G + Q ± E; 0,9G ± E (TBDY 4.4.4; TS 500 6.3).
 // kat: depremCoz kolon dizisi; G1, Q1: kat başına düşey yük (Q1 β ile azaltılmış), n kat. Döner [{ kat, ad, N, mx, my }].
-export function kolonIstem(kat, G1, Q1) {
-  const n = kat.length, l = [];
-  kat.forEach((o, s) => {
-    const NG = G1 * (n - s), NQ = Q1 * (n - s), m = (a, b, k) => Math.max(Math.abs(a * o.G[k][0] + b * o.Q[k][0]), Math.abs(a * o.G[k][1] + b * o.Q[k][1]));
-    l.push({ kat: s + 1, ad: '1,4G + 1,6Q', N: 1.4 * NG + 1.6 * NQ, mx: m(1.4, 1.6, 'x'), my: m(1.4, 1.6, 'y') });
-    for (const E of o.E ?? []) for (const sg of [1, -1]) {
-      if (!(E.mx || E.my || E.N)) continue;
-      l.push({ kat: s + 1, ad: `G + Q ${sg > 0 ? '+' : '−'} E${E.ad}`, N: NG + NQ + sg * E.N, mx: m(1, 1, 'x') + E.mx, my: m(1, 1, 'y') + E.my });
-      l.push({ kat: s + 1, ad: `0,9G ${sg > 0 ? '+' : '−'} E${E.ad}`, N: 0.9 * NG + sg * E.N, mx: m(0.9, 0, 'x') + E.mx, my: m(0.9, 0, 'y') + E.my });
-    }
-  });
+export const kolonIstem = (kat, G1, Q1) => kat.flatMap((o, s) => katIstem(o, G1 * (kat.length - s), Q1 * (kat.length - s), s + 1));
+// Tek katın istemleri; NG, NQ o kattaki birikmiş eksenel yükler (katlı hesap gerçek birikmiş yükü verir)
+export function katIstem(o, NG, NQ, kat) {
+  const m = (a, b, k) => Math.max(Math.abs(a * o.G[k][0] + b * o.Q[k][0]), Math.abs(a * o.G[k][1] + b * o.Q[k][1]));
+  const l = [{ kat, ad: '1,4G + 1,6Q', N: 1.4 * NG + 1.6 * NQ, mx: m(1.4, 1.6, 'x'), my: m(1.4, 1.6, 'y') }];
+  for (const E of o.E ?? []) for (const sg of [1, -1]) {
+    if (!(E.mx || E.my || E.N)) continue;
+    l.push({ kat, ad: `G + Q ${sg > 0 ? '+' : '−'} E${E.ad}`, N: NG + NQ + sg * E.N, mx: m(1, 1, 'x') + E.mx, my: m(1, 1, 'y') + E.my });
+    l.push({ kat, ad: `0,9G ${sg > 0 ? '+' : '−'} E${E.ad}`, N: 0.9 * NG + sg * E.N, mx: m(0.9, 0, 'x') + E.mx, my: m(0.9, 0, 'y') + E.my });
+  }
   return l;
 }

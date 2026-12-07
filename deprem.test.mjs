@@ -46,4 +46,25 @@ yakin(spektrum(1, 0.5, 0.3), 1); yakin(spektrum(1, 0.5, 1), 0.5); yakin(azaltma(
   const r0 = zincirHesap({ ...g, sd1: 0 });
   assert.equal(r0.deprem.x.Vt, 0);
 }
+// Katlı hesap: kat yükseklikleri, kat kesitleri ve kat ağırlıklarıyla aynı yöntem
+{
+  const g = girdiOku(yeniDurum()), n = g.katSayisi, esit = Array(n).fill(g.H);
+  const tek = zincirHesap({ ...g, sd1: 0.5 }), r = zincirHesap({ ...g, sd1: 0.5, katYukseklikleri: [g.H + 400, ...esit.slice(1)] });
+  const d = r.deprem;
+  assert.ok(d?.deprem && d.katlar.length === n, 'katlı deprem sonucu yok');
+  yakin(d.katlar.reduce((s, k) => s + k.Fx, 0), d.x.Vt, 1e-9);
+  assert.ok(d.x.Vt >= 0.04 * d.Wt * d.I * g.sds - 1e-9);
+  for (const kat of r.katlar) for (const c of kat.kolonlar) {
+    const m = c.maddeler.find(x => x.ad === 'Eğik eğilme');
+    assert.ok(m, `${c.ad} katlı eğik eğilme maddesi yok`); assert.ok(!c.gecti || m.kullanim <= 1 + 1e-9);
+  }
+  // Kat başına dizi verilen kesitler, aynı değerdeki tek sayıyla aynı rijitliği verir
+  const cf = (EI, kEI) => cerceve({ dugumler: [0, 5].map(s => ({ s, dikey: { EI, GA: 0, EA: 1e12 } })), kirisler: [{ i: 0, j: 1, ai: 0, aj: 0, L: 5, EI: kEI, wG: 0, wQ: 0 }], H: [3, 3] }).Kf;
+  assert.deepEqual(cf([1e4, 1e4], [2e4, 2e4]), cf(1e4, 2e4));
+  assert.notDeepEqual(cf([2e4, 1e4], 2e4), cf(1e4, 2e4));
+  // Eşit katlarda ağırlık tek tip yola yakın
+  const re = zincirHesap({ ...g, sd1: 0.5, katYukseklikleri: esit });
+  assert.ok(Math.abs(re.deprem.Wt - tek.deprem.Wt) / tek.deprem.Wt < 0.1, `W ${re.deprem.Wt} / ${tek.deprem.Wt}`);
+  assert.equal(zincirHesap({ ...g, sd1: 0, katYukseklikleri: esit }).deprem.x.Vt, 0);
+}
 console.log('deprem testleri geçti');

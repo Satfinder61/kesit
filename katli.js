@@ -1,5 +1,6 @@
-// Kat bazında düşey yük ön boyutlandırması. Birimler: mm, m, kN, kNm.
+// Kat bazında ön boyutlandırma: düşey yük; kirişli sistemde kolon boyuna donatısı eşdeğer deprem yüküyle de (deprem.js). Birimler: mm, m, kN, kNm.
 import { agKur } from './mekanik.js';
+import { depremCoz, katIstem } from './deprem.js';
 import { dosemeBul, GAMMA_BA } from './doseme.js';
 import { kirisBul } from './kiris.js';
 import { kontrol, kolonOner, beta } from './kurallar.js';
@@ -22,7 +23,7 @@ const sonla = e => {
 };
 const buyut = ({ b, h }) => b <= h ? { b: b + 50, h } : { b, h: h + 50 };
 
-// Katların yalnız doğrulanmış düşey yükleri kullanılır. Deprem etkileri kesin hesapta denetlenir.
+// Katların doğrulanmış düşey yükleri; kirişli sistemde kolonlar G + Q ± E ile de (çerçeve çözümü her turda o anki kat kesitleriyle).
 export function katliHesap(g, mz) {
   if (!Array.isArray(g.katYukseklikleri) || g.katYukseklikleri.length !== g.katSayisi || !g.katYukseklikleri.every(h => Number.isFinite(h) && h >= 2000 && h <= 8000))
     throw new RangeError('Her kat için 200–800 cm arası bir yükseklik girilmeli');
@@ -40,6 +41,23 @@ export function katliHesap(g, mz) {
   const olcu = (k, c) => boyut[k].get(c.ad) ?? duvarOlcu(c.ad);
   const hEk = H.map(() => new Map());
   let yanal = { x: { tutulu: g.yanalTutulu === true }, y: { tutulu: g.yanalTutulu === true } };
+  let dep = null, depHata = null, depBuyut = 0, depEn = null, depBos = 0, depDur = false;
+  // Çerçeve çözümü (deprem.js): kat yükseklikleri, kat kesitleri ve kat ağırlıklarıyla; kolon istemleri bir sonraki kolon tasarımına
+  const depremHesap = () => {
+    if (kirissiz) { dep = null; return; }
+    const WG = [], WQ = [];
+    katlar.forEach((kat, k) => {
+      const ust = katlar[k + 1], y = [...kat.yukler.values()];
+      WG[k] = y.reduce((s, x) => s + x.G1, 0) + kat.perdeler.reduce((s, p) => s + p.NG - (ust?.perdeler.find(x => x.ad === p.ad)?.NG ?? 0), 0);
+      WQ[k] = y.reduce((s, x) => s + x.Q1, 0) + kat.perdeler.reduce((s, p) => s + kat.perdeHamQ.get(p.ad) - (ust?.perdeHamQ.get(p.ad) ?? 0), 0);
+    });
+    try {
+      dep = depremCoz({ ag, kirisler: katlar[0].kirisler, katKirisler: katlar.map(kat => kat.kirisler),
+        kolonlar: ag.kolonlar.filter(c => !c.sil).map(c => ({ ...c, b: H.map((_, k) => olcu(k, c).b), h: H.map((_, k) => olcu(k, c).h) })),
+        perdeler: katlar[0].perdeler.filter(p => !p.kismi), H, WG, WQ, fck, SDS: g.sds, SD1: g.sd1 ?? 0, kullanim: g.kullanim });
+      depHata = null;
+    } catch (err) { dep = null; depHata = String(err?.message ?? err); }
+  };
   const hatX = j => ag.hatlar.findIndex(t => t.yon === 'x' && t.no === j), hatY = i => ag.hatlar.findIndex(t => t.yon === 'y' && t.no === i);
   const kirisAt = (k, c, yon) => k < 0 || k >= n ? [] : katlar[k].kolonKiris?.get(c.ad)[yon] ?? [null, null]; // kolona birleşen kirişler (kiris.js)
   const moment = (k, c, yon) => {
@@ -143,19 +161,21 @@ export function katliHesap(g, mz) {
     const beamH = Math.max(0, ...['x', 'y'].flatMap(yon => kirisAt(k, c, yon)).filter(Boolean).map(e => e.h));
     const kirissizL = kirissiz ? Math.max(...kolonPay(ag, c).acik.filter(Boolean)) * 1000 : null;
     const ln = H[k]; // ponytail: tam kat yüksekliği kullanılır; kiriş altında azaltılmamış boy narinlik için güvenli yandadır.
+    const dk = dep?.kolon.get(c.ad)?.[k], NE = dk?.E?.length ? Math.max(...dk.E.map(x => x.N)) : 0; // bu katta deprem eksenel kuvveti (devrilme)
     let b = eski.b, h = eski.h, e, narEn = null, narBos = 0;
     for (let step = 0; step < 30; step++) {
       const G = y.G + (b * h - eski.b * eski.h) * H[k] / 1e9 * GAMMA_BA;
-      const Nd = 1.4 * G + 1.6 * Q, Ndm = (G + Q + 0.2 * g.sds * G) * g.kDeprem;
+      const Nd = 1.4 * G + 1.6 * Q, Ndm = Math.max((G + Q + 0.2 * g.sds * G) * g.kDeprem, G + Q + NE);
       if (!sabit && step === 0) { const a = kolonOner({ fck, Ndm, Nd, kirissizAciklik: kirissizL }); if (a) { b = Math.max(b, a.b); h = Math.max(h, a.h); } }
-      const G2 = y.G + (b * h - eski.b * eski.h) * H[k] / 1e9 * GAMMA_BA, Nd2 = 1.4 * G2 + 1.6 * Q, Ndm2 = (G2 + Q + 0.2 * g.sds * G2) * g.kDeprem;
+      const G2 = y.G + (b * h - eski.b * eski.h) * H[k] / 1e9 * GAMMA_BA, Nd2 = 1.4 * G2 + 1.6 * Q, Ndm2 = Math.max((G2 + Q + 0.2 * g.sds * G2) * g.kDeprem, G2 + Q + NE);
+      const istem = dk ? katIstem(dk, G2, Q, k + 1) : null;
       const r = kontrol({ b, h, fck, Ndm: Ndm2, Nd: Nd2, katYuksekligi: H[k], kirissizAciklik: kirissizL });
       const nar = ['x', 'y'].map((yon, q) => katNarinlik({ bw: q ? b : h, hd: q ? h : b, ln, H: H[k], Nd: Nd2, Ngd: 1.4 * G2, fck,
         tutulu: yanal[yon].tutulu, alphaAlt: alfa(k, c, yon, true), alphaUst: alfa(k, c, yon, false), katOran: katOran?.[q] }));
       const M = ['x', 'y'].map(yon => Math.max(k < n - 1 ? moment(k, c, yon) : 0, k > 0 ? moment(k - 1, c, yon) : 0));
       const Gust = Math.max(0, G2 - b * h * H[k] / 1e9 * GAMMA_BA);
       const strongest = m => m > 0 ? { Mr: m, dugum: [[0.9 * G2, 0.9 * G2], [0.9 * Gust, 0.9 * Gust]] } : null;
-      const bd0 = boyunaDonati(b, h, Nd2, mz, strongest(M[0]), strongest(M[1]), nar[0].beta ?? Infinity, nar[1].beta ?? Infinity), bd = bd0?.cubuk ? bd0 : null;
+      const bd0 = boyunaDonati(b, h, Nd2, mz, strongest(M[0]), strongest(M[1]), nar[0].beta ?? Infinity, nar[1].beta ?? Infinity, istem), bd = bd0?.cubuk ? bd0 : null;
       // ponytail: eksenel kuvvetten bağımsız moment üst sınırı kullanılır; daha az etriye için gerçek N-M zarfı gerekir.
       const kesme = () => {
         if (kirissiz || !bd || H[k] <= beamH) return null;
@@ -175,9 +195,16 @@ export function katliHesap(g, mz) {
         Object.assign(bd, { cubuk: { ...bd.cubuk, n: nt, As: nt * A }, nb: et.nb, nh: et.nh });
         kes = kesme(); et = etriye(b, h, bd.cubuk.phi, Nd2, ln, mz, bd.nb, bd.nh, kes);
       }
-      e = { ad: c.ad, aks: c.aks, i: c.i, j: c.j, b, h, NG: G2, NQ: Q, Nd: Nd2, Ndm: Ndm2, Nk: G2 + Q, ozel: sabit, tur: r.tur,
+      e = { ad: c.ad, aks: c.aks, i: c.i, j: c.j, b, h, NG: G2, NQ: Q, Nd: Nd2, Ndm: Ndm2, Nk: G2 + Q, NE, ozel: sabit, tur: r.tur,
         maddeler: [...r.maddeler], iz: [`${k + 1}. kat: G = ${fmt(G2)} kN, βQ = ${fmt(Q)} kN; üst kat yükleri ve gerçek kat öz ağırlıkları biriktirildi.`] };
-      madde(e, 'Boyuna donatı', bd ? `${bd.cubuk.n}φ${bd.cubuk.phi}` : 'yetmez', 'e_min ve her komşu düğüm için güçlü kolon', !!bd, 'TBDY 7.3.2, 7.3.5');
+      if (NE) e.iz.push(`N_dm = max((G + βQ + 0,2·S_DS·G)·k; G + βQ + N_E) (N_E = ${fmt(NE, 0)} kN, bu katta deprem devrilmesi) = ${fmt(Ndm2, 0)} kN`);
+      madde(e, 'Boyuna donatı', bd ? `${bd.cubuk.n}φ${bd.cubuk.phi}` : 'yetmez', `e_min${istem ? ', çerçeve momentleri (eğik eğilme)' : ''} ve her komşu düğüm için güçlü kolon`, !!bd, `TBDY 7.3.2, 7.3.5${istem ? ', 4.4.4' : ''}`);
+      if (bd?.istemEn) { const q = bd.istemEn;
+        madde(e, 'Eğik eğilme', `${q.kat}. kat ${q.ad}: N ${fmt(q.N, 0)} kN, M_x ${fmt(q.mx, 0)} / M_y ${fmt(q.my, 0)} kNm`,
+          `β·M_x/M_rx + β·M_y/M_ry ≤ 1 (M_rx ${fmt(q.MrX, 0)}, M_ry ${fmt(q.MrY, 0)} kNm; e_min bir doğrultuda)`, bd.istemOran <= 1 + 1e-9, 'TBDY 4.4.4, 4.7; TS 500 7.4, 7.6.2.5', bd.istemOran);
+        e.iz.push(`Çerçeve momentleri (Deprem sayfası; kat alt/üst ucunun büyüğü, ${istem.length} istem): en elverişsiz ${q.ad}, N ${fmt(q.N, 0)} kN, M_x ${fmt(q.mx, 0)}, M_y ${fmt(q.my, 0)} kNm, ` +
+          `β X ${fmt(nar[0].beta)} / Y ${fmt(nar[1].beta)} → β·M_x/M_rx + β·M_y/M_ry = ${fmt(bd.istemOran, 2)}` +
+          (bd.istemYetmez ? ' > 1: sığan en çok donatıyla da yetmiyor; kolon, bu kattaki kendisinden küçük kolonlarla birlikte büyütülür' : '')); }
       if (H[k] <= beamH) madde(e, 'Net kolon yüksekliği', (H[k] - beamH) / 10, '> 0 cm', false, 'geometri');
       const narOk = nar.every(x => x.lamMax <= 100 && x.durMax <= 1 && Number.isFinite(x.beta));
       madde(e, 'Narinlik', `λ X ${fmt(nar[0].lamMax)} / Y ${fmt(nar[1].lamMax)}`, 'λ ≤ 100; kat duraylılığı sağlanmalı', narOk, 'TS 500 7.6', Math.max(...nar.map(x => Math.max(x.lamMax / 100, x.durMax, Number.isFinite(x.beta) ? 0 : 2))));
@@ -208,7 +235,8 @@ export function katliHesap(g, mz) {
       if (bd && et && !et.nGerek) e.iz.push('Majör/minör bir yüzdeki çubukları gösterir; köşe çubukları iki yüzün sayımında ortak, toplamda tektir.');
       e.narinlik = nar; sonla(e);
       const kontrolEdilen = e.maddeler.every(m => m.gecti || m.uyari);
-      if (sabit || kontrolEdilen || bd0?.enAz || step === 29) break;
+      const yalnizEgik = bd && et && !et.nGerek && e.maddeler.every(m => m.gecti || m.uyari || m.ad === 'Eğik eğilme'); // deprem yetmezliği ana döngüde, birlikte büyütmeyle
+      if (sabit || kontrolEdilen || yalnizEgik || bd0?.enAz || step === 29) break;
       const narM = e.maddeler.find(m => m.ad === 'Narinlik');
       if (!narM.gecti) {
         if (!narEn || narM.kullanim < narEn.kul - 1e-3) { narEn = { kul: narM.kullanim, e }; narBos = 0; }
@@ -221,7 +249,7 @@ export function katliHesap(g, mz) {
   let yakin = false;
   for (let tur = 0; tur < 20; tur++) {
     const once = new Map(pkal);
-    hesapKirisler(); yuk(); yanal = yanalBul();
+    hesapKirisler(); yuk(); yanal = yanalBul(); depremHesap();
     const ilk = katlar.map((kat, k) => kolonListe.map(c => tasarla(k, c)));
     const oran = ilk.map(satir => [0, 1].map(q => {
       const Nk = satir.reduce((t, e) => t + (e.narinlik[q].NkS ?? 0), 0);
@@ -231,6 +259,20 @@ export function katliHesap(g, mz) {
     yakin = yeni.every((satir, k) => satir.every(e => { const o = boyut[k].get(e.ad); return e.b === o.b && e.h === o.h; })) &&
       [...pkal].every(([ad, bw]) => once.get(ad) === bw);
     yeni.forEach((satir, k) => { katlar[k].kolonlar = satir; boyut[k] = new Map(satir.map(e => [e.ad, { b: e.b, h: e.h }])); });
+    // Eğik eğilme (deprem) en çok donatıyla da yetmiyorsa: o katta o kolon ve ondan büyük olmayan kolonlar birlikte bir adım büyür
+    // (tek başına büyüyen kolon daha çok moment çeker, ıraksar; zincir.js ile aynı). Dört turda en büyük oran iyileşmezse en iyi boyutlara dönülür.
+    const egik = yeni.flatMap((satir, k) => satir.filter(e => !e.ozel && e.maddeler.some(m => m.ad === 'Eğik eğilme' && !m.gecti)).map(e => ({ e, k })));
+    if (egik.length && !depDur && tur < 19) {
+      const enb = Math.max(...egik.map(({ e }) => e.maddeler.find(m => m.ad === 'Eğik eğilme').kullanim));
+      if (!depEn || enb < depEn.oran - 0.01) { depEn = { oran: enb, boyut: boyut.map(m => new Map(m)) }; depBos = 0; } else depBos++;
+      if (depBos >= 4) { depDur = true; depEn.boyut.forEach((m, k) => { boyut[k] = new Map(m); }); }
+      else {
+        depBuyut++;
+        for (let k = 0; k < n; k++) { const s = Math.max(0, ...egik.filter(x => x.k === k).map(({ e }) => e.b * e.h));
+          if (s) for (const e of yeni[k]) if (!e.ozel && e.b * e.h <= s) boyut[k].set(e.ad, buyut(boyut[k].get(e.ad))); }
+      }
+      yakin = false;
+    }
     let sert = false;
     for (const [k, satir] of yeni.entries()) for (const e of satir) for (const [q, nar] of e.narinlik.entries()) {
       if (yanal[q ? 'y' : 'x'].tutulu || (nar.lamMax <= 100 && nar.durMax <= 1 && Number.isFinite(nar.beta))) continue;
@@ -244,7 +286,7 @@ export function katliHesap(g, mz) {
   }
   // Son boyutlar için kiriş tepkilerini ve tüm üst kat yüklerini yeniden oluştur.
   const sonPerde = new Map(pkal);
-  hesapKirisler(); yuk(); yanal = yanalBul();
+  hesapKirisler(); yuk(); yanal = yanalBul(); depremHesap();
   if ([...pkal].some(([ad, bw]) => sonPerde.get(ad) !== bw)) yakin = false;
   const ilk = katlar.map((kat, k) => kolonListe.map(c => tasarla(k, c)));
   const oran = ilk.map(satir => [0, 1].map(q => {
@@ -282,7 +324,13 @@ export function katliHesap(g, mz) {
   if (!yakin) for (const e of [rd.radye, ...rd.seritler, ...rd.zimb, ...rd.perde]) { madde(e, 'Yakınsama', 'sağlanmadı', 'Kat boyutları ve yükleri yakınsamalı', false, 'hesap'); sonla(e); }
   const notlar = ['Katlar ayrı yükseklik ve kesitlerle hesaplandı; kat yükleri üstten alta biriktirildi.',
     'Kolon kapasite kesmesinde eksenel kuvvetten bağımsız, güvenli yanda moment üst sınırı kullanıldı.',
-    'Deprem etkileri, perde kesme dayanımı ve kesin taşıyıcı sistem analizi bu ön hesapta bulunmaz.'];
+    dep?.deprem ? `Deprem (Deprem sayfası): eşdeğer deprem yükü yöntemi (TBDY 4.7) kat yükseklikleri, kat kesitleri ve kat ağırlıklarıyla; S_DS ${fmt(g.sds, 3)}, S_D1 ${fmt(g.sd1, 3)}, I = ${fmt(dep.I)}, n = ${fmt(dep.n)}; ` +
+      `X: T = ${fmt(dep.x.T, 3)} s, R = ${dep.x.R}, V_t = ${fmt(dep.x.Vt, 0)} kN; Y: T = ${fmt(dep.y.T, 3)} s, R = ${dep.y.R}, V_t = ${fmt(dep.y.Vt, 0)} kN. Kolon boyuna donatısı her katta 1,4G + 1,6Q, G + Q ± E ve 0,9G ± E çerçeve momentleriyle seçildi` +
+      (depBuyut ? `; en çok donatıyla yetmeyen kolonlar, aynı kattaki kendilerinden küçük kolonlarla birlikte ${depBuyut} adımda büyütüldü` : '') +
+      (depDur ? '. Kolon büyütmek eğik eğilmeyi iyileştirmedi; kolonlar en iyi adımdaki boyutlarda bırakıldı. Perde eklenmeli ya da kiriş yükseklikleri artırılmalı' : '') +
+      '. Kiriş donatısı, perde deprem tasarımı, burulma düzensizliği büyütmesi, ikinci mertebe (TBDY 4.9.2), göreli kat ötelemesi sınırı ve kesin taşıyıcı sistem analizi bu ön hesapta bulunmaz.'
+      : !kirissiz && dep ? 'S_D1 = 0: deprem yükü uygulanmadı; kolon boyuna donatısı düşey yük çerçeve momentleriyle (1,4G + 1,6Q) de denetlendi. Perde kesme dayanımı ve kesin taşıyıcı sistem analizi bu ön hesapta bulunmaz.'
+      : `Deprem etkileri${depHata ? ` (çerçeve çözülemedi: ${depHata})` : ''}, perde kesme dayanımı ve kesin taşıyıcı sistem analizi bu ön hesapta bulunmaz.`];
   if (rd.subasmanlar.length) notlar.push('Su basman perdelerinin öz ağırlığı radye ön hesabına eklendi. Toprak ve su basıncı, donatı ve temel bağlantısı ayrıca hesaplanmalı.');
   if (pd.bay.size && g.yanalTutulu !== true) notlar.push(`Perdeli katlı hesapta yanal ötelenme: X ${yanal.x.tutulu ? 'önlenmiş' : 'önlenmemiş'}, Y ${yanal.y.tutulu ? 'önlenmiş' : 'önlenmemiş'}; perde elastik konsol kabulü, deprem analiziyle ayrıca denetlenmeli.`);
   if (kirissiz) notlar.push('Kirişsiz döşemede deprem etkilerinin perdelerle karşılanması ve kolon deprem kesmesi kesin hesapta denetlenmeli.');
@@ -298,5 +346,5 @@ export function katliHesap(g, mz) {
   return { ag, tur: g.dosemeTuru, katSayisi: n, beta: beta(g.kullanim, n), h: taban.h, tabla: taban.tabla, katYukAlan: ort, katKolonYukleri,
     dosemeler: taban.dosemeler, seritler: taban.seritler, zimbD: taban.zimbD, kirisler: taban.kirisler, kolonlar: taban.kolonlar, perdeler: taban.perdeler,
     radye: rd.radye, radyeSerit: rd.seritler, radyeZimb: rd.zimb, radyePerde: rd.perde, subasmanlar: rd.subasmanlar, katlar, notlar,
-    yanal, duzen: dz.duzen };
+    yanal, duzen: dz.duzen, deprem: kirissiz ? null : dep };
 }

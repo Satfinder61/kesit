@@ -36,12 +36,12 @@ const sonucDuz = e => e.gecti ? 'Uygun' + (uyariVar(e) ? ' · not' : '') : 'Uygu
 // ── Proje durumu: formun metin alanları + işaretler + elle verilen boyutlar. Anahtar ve biçim sira.js'in eski kaydıyla aynı.
 export const ANAHTAR = 'kesit.sira.v3'; // v3: döşeme türü; kalınlık ve kesitler araçta bulunur (elle verilebilir)
 export const VARSAYILAN = { ax: '400 500 400', ay: '500 450', kat: '5', H: '300', katYukseklikleri: '', beton: 'C30', celik: 'B420C', dosemeTuru: 'plak', disAralik: '50', disGen: '12',
-  dolgu: '0', g: '2', q: '2', kullanim: 'konut', duvarDisTur: 'elle', duvarDis: '6', duvarIcTur: 'elle', duvarIc: '3', sds: '1', sd1: '0,5', kDeprem: '1', zemin: '400',
+  dolgu: '0', g: '2', q: '2', katHareketli: '', kullanim: 'konut', duvarDisTur: 'elle', duvarDis: '6', duvarIcTur: 'elle', duvarIc: '3', sds: '1', sd1: '0,5', kDeprem: '1', zemin: '400',
   Df: '150', tasma: '75', perdeler: '', perdeKal: '25', subasman: '', subasmanH: '90', subasmanBw: '20', kolonDuzen: '' };
 export const ALANLAR = Object.keys(VARSAYILAN);
 export const liste = v => v.trim() ? v.trim().split(/[\s;/]+/).map(sayiOku) : [];
 export const yeniDurum = () => ({ form: { ...VARSAYILAN }, duvar: true, tutulu: false, ozel: {}, ozelNx: liste(VARSAYILAN.ax).length,
-  kirisOzel: {}, perdeOzel: {}, perdeBoyOzel: {}, dosemeOzel: null, radyeOzel: {} });
+  kirisOzel: {}, kirisDuvar: {}, perdeOzel: {}, perdeBoyOzel: {}, dosemeOzel: null, radyeOzel: {} });
 // Seçim alanları [değer, yazı]; eski kayıtlar (konut, atolye, depo) aynı anahtarla açılır
 const BGRUP = { konut: 'β a) konut, büro', atolye: 'β b) atölye, mağaza' };
 const DUVAR_SEC = [['elle', 'Elle (kN/m)'], ...Object.entries(DUVAR).map(([a, d]) => [a, `${d.ad} · ${tr(d.q)} kN/m²`])];
@@ -59,6 +59,7 @@ export const kullanimNot = F => { const k = KULLANIM[F.kullanim]; if (!k) return
 // Elle değer sınırları (girdiDenetle ile aynı); hücreye yazılan değer aralık dışındaysa saklanmaz
 const SINIR = { kolon: { b: [100, 10000], h: [100, 10000] }, kiris: { b: [150, 3000], h: [200, 5000] }, doseme: { h: [60, 1500], t: [40, 300] },
   perde: { bw: [150, 1500], lw: PERDE_BOY_SINIR }, radye: { h: [200, 3000], a: [0, 10] } };
+const DUVAR_SINIR = [0, 50], ACIKLIK = /^([A-Z]|\d{1,2}) \/ ([A-Z]|\d{1,2})–([A-Z]|\d{1,2})$/; // kirişe elle duvar yükü (kN/m); anahtar: açıklığın aks yazısı
 const sec = (o, s) => { const t = Object.fromEntries(Object.entries(s).filter(([x, [a, b]]) => o?.[x] != null && +o[x] >= a && +o[x] <= b).map(([x]) => [x, +o[x]]));
   return Object.keys(t).length ? t : null; };
 const nesne = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
@@ -69,13 +70,14 @@ export function durumYukle(depo = globalThis.localStorage, temizle = true) {
   try { k = JSON.parse(depo?.getItem(ANAHTAR) ?? 'null'); } catch {}
   const okunan = new Set();
   for (const a of ALANLAR) { const v = k?.form?.[a];
-    if (typeof v === 'string' && (!SECENEK[a] || SECENEK[a].some(([x]) => x === v))) { d.form[a] = v.slice(0, a === 'subasman' || a === 'kolonDuzen' ? 4000 : a === 'perdeler' ? 600 : a === 'katYukseklikleri' ? 400 : a === 'ax' || a === 'ay' ? 240 : 120); okunan.add(a); } }
+    if (typeof v === 'string' && (!SECENEK[a] || SECENEK[a].some(([x]) => x === v))) { d.form[a] = v.slice(0, a === 'subasman' || a === 'kolonDuzen' ? 4000 : a === 'perdeler' ? 600 : a === 'katYukseklikleri' || a === 'katHareketli' ? 400 : a === 'ax' || a === 'ay' ? 240 : 120); okunan.add(a); } }
   if (k && k.birim !== 'cm') eskiBirim(d.form, okunan); // 30.11.2026 öncesi kayıt: aks, Df, taşma m; kesit ölçüleri mm (varsayılanlar zaten cm)
   if (typeof k?.duvar === 'boolean') d.duvar = k.duvar;
   if (typeof k?.tutulu === 'boolean') d.tutulu = k.tutulu;
   d.ozelNx = liste(d.form.ax).length;
   if (k?.ozelNx === d.ozelNx) for (const [ad, o] of Object.entries(nesne(k.ozel))) { const t = sec(o, SINIR.kolon); if (/^S\d+$/.test(ad) && t) d.ozel[ad] = t; }
   for (const [a, o] of Object.entries(nesne(k?.kirisOzel))) { const t = sec(o, SINIR.kiris); if (/^([A-Z]|\d{1,2})$/.test(a) && t) d.kirisOzel[a] = t; }
+  for (const [a, v] of Object.entries(nesne(k?.kirisDuvar))) if (ACIKLIK.test(a) && typeof v === 'number' && v >= DUVAR_SINIR[0] && v <= DUVAR_SINIR[1]) d.kirisDuvar[a] = v;
   for (const [a, v] of Object.entries(nesne(k?.perdeOzel))) { const t = sec({ bw: v }, SINIR.perde); if (a.length <= 20 && t) d.perdeOzel[a] = t.bw; }
   for (const [a, v] of Object.entries(nesne(k?.perdeBoyOzel))) { const t = sec({ lw: v }, SINIR.perde); if (a.length <= 20 && t) d.perdeBoyOzel[a] = t.lw; }
   const dz = k?.dosemeOzel, dt = sec(dz, SINIR.doseme);
@@ -93,7 +95,7 @@ function eskiBirim(F, okunan) {
   if (!r.hata.length && Object.keys(r.duzen).length) F.kolonDuzen = kolonDuzenYaz(r.duzen);
 }
 export const durumMetni = d => JSON.stringify({ birim: 'cm', form: d.form, duvar: d.duvar, tutulu: d.tutulu, ozel: d.ozel, ozelNx: d.ozelNx,
-  kirisOzel: d.kirisOzel, perdeOzel: d.perdeOzel, perdeBoyOzel: d.perdeBoyOzel, dosemeOzel: d.dosemeOzel, radyeOzel: d.radyeOzel });
+  kirisOzel: d.kirisOzel, kirisDuvar: d.kirisDuvar, perdeOzel: d.perdeOzel, perdeBoyOzel: d.perdeBoyOzel, dosemeOzel: d.dosemeOzel, radyeOzel: d.radyeOzel });
 // Yalnız içerik değişince yazar; tarayıcı kaydında 'kesit-kayit' olayı projeler.js'e "aktif proje değişti" der (eşitleme).
 export function durumKaydet(d, depo = globalThis.localStorage) {
   try { const s = durumMetni(d); if (depo.getItem(ANAHTAR) === s) return;
@@ -103,17 +105,17 @@ export function durumKaydet(d, depo = globalThis.localStorage) {
 // Durum → motor girdisi. Kolon adları X aks sayısına bağlı (S = j·(nx+1) + i + 1): X aks sayısı yazılırken eski adlar kaymasın diye
 // kolon boyutları yalnız kaydedildikleri aks sayısında uygulanır. Döşeme kalınlığı yalnız kaydedildiği döşeme türünde.
 export function girdiOku(d) {
-  const F = d.form, n = k => sayiOku(F[k]), mm = k => n(k) * 10, m = k => n(k) / 100, katYukseklikleri = liste(F.katYukseklikleri).map(v => v * 10),
+  const F = d.form, n = k => sayiOku(F[k]), mm = k => n(k) * 10, m = k => n(k) / 100, katYukseklikleri = liste(F.katYukseklikleri).map(v => v * 10), katQ = liste(F.katHareketli),
     g = { ax: liste(F.ax).map(v => v / 100), ay: liste(F.ay).map(v => v / 100), katSayisi: n('kat'),
     H: katYukseklikleri.length ? katYukseklikleri[0] : mm('H'), katYukseklikleri: katYukseklikleri.length ? katYukseklikleri : undefined, beton: F.beton, celik: F.celik,
     dosemeTuru: F.dosemeTuru, disAralik: mm('disAralik'), disGen: mm('disGen'), dolgu: n('dolgu'), dosemeDuvar: d.duvar,
-    gKaplama: n('g'), q: n('q'), kullanim: F.kullanim, duvarDisTur: F.duvarDisTur, duvarDis: n('duvarDis'), duvarIcTur: F.duvarIcTur, duvarIc: n('duvarIc'),
+    gKaplama: n('g'), q: n('q'), katHareketli: katYukseklikleri.length && katQ.length ? katQ : undefined, kullanim: F.kullanim, duvarDisTur: F.duvarDisTur, duvarDis: n('duvarDis'), duvarIcTur: F.duvarIcTur, duvarIc: n('duvarIc'),
     sds: n('sds'), sd1: n('sd1'), kDeprem: n('kDeprem'), zemin: n('zemin'), Df: m('Df'), tasma: m('tasma'), yanalTutulu: d.tutulu || undefined,
     perdeler: F.perdeler, perdeKal: F.perdeKal.trim() ? mm('perdeKal') : undefined,
     subasman: F.subasman, subasmanH: mm('subasmanH'), subasmanBw: mm('subasmanBw'), kolonDuzen: F.kolonDuzen };
   g.kolonOzel = g.ax.length === d.ozelNx ? d.ozel : {};
   if (d.dosemeOzel?.tur === F.dosemeTuru) { const { tur, ...o } = d.dosemeOzel; g.dosemeOzel = o; }
-  return Object.assign(g, { kirisOzel: d.kirisOzel, perdeOzel: d.perdeOzel, perdeBoyOzel: d.perdeBoyOzel, radyeOzel: d.radyeOzel });
+  return Object.assign(g, { kirisOzel: d.kirisOzel, kirisDuvar: d.kirisDuvar, perdeOzel: d.perdeOzel, perdeBoyOzel: d.perdeBoyOzel, radyeOzel: d.radyeOzel });
 }
 export function hesap(d) {
   const g = girdiOku(d), hata = girdiDenetle(g);
@@ -129,6 +131,9 @@ export function ozelTemizle(d) {
   if (!h.ax && !h.ay) {
     const adlar = new Set([...Array.from({ length: g.ay.length + 1 }, (_, j) => HARF[j]), ...Array.from({ length: g.ax.length + 1 }, (_, i) => String(i + 1))]);
     for (const a of Object.keys(d.kirisOzel)) if (!adlar.has(a)) { delete d.kirisOzel[a]; deg = true; }
+    const acik = new Set([...g.ay.map((_, j) => j), g.ay.length].flatMap(j => g.ax.map((_, k) => `${HARF[j]} / ${k + 1}–${k + 2}`))
+      .concat([...g.ax.map((_, i) => i), g.ax.length].flatMap(i => g.ay.map((_, k) => `${i + 1} / ${HARF[k]}–${HARF[k + 1]}`))));
+    for (const a of Object.keys(d.kirisDuvar)) if (!acik.has(a)) { delete d.kirisDuvar[a]; deg = true; }
     if (!h.perdeler) {
       const var_ = new Set(perdeOku(d.form.perdeler).liste.map(p => perdeYaz([p])));
       for (const ozel of [d.perdeOzel, d.perdeBoyOzel]) for (const a of Object.keys(ozel)) {
@@ -230,12 +235,16 @@ export function yerlesimKaydir(d, kaymalar) {
 // kolon: bir kenar girilince öbürü o anki değerle sabitlenir (elle boyutlanan kolon araçça büyütülmez); kiriş: aks hattı boyunca,
 // yalnız yazılan boyut; döşeme: kat döşemesinin tamamı; perde: perdenin yazımı ("A/1–2"); radye: tek.
 export function ozelDegistir(d, r, tip, ad, k, metin) {
-  const bos = !String(metin).trim(), c = k === 'a' ? 100 : 0.1, x = sayiOku(metin), v = k === 'a' ? x / 100 : Number((x * 10).toFixed(6)), [a, b] = SINIR[tip][k]; // hücre cm, durum mm (taşma m)
-  if (!bos && !(v >= a - 1e-9 && v <= b + 1e-9)) return `${ad} ${{ bw: 'b_w', lw: 'uzunluğu', a: 'taşma' }[k] ?? k}: ${tr(a * c)}–${tr(b * c)} cm arası bir değer gir`;
+  const dv = k === 'duvar', bos = !String(metin).trim(), c = k === 'a' ? 100 : dv ? 1 : 0.1, x = sayiOku(metin), v = k === 'a' ? x / 100 : dv ? x : Number((x * 10).toFixed(6)),
+    [a, b] = dv ? DUVAR_SINIR : SINIR[tip][k]; // hücre cm, durum mm (taşma m); duvar kN/m
+  if (!bos && !(v >= a - 1e-9 && v <= b + 1e-9)) return `${ad} ${{ bw: 'b_w', lw: 'uzunluğu', a: 'taşma', duvar: 'duvar yükü' }[k] ?? k}: ${tr(a * c)}–${tr(b * c)} ${dv ? 'kN/m' : 'cm'} arası bir değer gir`;
   const yaz = (o, x) => { if (bos) delete o[x]; else o[x] = v; return o; };
   if (tip === 'kolon') {
     if (bos) delete d.ozel[ad];
     else { const c = r.kolonlar.find(x => x.ad === ad); d.ozel[ad] = { b: c.b, h: c.h, ...d.ozel[ad], [k]: v }; }
+  } else if (tip === 'kiris' && dv) { // kirişin açıklıkları (ızgarada birleşik kiriş birden çok açıklık), bütün katlarda
+    const e = r.kirisler.find(x => x.ad === ad), hat = r.ag.hatlar[e.hat];
+    for (let i = e.k; i <= (e.k1 ?? e.k); i++) yaz(d.kirisDuvar, hat.kirisler[i].aks);
   } else if (tip === 'kiris') {
     const e = r.kirisler.find(x => x.ad === ad), aks = r.ag.hatlar[e.hat].aks, o = yaz({ ...d.kirisOzel[aks] }, k);
     if (Object.keys(o).length) d.kirisOzel[aks] = o; else delete d.kirisOzel[aks];
@@ -286,8 +295,9 @@ export const GIRDILER = [
   'Yükler',
   { k: 'g', ad: 'Kaplama, sıva g', birim: 'kN/m²', hata: 'gKaplama', not: 'Öz ağırlıklar 25 kN/m³ ile kendiliğinden eklenir' },
   { k: 'q', ad: 'Hareketli q', birim: 'kN/m²', not: 'Kullanım seçilince Çizelge 7 değeriyle dolar; elle değiştirilebilir' },
+  { k: 'katHareketli', ad: 'Kat hareketli yükleri', birim: 'kN/m²', metin: 1, goster: F => !!F.katYukseklikleri.trim(), not: 'Katlı hesapta tabandan başlayarak her kat için bir değer: 2 2 2 1,5. Boşsa bütün katlarda q' },
   { k: 'kullanim', tip: 'secim', ad: 'Kullanım (TS 498 Çizelge 7)', not: kullanimNot },
-  { k: 'duvarDisTur', tip: 'secim', ad: 'Dış duvar', not: 'Dış akslardaki kirişlere; tür seçilirse kN/m² × net yükseklik' },
+  { k: 'duvarDisTur', tip: 'secim', ad: 'Dış duvar', not: 'Dış akslardaki kirişlere; tür seçilirse kN/m² × net yükseklik. Kiriş sayfasında her kirişe ayrı duvar yükü yazılabilir' },
   { k: 'duvarDis', ad: 'Dış duvar yükü', birim: 'kN/m', goster: F => F.duvarDisTur === 'elle' },
   { k: 'duvarIcTur', tip: 'secim', ad: 'İç duvar', not: 'İç akslardaki kirişlere; kirişsizde alan yüküne çevrilir' },
   { k: 'duvarIc', ad: 'İç duvar yükü', birim: 'kN/m', goster: F => F.duvarIcTur === 'elle' },
@@ -355,7 +365,7 @@ export const SPEC = {
     S('u<sub>p</sub> <small>cm</small>', 72, M(e => e.up), 1), S('γ', 72, e => e.gam, 3), S('V<sub>pd</sub> <small>kN</small>', 84, e => e.Vpd, 0),
     S('V<sub>pr</sub> <small>kN</small>', 84, e => e.Vpr, 0), ...ORTAK],
   kiris: () => [['Ad', 56, 0, e => e.ad], ['Aks', 96, 0, e => e.aks], S('ℓ <small>cm</small>', 56, M(e => e.L), 1),
-    GK('b <small>cm</small>', 64, e => e.b, 'kiris b'), GK('h <small>cm</small>', 64, e => e.h, 'kiris h'),
+    GK('b <small>cm</small>', 64, e => e.b, 'kiris b'), GK('h <small>cm</small>', 64, e => e.h, 'kiris h'), S('Duvar <small>kN/m</small>', 92, e => e.duvar, 2, 'giris kiris duvar'),
     S('M<sub>d</sub> mesnet', 88, e => e.MdMesnet, 1), S('M<sub>d</sub> açıklık', 88, e => e.MdAcik, 1), S('V<sub>e</sub> <small>kN</small>', 72, e => e.Ve, 1),
     ['Üst (mesnet hesabı)', 160, 1, e => e.ust], ['Alt (açıklık hesabı)', 160, 1, e => e.alt],
     ...[['Orta (üst / alt)', 'orta', 144], ['Sol üst ek', 'solUstEk'], ['Sol alt ek', 'solAltEk'],
@@ -370,8 +380,8 @@ export const SPEC = {
   kolon: () => [['Ad', 56, 0, e => e.ad], ['Aks', 56, 0, e => e.aks],
     GK('b <small>cm</small>', 72, e => e.b, 'kolon b'), GK('h <small>cm</small>', 72, e => e.h, 'kolon h'),
     S('N<sub>G</sub> <small>kN</small>', 80, e => e.NG, 0), S('β·N<sub>Q</sub> <small>kN</small>', 84, e => e.NQ, 0), S('N<sub>d</sub> <small>kN</small>', 80, e => e.Nd, 0),
-    ['Boyuna toplam', 104, 1, e => e.boyuna ?? '—'], ['Majör / yüz', 144, 1, e => e.boyunaMajor ?? '—'], ['Minör / yüz', 144, 1, e => e.boyunaMinor ?? '—'],
-    ['Etriye sarılma', 104, 1, e => e.etrSar ?? '—'], ['Etriye orta', 96, 1, e => e.etrOrta ?? '—'], ['Kol', 200, 1, e => e.kol ?? '—'], ...ORTAK],
+    ['Boyuna toplam', 104, 1, e => e.boyuna ?? '—'], ['Majör', 88, 1, e => e.boyunaMajor ?? '—'], ['Minör', 88, 1, e => e.boyunaMinor ?? '—'],
+    ['Etriye <small>φ/orta/sarılma/birleşim/ek</small>', 232, 1, e => e.enine ?? '—'], ['Kol', 200, 1, e => e.kol ?? '—'], ...ORTAK],
   katKolonYukleri: () => [S('Kat', 64, e => e.kat, 0), ['Ad', 64, 0, e => e.kolonAd], ['Aks', 64, 0, e => e.aks],
     S('N<sub>G</sub> <small>kN</small>', 112, e => e.NG, 1), S('β·N<sub>Q</sub> <small>kN</small>', 112, e => e.NQ, 1), S('N<sub>d</sub> <small>kN</small>', 112, e => e.Nd, 1)],
   subasman: () => [['Ad', 64, 0, e => e.ad], ['Aks', 96, 0, e => e.aks], S('Net boy <small>cm</small>', 88, M(e => e.L), 1),
@@ -412,7 +422,7 @@ export const SAYFALAR = [
 ];
 // Görünen sekmeler girdiden (girdi hatasında da sekmeler yerinde kalsın)
 export const gorunur = (d, r) => SAYFALAR.filter(s => !(s.yuk && r?.katlar?.length) && (!s.goster || s.goster({ tur: d.form.dosemeTuru, perde: perdeOku(d.form.perdeler).liste.length > 0, subasman: !!d.form.subasman.trim(), katli: !!d.form.katYukseklikleri.trim() })));
-const KIRIS_NOT = 'Kiriş donatısı düşey yük ön hesabıdır. Orta sütunu açıklık ortasındaki sürekli üst ve alt çubukları gösterir. İlave çubuk boyları, kenetlenme ve deprem etkileri kesin hesapta belirlenir.';
+const KIRIS_NOT = 'Duvar hücresine yazılan yük (kN/m) o kirişe bütün katlarda uygulanır; boşaltılınca formdaki dış/iç duvar yükü kullanılır. Kiriş donatısı düşey yük ön hesabıdır. Orta sütunu açıklık ortasındaki sürekli üst ve alt çubukları gösterir. İlave çubuk boyları, kenetlenme ve deprem etkileri kesin hesapta belirlenir.';
 const METRAJ_NOT = `Yaklaşık metraj, bütün bina: beton ve kalıp eleman ölçülerinden (kesişen hacim bir kez), donatı hesaplanan çubukların boyundan. Bindirme, kanca ve kenetlenme toplam donatıya %${Math.round(PAY * 100)} pay olarak eklenir; radyede en sık şerit aralığı her yere yayılır. Kesin metraj uygulama projesinden çıkarılır.`;
 const metrajSatir = e => [e.beton != null && `beton ${tr(e.beton)} m³`, e.kalip != null && `kalıp ${tr(e.kalip, 1)} m²`, `donatı ${tr(e.ton)} t`].filter(Boolean).join(' · ');
 // Deprem sayfası notu: yöntem, periyot, azaltma ve taban kesmesi (iki doğrultu)
@@ -443,10 +453,10 @@ function hucre([, , sayi, dg, sinif = ''], e, d, baski, salt = false) {
   const [tip, t2, k] = sinif.split(' ');
   const cls = [sayi && 'sayi', tip === 'ayrac' && 'sinir-sol'].filter(Boolean).join(' ');
   const v = tip === 'giris' ? girisDeger(t2, k, e) : undefined;
-  if (v != null && (!salt || (t2 === 'perde' && k === 'lw'))) {
-    const elle = elleMi(t2, k, e, d), yaz = tr(k === 'a' ? v * 100 : v / 10, k === 'lw' ? 2 : 1).replace(/\./g, ''); // cm, binlik ayraçsız
+  if (v != null && (!salt || (t2 === 'perde' && k === 'lw') || k === 'duvar')) { // katlı görünümde yalnız bütün katlara uygulanan değerler
+    const elle = elleMi(t2, k, e, d), yaz = tr(k === 'a' ? v * 100 : k === 'duvar' ? v : v / 10, k === 'lw' || k === 'duvar' ? 2 : 1).replace(/\./g, ''); // cm (duvar kN/m), binlik ayraçsız
     if (baski) return `<td class="sayi">${yaz}${elle ? ' (elle)' : ''}</td>`;
-    return `<td class="hucre-gir"><input size="1" data-tip="${t2}" data-ad="${e.ad}" data-k="${k}" value="${yaz}"${elle ? ' class="ozel"' : ''} inputmode="decimal" spellcheck="false" aria-label="${e.ad} ${k === 'bw' ? 'b w' : k === 'lw' ? 'uzunluğu' : k === 'a' ? 'taşma' : k}, cm"></td>`;
+    return `<td class="hucre-gir"><input size="1" data-tip="${t2}" data-ad="${e.ad}" data-k="${k}" value="${yaz}"${elle ? ' class="ozel"' : ''} inputmode="decimal" spellcheck="false" aria-label="${e.ad} ${k === 'bw' ? 'b w' : k === 'lw' ? 'uzunluğu' : k === 'a' ? 'taşma' : k === 'duvar' ? 'duvar yükü' : k}, ${k === 'duvar' ? 'kN/m' : 'cm'}"></td>`;
   }
   if (tip === 'dolgu') {
     const u = kul(e);
@@ -490,7 +500,7 @@ const duvarYaz = (tur, w) => DUVAR[tur] ? `${DUVAR[tur].ad.toLowerCase()} ${tr(D
 export function girdiOzet(d, r) {
   const g = girdiOku(d), y = yon => `${yon.toUpperCase()} ${r.yanal[yon].tutulu ? 'önlenmiş' : 'önlenmemiş'}${r.yanal[yon].phi != null ? ` (φ ${tr(r.yanal[yon].phi, 3)})` : ''}`;
   const c = v => tr(v / 10, 1), mc = v => tr(v * 100, 1);
-  return `Aks aralıkları X: ${g.ax.map(mc).join(' · ')} cm; Y: ${g.ay.map(mc).join(' · ')} cm · ${tr(g.katSayisi, 0)} kat, H ${g.katYukseklikleri ? g.katYukseklikleri.map(c).join(' · ') : c(g.H)} cm · ${g.beton}, ${g.celik} · ${(TUR_AD[g.dosemeTuru] ?? '').toLowerCase()} döşeme${r ? `, h ${c(r.h)} cm` : ''}${disMi(d.form) ? ` (diş aralığı ${c(g.disAralik)} cm, diş genişliği ${c(g.disGen)} cm, dolgu ${tr(g.dolgu)} kN/m²)` : ''}, bölme duvar ${g.dosemeDuvar ? 'var (sehim ℓ<sub>n</sub>/480)' : 'yok (ℓ<sub>n</sub>/360)'} · kullanım: ${secimYazi('kullanim', g.kullanim)}${r ? ` (β ${tr(r.beta)})` : ''} · g ${tr(g.gKaplama)} kN/m², q ${tr(g.q)} kN/m² · duvar dış ${duvarYaz(g.duvarDisTur, g.duvarDis)}, iç ${duvarYaz(g.duvarIcTur, g.duvarIc)} · S<sub>DS</sub> ${tr(g.sds)}, S<sub>D1</sub> ${tr(g.sd1)}, deprem katsayısı ${tr(g.kDeprem)}${g.yanalTutulu ? ', yanal ötelenme elle önlenmiş sayıldı' : ''}${g.kolonDuzen?.trim() ? ` · kolon düzeni: ${kacis(g.kolonDuzen)}` : ''}${r?.perdeler.length ? ` · perdeler: ${r.perdeler.map(p => `${p.ad} ${p.aks.replace(' / ', '/')} (b<sub>w</sub> ${c(p.bw)} cm, ℓ<sub>w</sub> ${tr(p.lw / 10, 2)} cm)`).join(', ')}; yanal ötelenme ${['x', 'y'].map(y).join(', ')}` : ''} · zemin q<sub>k</sub> ${tr(g.zemin, 0)} kN/m² (q<sub>t</sub> = q<sub>k</sub>/1,4), temel derinliği ${mc(g.Df)} cm, radye taşması ≥ ${mc(g.tasma)} cm.`;
+  return `Aks aralıkları X: ${g.ax.map(mc).join(' · ')} cm; Y: ${g.ay.map(mc).join(' · ')} cm · ${tr(g.katSayisi, 0)} kat, H ${g.katYukseklikleri ? g.katYukseklikleri.map(c).join(' · ') : c(g.H)} cm · ${g.beton}, ${g.celik} · ${(TUR_AD[g.dosemeTuru] ?? '').toLowerCase()} döşeme${r ? `, h ${c(r.h)} cm` : ''}${disMi(d.form) ? ` (diş aralığı ${c(g.disAralik)} cm, diş genişliği ${c(g.disGen)} cm, dolgu ${tr(g.dolgu)} kN/m²)` : ''}, bölme duvar ${g.dosemeDuvar ? 'var (sehim ℓ<sub>n</sub>/480)' : 'yok (ℓ<sub>n</sub>/360)'} · kullanım: ${secimYazi('kullanim', g.kullanim)}${r ? ` (β ${tr(r.beta)})` : ''} · g ${tr(g.gKaplama)} kN/m², q ${g.katHareketli ? g.katHareketli.map(x => tr(x)).join(' · ') : tr(g.q)} kN/m² · duvar dış ${duvarYaz(g.duvarDisTur, g.duvarDis)}, iç ${duvarYaz(g.duvarIcTur, g.duvarIc)}${Object.keys(g.kirisDuvar ?? {}).length ? ` (${Object.keys(g.kirisDuvar).length} açıklıkta elle)` : ''} · S<sub>DS</sub> ${tr(g.sds)}, S<sub>D1</sub> ${tr(g.sd1)}, deprem katsayısı ${tr(g.kDeprem)}${g.yanalTutulu ? ', yanal ötelenme elle önlenmiş sayıldı' : ''}${g.kolonDuzen?.trim() ? ` · kolon düzeni: ${kacis(g.kolonDuzen)}` : ''}${r?.perdeler.length ? ` · perdeler: ${r.perdeler.map(p => `${p.ad} ${p.aks.replace(' / ', '/')} (b<sub>w</sub> ${c(p.bw)} cm, ℓ<sub>w</sub> ${tr(p.lw / 10, 2)} cm)`).join(', ')}; yanal ötelenme ${['x', 'y'].map(y).join(', ')}` : ''} · zemin q<sub>k</sub> ${tr(g.zemin, 0)} kN/m² (q<sub>t</sub> = q<sub>k</sub>/1,4), temel derinliği ${mc(g.Df)} cm, radye taşması ≥ ${mc(g.tasma)} cm.`;
 }
 
 // ── Hesap işçisi (hesap-isci.js): motor ana iş parçacığını kilitlemesin. Aynı anda tek istek; başka girdi istenince süren hesap durdurulur
@@ -755,6 +765,7 @@ export function excelSayfalar(d, r = hesap(d).sonuc, { liste: kl } = {}) {
   if (dz?.h != null) E('Döşeme h', C(dz.h), 'cm', 'Döşeme sayfası; kat döşemesinin tamamı');
   if (dz?.t != null && disMi(d.form)) E('Döşeme tabla t', C(dz.t), 'cm', 'Döşeme sayfası');
   for (const [a, o] of Object.entries(d.kirisOzel)) for (const x of ['b', 'h']) if (o[x] != null) E(`${a} aksı kirişleri ${x}`, C(o[x]), 'cm', 'Kiriş sayfası; aks boyunca');
+  for (const [a, v] of Object.entries(d.kirisDuvar)) E(`${a} kirişi duvar yükü`, v, 'kN/m', 'Kiriş sayfası; bütün katlar');
   for (const [a, o] of Object.entries(girdiOku(d).kolonOzel)) for (const x of ['b', 'h']) if (o[x] != null) E(`${a} kolonu ${x}`, C(o[x]), 'cm', 'Kolon sayfası');
   for (const [a, v] of Object.entries(d.perdeOzel)) E(`${a} perdesi b_w`, C(v), 'cm', 'Perde sayfası');
   for (const [a, v] of Object.entries(d.perdeBoyOzel)) E(`${a} perdesi ℓw`, C(v), 'cm', 'Perde sayfası; tüm katlar');

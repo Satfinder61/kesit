@@ -37,4 +37,13 @@ const tipik = zincirHesap({ ...g, ax: [4, 5, 4], ay: [5, 4.5], katSayisi: 5, kat
 assert.ok(tipik.katlar.every(k => k.kolonlar.every(c => Math.max(c.b, c.h) <= 800)), 'tipik projede kolonlar gereksiz büyümemeli');
 const kalkma = zincirHesap({ ...g, ax: [4.2, 8], ay: [5], katYukseklikleri: [3000, 3200], kolonOzel: {} });
 assert.ok(kalkma.notlar.some(n => n.includes('kalkıyor')), 'mesnet kalkması kullanıcıya bildirilmeli');
+// Kat hareketli yükleri (tabandan): döşeme ve kiriş o katın q'suyla; aynı değerler q ile aynı sonucu verir; kirişsizde de
+for (const tur of ['plak', 'kirissiz']) {
+  const gq = { ...g, dosemeTuru: tur, katYukseklikleri: [3000, 3000] }, ra = zincirHesap(gq), rb = zincirHesap({ ...gq, katHareketli: [2, 2] }), rc = zincirHesap({ ...gq, katHareketli: [2, 5] });
+  assert.deepEqual(rb.katlar.map(k => k.kolonlar.map(c => c.Nd)), ra.katlar.map(k => k.kolonlar.map(c => c.Nd)));
+  assert.deepEqual(rc.katlar.map(k => k.dosemeler[0].qAlan), [2, 5]);
+  const NQ = (r, k) => r.katlar[k].kolonlar[0].NQ;
+  assert.ok(NQ(rc, 1) > NQ(ra, 1) && NQ(rc, 0) > NQ(ra, 0), `${tur}: üst kattaki yük alt kat kolonuna da inmeli`);
+}
+assert.throws(() => zincirHesap({ ...g, katYukseklikleri: [3000, 3000], katHareketli: [2] }), /hareketli yük/);
 console.log('katlı hesap: yük aktarımı ve temel dengesi geçti');

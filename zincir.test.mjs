@@ -84,12 +84,16 @@ for (const tur of ['plak', 'disli', 'kaset', 'kirissiz']) {
 }
 const zr = zincirHesap(G0);
 assert.equal(zr.beta, 0.88);                                                   // TS 498 Çizelge 8, 5 kat konut
-// Majör ve minör için her yüzdeki çubuklar yazılır; köşeler her iki yönde ortak, toplamda bir kez sayılır.
-for (const [b, h, major, minor] of [[300, 350, '2φ16/yüz (kısa yüz)', '3φ16/yüz (uzun yüz)'], [350, 300, '2φ16/yüz (kısa yüz)', '3φ16/yüz (uzun yüz)'],
-  [300, 300, '3φ14/yüz (b, kare)', '2φ14/yüz (h, kare)']]) {
+// ideCAD yazımı: Majör iki kısa (karede b) yüzdeki bütün çubuklar, Minör öbür yüzlerin köşesiz ara çubukları; toplamları boyuna toplam.
+for (const [b, h, major, minor] of [[300, 350, '4φ16', '2φ16'], [350, 300, '4φ16', '2φ16'], [300, 300, '6φ14', '—']]) {
   const c = zincirHesap({ ...G0, ax: [4], ay: [4], katSayisi: 1, kolonOzel: { S1: { b, h } } }).kolonlar[0];
   assert.equal(c.boyunaMajor, major); assert.equal(c.boyunaMinor, minor);
-  assert.equal(2 * (c.nb + c.nh) - 4, Number(c.boyuna.split('φ')[0]));
+  const n = s => s === '—' ? 0 : Number(s.split('φ')[0]);
+  assert.equal(2 * (c.nb + c.nh) - 4, Number(c.boyuna.split('φ')[0])); assert.equal(n(major) + n(minor), Number(c.boyuna.split('φ')[0]));
+  // Etriye φ/orta/sarılma/birleşim/ek: ek ≤ b_min/3, 15 cm ve orta aralık (TBDY 7.3.3.1)
+  const [phi, orta, sar, , ek] = c.enine.slice(1).split('/').map(x => Number(x.replace(',', '.')));
+  assert.equal(`φ${phi}/${orta}`, c.etrOrta); assert.equal(`φ${phi}/${sar}`, c.etrSar);
+  assert.ok(ek * 10 <= Math.min(Math.min(b, h) / 3, 150, orta * 10) && c.etrEk === `φ${phi}/${ek}`);
 }
 { const c = zr.kolonlar[0], rows = zr.katKolonYukleri.filter(x => x.ad === c.ad);
   assert.equal(rows.length, 5); assert.deepEqual(rows.map(x => x.kat), [1, 2, 3, 4, 5]);

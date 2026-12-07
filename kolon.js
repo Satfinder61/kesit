@@ -5,7 +5,7 @@
 // ponytail: detay kuralları her zaman süneklik düzeyi yüksek (DTS 1–2) — DTS 3–4 için de güvenli yan.
 import { kolonCubuk, kolonYuzMax, alan, CAP } from './donati.js';
 import { EC } from './sehim.js';
-import { bicim } from './bicim.js';
+import { bicim, aralik } from './bicim.js';
 
 const ES = 2e5, ECU = 0.003, ORTU = 25;
 const ETR = Math.max(...CAP.kolonEtriye), DP = ORTU + ETR + 8; // donatı ağırlık merkezi: örtü + en büyük etriye (φ12) + φ16/2
@@ -92,6 +92,20 @@ export function boyunaDonati(b, h, Nd, mz, gucluX, gucluY, bX = 1, bY = 1, istem
     }
   }
   return enIyi;
+}
+
+// ideCAD yazımı. Majör: majör eksen eğilmesini karşılayan iki yüzdeki bütün çubuklar (kısa yüzler, karede b yüzleri; köşeler dahil),
+// Minör: öbür iki yüzün köşesiz ara çubukları; Majör + Minör = toplam. Enine: φ / orta / sarılma / birleşim / ek bölgesi aralığı (cm).
+// Ek bölgesi: boyuna bindirmesi kolon serbest boyunun orta üçte birinde, s ≤ b_min/3 ve 150 mm (TBDY 7.3.3.1), orta bölgeden seyrek değil.
+// sB: birleşim aralığı (mm; birleşim hesabı yoksa sarılma aralığı).
+export const KOLON_YAZIM = 'Yazım (ideCAD gibi): Majör, majör eksen eğilmesini karşılayan iki yüzdeki bütün çubuklar (kısa yüzler, karede b yüzleri), köşeler dahil; ' +
+  'Minör, öbür iki yüzün köşesiz ara çubukları; Majör + Minör = toplam. Etriye φ/orta/sarılma/birleşim/ek (cm): ek bölgesi, boyuna bindirmesinin yapıldığı ' +
+  'kolon orta üçte biri, s ≤ b_min/3 ve 15 cm (TBDY 7.3.3.1).';
+export function kolonYazim(b, h, bd, et, sB = et.sSar) {
+  const [nM, nm] = b <= h ? [bd.nb, bd.nh] : [bd.nh, bd.nb], f = bd.cubuk.phi;
+  const sEk = Math.floor(Math.min(Math.min(b, h) / 3, 150, et.sOrta) / 10) * 10;
+  return { boyunaMajor: `${2 * nM}φ${f}`, boyunaMinor: nm > 2 ? `${2 * (nm - 2)}φ${f}` : '—', etrEk: aralik(et.phi, sEk),
+    enine: `φ${et.phi}/${[et.sOrta, et.sSar, sB, sEk].map(s => bicim(s / 10, 1)).join('/')}` };
 }
 
 // Etriye (TBDY 7.3.4). bmin, bmax: kesit kenarları; phiL: boyuna çap; Nd; ln: kolon serbest boyu (mm); nb, nh: yüz başına çubuk.

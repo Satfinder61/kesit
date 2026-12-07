@@ -467,12 +467,14 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -.015em; text-wrap: ba
           <select name="kullanim"></select>
         </label>
         <p class="ipucu alan tam" id="kullanim-not"></p>
+        <label class="alan tam" id="katHareketli-alan">Kat hareketli yükleri <span class="kutu"><input name="katHareketli" type="text" placeholder="2 2 2 1,5" aria-describedby="kat-q-ipucu"><span>kN/m²</span></span></label>
+        <p class="ipucu alan tam" id="kat-q-ipucu">Katlı hesapta tabandan yukarı her kat için bir değer (çatı ya da dükkân katı farklıysa); boşsa bütün katlarda q.</p>
         <label class="alan">Dış duvar <select name="duvarDisTur"></select></label>
         <label class="alan" id="duvarDis-alan">Dış duvar yükü <span class="kutu"><input name="duvarDis" type="text" inputmode="decimal" value="6"><span>kN/m</span></span></label>
         <label class="alan">İç duvar <select name="duvarIcTur"></select></label>
         <label class="alan" id="duvarIc-alan">İç duvar yükü <span class="kutu"><input name="duvarIc" type="text" inputmode="decimal" value="3"><span>kN/m</span></span></label>
       </div>
-      <p class="ipucu">Kullanım seçilince q Çizelge 7 değeriyle dolar ve β grubu (Çizelge 8) belirlenir; q elle değiştirilebilir. Öz ağırlıklar 25 kN/m³ ile kendiliğinden eklenir. Dış duvar dış akslardaki, iç duvar iç akslardaki kirişlere konur; duvar türü seçilirse kN/m² sıvalı duvar yüzü ağırlığı, kirişte kat yüksekliği − kiriş yüksekliği, kirişsizde kat yüksekliği − döşeme kalınlığı ile kN/m'ye çevrilir (değerler kabuldür, ürüne göre elle gir). Kirişsiz döşemede iç duvar alan yüküne çevrilir.</p>
+      <p class="ipucu">Kullanım seçilince q Çizelge 7 değeriyle dolar ve β grubu (Çizelge 8) belirlenir; q elle değiştirilebilir. Öz ağırlıklar 25 kN/m³ ile kendiliğinden eklenir. Dış duvar dış akslardaki, iç duvar iç akslardaki kirişlere konur (Tablo'nun Kiriş sayfasında her kirişe ayrı duvar yükü yazılabilir); duvar türü seçilirse kN/m² sıvalı duvar yüzü ağırlığı, kirişte kat yüksekliği − kiriş yüksekliği, kirişsizde kat yüksekliği − döşeme kalınlığı ile kN/m'ye çevrilir (değerler kabuldür, ürüne göre elle gir). Kirişsiz döşemede iç duvar alan yüküne çevrilir.</p>
     </fieldset>
     <fieldset class="grup">
       <legend>Deprem ve zemin</legend>

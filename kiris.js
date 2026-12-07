@@ -124,11 +124,11 @@ function dosemeYukleri(ag, hat, k, tur, gAlan, qAlan, L = hat.L[k]) {
 }
 
 // Hattın yükleri: G ve Q parçaları (açıklık başına). gAlan, qAlan: döşeme alan yükleri; govde: kiriş gövdesi kN/m (null: perde
-// açıklığı, gövde yok); dv: duvarYuku. hat.ofs: parça hattın ilk açıklığının hat içindeki sırası (perdeyle bölünen hat).
-function hatYukleri(ag, hat, g, tur, gAlan, qAlan, govde, dv) {
+// açıklığı, gövde yok); dvK: açıklık sırası → duvarYuku. hat.ofs: parça hattın ilk açıklığının hat içindeki sırası (perdeyle bölünen hat).
+function hatYukleri(ag, hat, g, tur, gAlan, qAlan, govde, dvK) {
   const G = [], Q = [], iz = [];
   hat.kirisler.forEach((_, k0) => {
-    const { pG, pQ, z } = dosemeYukleri(ag, hat, k0 + (hat.ofs ?? 0), tur, gAlan, qAlan, hat.L[k0]);
+    const { pG, pQ, z } = dosemeYukleri(ag, hat, k0 + (hat.ofs ?? 0), tur, gAlan, qAlan, hat.L[k0]), dv = dvK(k0);
     pG.push({ w: dv.w + (govde ?? 0), a: 0 });
     z.push(`${hat.dis ? 'Dış' : 'İç'} duvar ${dv.yazi}${govde == null ? '' : ` + kiriş gövdesi ${tr(govde)} kN/m`}`);
     G.push(pG); Q.push(pQ); iz.push(z);
@@ -138,6 +138,11 @@ function hatYukleri(ag, hat, g, tur, gAlan, qAlan, govde, dv) {
 
 // Kesitin taşıma gücü momenti (tek donatılı dikdörtgen), kNm
 const Mr = (As, b, d, mz) => { const a = As * mz.fyd / (0.85 * mz.fcd * b); return As * mz.fyd * (d - a / 2) / 1e6; };
+
+// Duvar (kN/m): açıklığa (aks yazısı, "A / 1–2") elle verildiyse o, bütün katlarda; değilse türü seçildiyse kN/m² × net yükseklik
+// (H − kiriş h; kiriş büyüdükçe azalır), değilse formdaki elle kN/m (TS 498 1.5)
+const duvarAl = (g, kr, dis, h) => { const v = g.kirisDuvar?.[kr.aks];
+  return v != null ? { w: v, yazi: `${tr(v)} kN/m (bu kirişe elle)`, elle: true } : duvarYuku(dis ? g.duvarDisTur : g.duvarIcTur, dis ? g.duvarDis : g.duvarIc, g.H - h); };
 
 // Bir kirişin (iki mesnet arası açıklık ya da konsol) donatı, kesme, boyut ve sehim denetimi; sürekli kiriş ve ızgara yolunda ortak.
 // e: { ad, aks, hat, k, L, b, h, duvar, gOrt, qOrt, zarf alanları (MdMesnet, MdAcik, MdSolUst …, Vd), iz }; c:
@@ -218,9 +223,8 @@ function hatTasarla(ag, hat, hi, g, mz, dos, kolonOlcu, b, h) {
   const tur = g.dosemeTuru, tSlab = dos.tabla ?? dos.h;
   // Gövde: b × h dolu beton (TS 498 1.3), döşeme öz ağırlığı kiriş izinde de alana yayıldığından düşülür (dişli/kasette ortalama yoğunluk)
   const govde = b / 1000 * Math.max(0, h / 1000 * GAMMA_BA - oz(g, tSlab, dos.h));
-  // Duvar: türü seçildiyse kN/m² × net yükseklik (H − kiriş h; kiriş büyüdükçe azalır), değilse elle kN/m (TS 498 1.5)
-  const dv = duvarYuku(hat.dis ? g.duvarDisTur : g.duvarIcTur, hat.dis ? g.duvarDis : g.duvarIc, g.H - h);
-  const { G, Q, iz } = hatYukleri(ag, hat, g, tur, dos.gAlan, dos.qAlan, govde, dv);
+  const dv = hat.kirisler.map(kr => duvarAl(g, kr, hat.dis, h));
+  const { G, Q, iz } = hatYukleri(ag, hat, g, tur, dos.gAlan, dos.qAlan, govde, k => dv[k]);
   const ank = hat.uc; // perdeye saplanan uç ankastre (perdenin düzlem içi rijitliği)
   const z = zarf(hat.L, G, Q, ank), rG = surekliKiris(hat.L, G, ank), rQ = surekliKiris(hat.L, Q, ank);
   const sG = ortaMomentler(hat.L, G, ank), sGQ = ortaMomentler(hat.L, G.map((p, k) => [...p, ...Q[k]]), ank);
@@ -228,7 +232,7 @@ function hatTasarla(ag, hat, hi, g, mz, dos, kolonOlcu, b, h) {
   const kirisler = hat.kirisler.map((kr, k) => {
     const K = k + (hat.ofs ?? 0); // hat içindeki açıklık sırası
     const uc = [K, K + 1].map(u => kolonOlcu(ag.kolonlar.find(c => hat.yon === 'x' ? c.i === u && c.j === hat.no : c.i === hat.no && c.j === u)));
-    const e = { ad: kr.ad, aks: kr.aks, hat: hi, k: K, L: kr.L, x0: P[K], x1: P[K + 1], uclar: ['kolon', 'kolon'], b, h, duvar: dv.w,
+    const e = { ad: kr.ad, aks: kr.aks, hat: hi, k: K, L: kr.L, x0: P[K], x1: P[K + 1], uclar: ['kolon', 'kolon'], b, h, duvar: dv[k].w, ...(dv[k].elle && { ozel: { duvar: true } }),
       gOrt: rG.acikliklar[k].W / kr.L, qOrt: rQ.acikliklar[k].W / kr.L, ...z[k], maddeler: [], iz: [...iz[k]] };
     return kirisTasarla(e, { yon: hat.yon, uc, mafsal: 2, surekli: n > 1 || ank?.some(Boolean), lp: n === 1 ? 1 : k === 0 || k === n - 1 ? 0.8 : 0.6,
       Vdy: (sGQ[k] ? (rG.acikliklar[k].W + rQ.acikliklar[k].W) : 0) / 2,                     // G + Q basit kiriş kesmesi
@@ -258,7 +262,7 @@ export function kirisBul(ag, g, mz, dos, kolonOlcu, { perde = new Set(), hEk = n
   // Perde açıklığı: kirişin alacağı döşeme payı (aynı aktarım) ve duvar (net yükseklik H − döşeme h), kiriş gövdesi yok
   ag.hatlar.forEach((hat, hi) => { for (let k = 0; k < hat.L.length; k++) if (perde.has(`${hi}:${k}`)) {
     const dv = { w: 0, yazi: 'perde açıklığında dolgu duvar yok' }; // perde yerinde örme duvar olmaz; perdenin öz ağırlığı perde.js'de
-    const y = hatYukleri(ag, { ...hat, L: [hat.L[k]], kirisler: [hat.kirisler[k]], ofs: k }, g, tur, dos.gAlan, dos.qAlan, null, dv);
+    const y = hatYukleri(ag, { ...hat, L: [hat.L[k]], kirisler: [hat.kirisler[k]], ofs: k }, g, tur, dos.gAlan, dos.qAlan, null, () => dv);
     const W = p => p.reduce((t, x) => t + parcaToplam(x, hat.L[k]), 0);
     perdeYuk.set(`${hi}:${k}`, { G: W(y.G[0]), Q: W(y.Q[0]), duvar: dv.w * hat.L[k], iz: y.iz[0] });
   } });
@@ -307,7 +311,7 @@ export function kirisBul(ag, g, mz, dos, kolonOlcu, { perde = new Set(), hEk = n
         if (par.uc.some(Boolean)) e.iz.push(`Perdeye saplanan ${par.uc[0] && par.uc[1] ? 'iki' : par.uc[0] ? 'sol' : 'sağ'} uç ankastre alındı (perde düzlem içinde rijit; üç moment denkleminde sıfır boylu hayali açıklık)`);
         if (hMin > hBas && hS == null) e.iz.push(`Kolon narinliği için kiriş yüksekliği en az ${cm(hMin)} cm alındı (yanal ötelenmesi önlenmemiş çerçeve: kiriş rijitliği α'yı küçültür, k ve λ azalır; TS 500 7.6.2.2, Denk. 7.15–7.16)`);
         if (bS != null || hS != null) {
-          e.ozel = { b: bS != null, h: hS != null };
+          e.ozel = { ...e.ozel, b: bS != null, h: hS != null };
           e.iz.push(`${hat.aks} aksı boyunca ${[bS != null && `b = ${cm(bS)}`, hS != null && `h = ${cm(hS)}`].filter(Boolean).join(', ')} cm elle verildi: araç bu boyutu büyütmedi, koşullar bu kesitle denetlendi`);
         }
       }
@@ -374,7 +378,7 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
       if (dg[t].u != null) k = dg[t].u;
       if (perde.has(`${hi}:${k}`)) continue;
       el.push({ hi, a: t, b: t + 1, k, Lb: hat.L[k], ua: dg[t].s - P[k], ub: dg[t + 1].s - P[k], L: dg[t + 1].s - dg[t].s, // çözüm alanları baştan: nesne biçimi sabit kalsın
-        K: null, fG: null, FG: null, MG: null, Mmax: null, Mmin: null, MGQ: null, V: null, VGQ: null, FGQ: null, uG: null, uGQ: null });
+        dv: null, w: 0, K: null, fG: null, FG: null, MG: null, Mmax: null, Mmin: null, MGQ: null, V: null, VGQ: null, FGQ: null, uG: null, uGQ: null });
     }
     return { hat, hi, P, n, dg, el };
   });
@@ -497,10 +501,10 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
     for (const par of parlar) {
       const { b, h } = par, dis = par.H.hat.dis;
       par.govde = b / 1000 * Math.max(0, h / 1000 * GAMMA_BA - oz(g, tSlab, dos.h));
-      par.dv = duvarYuku(dis ? g.duvarDisTur : g.duvarIcTur, dis ? g.duvarDis : g.duvarIc, g.H - h);
-      par.w = par.dv.w + par.govde; par.EI = Ec * (b / 1000) * (h / 1000) ** 3 / 12;
+      for (const e of par.el) { e.dv = duvarAl(g, par.H.hat.kirisler[e.k], dis, h); e.w = e.dv.w + par.govde; } // duvar açıklık başına
+      par.EI = Ec * (b / 1000) * (h / 1000) ** 3 / 12;
     }
-    const mk = mekK + parlar.map(p => `${p.EI} ${p.w}`).join();
+    const mk = mekK + parlar.map(p => `${p.EI} ${p.el.map(e => e.w)}`).join();
     let mek = mekOnb.get(mk);
     if (mek) mek.el.forEach((x, i) => Object.assign(elemanlar[i], x));
     else { mek = mekanik(); if (mekOnb.size >= MEK_EN) mekOnb.delete(mekOnb.keys().next().value); mekOnb.set(mk, mek); }
@@ -509,7 +513,7 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
   const mekanik = () => {
     const W1 = B + 1, A = new Float64Array(N * W1), FG = new Float64Array(N), FQ = PN.map(() => new Float64Array(N));
     for (const e of elemanlar) {
-      const L = e.L, w = e.par.w;
+      const L = e.L, w = e.w;
       e.K = elemanK(e.par.EI, L);
       e.fG = e.IG.f.map((f, r) => f + w * [L / 2, L * L / 12, L / 2, -L * L / 12][r]);
       for (let r = 0; r < 4; r++) { const I = e.dof[r]; if (I < 0) continue;
@@ -530,7 +534,7 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
       for (let r = 0; r < 4; r++) { const k = e.K[r]; F[r] = k[0] * u4[0] + k[1] * u4[1] + k[2] * u4[2] + k[3] * u4[3] - (f ? f[r] : 0); } return F; };
     const Mdiz = (e, F, I, w = 0) => e.s.map((s, i) => -s * F[0] + F[1] - (I ? s * I.Q0[i] - I.Q1[i] : 0) - w * s * s / 2);
     for (const e of elemanlar) {
-      e.FG = uc(e, UG, e.fG); e.MG = Mdiz(e, e.FG, e.IG, e.par.w);
+      e.FG = uc(e, UG, e.fG); e.MG = Mdiz(e, e.FG, e.IG, e.w);
       e.Mmax = e.MG.map(m => 1.4 * m); e.Mmin = e.Mmax.slice(); e.MGQ = e.MG.slice();
       e.V = [[1.4 * -e.FG[0], 1.4 * -e.FG[0]], [1.4 * e.FG[2], 1.4 * e.FG[2]]]; e.VGQ = [-e.FG[0], e.FG[2]];
       e.FGQ = e.FG.slice(); e.uG = e.dof.map(i => i < 0 ? 0 : UG[i]); e.uGQ = e.uG.slice();
@@ -579,7 +583,7 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
     const kirisler = [], pay = new Map(); // düğüm sırası → alan payı [G, Q] (alt sınır, sürekli kiriş yoluyla aynı)
     for (const sg of kirisPar) {
       const { par, H, WQ, oi, duzgun, mafsal } = sg, b = par.b, h = par.h, yon = H.hat.yon;
-      const WG = sg.el.reduce((t, e) => t + e.IG.W + par.w * e.L, 0);
+      const WG = sg.el.reduce((t, e) => t + e.IG.W + e.w * e.L, 0);
       for (const [t, oran] of [[sg.t0, sg.konsol === 'sag' ? 1 : sg.konsol ? 0 : 0.5], [sg.t1, sg.konsol === 'sol' ? 1 : sg.konsol ? 0 : 0.5]]) {
         const k = H.dg[t].gi, x = pay.get(k) ?? [0, 0]; x[0] += oran * WG; x[1] += oran * WQ; pay.set(k, x); }
       const e0 = sg.el[0], e1 = sg.el.at(-1), uz = (e, i) => e.Mmin[i], ta = (e, i) => e.Mmax[i];
@@ -600,7 +604,7 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
       // Uçlar: kolon/perde ölçüsü; kirişe oturan uçta mesnet kirişinin yarı genişliği; serbest uçta 0
       const ucD = [sg.t0, sg.t1].map(t => H.dg[t]), uc = ucD.map(d => d.destek ? kolonOlcu(d.destek) : null);
       const ucPay = ucD.map((d, i) => { if (sg.uclar[i] !== 'kiris') return 0; const [D, td] = dikDugum(H, d); return (D.el.find(e => e.a === td || e.b === td)?.par.b ?? 250) / 2000; });
-      const duvar = par.dv.w, gOrt = WG / sg.L, qOrt = WQ / sg.L, MdSolUst = Math.max(0, -Mbas[1]), MdSagUst = Math.max(0, -Mson[1]),
+      const duvar = sg.el.reduce((t, e) => t + e.dv.w * e.L, 0) / sg.L, duvarElle = sg.el.some(e => e.dv.elle), gOrt = WG / sg.L, qOrt = WQ / sg.L, MdSolUst = Math.max(0, -Mbas[1]), MdSagUst = Math.max(0, -Mson[1]),
         MdSolAlt = Math.max(0, Mbas[0]), MdSagAlt = Math.max(0, Mson[0]);
       // Tasarım girdileri önceki adımdakiyle aynıysa (kesiti ve kuvvetleri değişmeyen kiriş) önceki sonuç kullanılır: sonuç aynı, süre kısalır
       const imzaK = [b, h, duvar, gOrt, qOrt, MdMesnet, MdSolUst, MdSagUst, MdSolAlt, MdSagAlt, Math.max(0, MdAcik), MdOrtaUst, Vd, Vdy, sG.Mm, sG.M1, sG.M2, sGQ.Mm, sGQ.M1, sGQ.M2,
@@ -608,10 +612,10 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
       if (!duzgun) for (const e of sg.el) imzaK.push(...e.FG, ...e.FGQ, ...e.uG, ...e.uGQ);
       if (sg.onceki && sg.onceki.imza.length === imzaK.length && sg.onceki.imza.every((x, i) => x === imzaK[i])) { if (!sg.onceki.e.gizli) kirisler.push(sg.onceki.e); continue; }
       const iz = [...sg.izTaban];
-      iz.push(`${H.hat.dis ? 'Dış' : 'İç'} duvar ${par.dv.yazi} + kiriş gövdesi ${tr(par.govde)} kN/m`);
+      iz.push(`${H.hat.dis ? 'Dış' : 'İç'} duvar ${[...new Set(sg.el.map(e => e.dv.yazi))].join(' / ')} + kiriş gövdesi ${tr(par.govde)} kN/m`);
       for (const c of sg.yonl) { const e = Math.abs(c.dx || c.dy); iz.push(`Dik kiriş ${c.aks} kolonuna yönlendirildi (eksen kırıklığı e = ${mcm(e)} cm, açı ${tr(Math.atan(e / sg.L) * 180 / Math.PI, 1)}°; e ≤ L/10): kiriş kolona birleşir, hesapta aks boyu ${mcm(sg.L)} cm (eğik boy ${mcm(Math.hypot(sg.L, e))} cm); kesin hesapta eğik kiriş geometrisiyle`); }
       const kr = { ad: sg.ad, aks: sg.aks, hat: H.hi, k: sg.k0, k1: sg.k1, L: sg.L, x0: sg.x0, x1: sg.x1, p0: sg.p0, p1: sg.p1, uclar: sg.uclar, konsol: sg.konsol, birlesik: sg.birlesik, par: par.no,
-        b, h, duvar, gOrt, qOrt, MdMesnet, MdSolUst, MdSagUst, MdSolAlt, MdSagAlt, MdAcik: Math.max(0, MdAcik), MdOrtaUst, Vd, maddeler: [], iz };
+        b, h, duvar, ...(duvarElle && { ozel: { duvar: true } }), gOrt, qOrt, MdMesnet, MdSolUst, MdSagUst, MdSolAlt, MdSagAlt, MdAcik: Math.max(0, MdAcik), MdOrtaUst, Vd, maddeler: [], iz };
       kirisTasarla(kr, { yon, uc, ucPay, mafsal, surekli: sg.kpN > 1 || par.uc.some(Boolean) || !!sg.konsol, lp: sg.lpK, Vdy, cikinti: sg.cikinti,
         sehim: duzgun ? (kes, lnH, o) => aciklikSehim({ l: sg.L * 1000, ln: lnH * 1000, kesitler: kes, G: sG, GQ: sGQ, ...o })
           : (kes, lnH, o) => izgaraSehim(sg, kes, lnH, o, { sG, sGQ, b, h, EI: par.EI }),
@@ -668,7 +672,7 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
     if (par.uc.some(Boolean)) e.iz.push(`Perdeye saplanan ${par.uc[0] && par.uc[1] ? 'iki' : par.uc[0] ? 'sol' : 'sağ'} uç ankastre alındı (perde düzlem içinde rijit; ızgarada perde düğümünde dönme tutulu)`);
     if (par.hMin > hBas && hS == null) e.iz.push(`Kolon narinliği için kiriş yüksekliği en az ${cm(par.hMin)} cm alındı (yanal ötelenmesi önlenmemiş çerçeve: kiriş rijitliği α'yı küçültür, k ve λ azalır; TS 500 7.6.2.2, Denk. 7.15–7.16)`);
     if (bS != null || hS != null) {
-      e.ozel = { b: bS != null, h: hS != null };
+      e.ozel = { ...e.ozel, b: bS != null, h: hS != null };
       e.iz.push(`${par.H.hat.aks} aksı boyunca ${[bS != null && `b = ${cm(bS)}`, hS != null && `h = ${cm(hS)}`].filter(Boolean).join(', ')} cm elle verildi: araç bu boyutu büyütmedi, koşullar bu kesitle denetlendi`);
     }
     if (!e.gecti) for (const m of par.mesaj) e.iz.push(m);

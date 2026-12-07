@@ -44,6 +44,7 @@ function hesapla() {
   const F = K.d.form, hata = K.hata;
   $('#dis-alanlari').hidden = !(F.dosemeTuru === 'disli' || F.dosemeTuru === 'kaset');
   duvarGoster(); $('#kullanim-not').textContent = kullanimNot(F);
+  $('#katHareketli-alan').hidden = $('#kat-q-ipucu').hidden = !F.katYukseklikleri.trim(); // yalnız katlı hesapta
   for (const k of ALANLAR) f[k]?.removeAttribute('aria-invalid'); // kolon düzeni formda değil: Girdiler sayfası ve yerleşim paneli
   for (const k of Object.keys(hata)) f[FORM[k] ?? k]?.setAttribute('aria-invalid', 'true');
   const var_ = Object.keys(hata).length > 0, hataYazi = var_ ? `<b>Girdi hatası.</b> ${Object.values(hata).map(simge).join(' · ')}` : '';

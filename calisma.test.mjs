@@ -1,6 +1,6 @@
 // Çalıştır: node calisma.test.mjs — ortak kitap (calisma.js): durum, elle değerler ve temizliği, Excel'e aktarma verisi
 import assert from 'node:assert/strict';
-import { yeniDurum, girdiYaz, girdiOku, yerlesimKaydir, ozelDegistir, hesap, excelSayfalar, durumYukle, durumKaydet, dosyaAdi, tabloHtml, katGorunumu, SAYFALAR, GIRDILER, ALANLAR, ANAHTAR } from './calisma.js';
+import { yeniDurum, girdiYaz, girdiOku, yerlesimKaydir, ozelDegistir, hesap, excelSayfalar, durumYukle, durumKaydet, ozelTemizle, dosyaAdi, tabloHtml, katGorunumu, SAYFALAR, GIRDILER, ALANLAR, ANAHTAR } from './calisma.js';
 import { xlsxYap } from './xlsx.js';
 import { zincirHesap } from './zincir.js';
 
@@ -185,8 +185,8 @@ assert.deepEqual([K1[kc('Ad')], K1[kc('Aks')], K1[kc('ℓ (cm)')], K1[kc('b (cm)
 assert.ok(!Number.isInteger(e1.MdMesnet * 10) && K1[kc('Kullanım')].bicim === '0%' && K1[kc('Kullanım')].v === e1.belirleyici.kullanim && ['Uygun', 'Uygun değil', 'Uygun · not'].includes(K1[kc('Sonuç')]));
 assert.ok(ki.sutunlar[kc('Md mesnet')].sayi && !ki.sutunlar[kc('Aks')].sayi && ki.not.startsWith('Kiriş: 17 eleman'));
 const ko = s.find(x => x.ad === 'Kolon'), kon = ad => ko.sutunlar.findIndex(x => x.baslik === ad);
-assert.equal(ko.satirlar[0][kon('Majör / yüz')], r3.kolonlar[0].boyunaMajor);
-assert.equal(ko.satirlar[0][kon('Minör / yüz')], r3.kolonlar[0].boyunaMinor);
+assert.equal(ko.satirlar[0][kon('Majör')], r3.kolonlar[0].boyunaMajor);
+assert.equal(ko.satirlar[0][kon('Minör')], r3.kolonlar[0].boyunaMinor);
 // Aynı kolonun farklı katlardaki satırları seçilebilir, Excel'e ham sayıyla yazılır; yükler uygunluk sonucu değildir.
 const katli = { ...r3, katKolonYukleri: [{ kat: 1, ad: 'S1', aks: '1A', NG: 100, NQ: 20, Nd: 172 }, { kat: 2, ad: 'S1', aks: '1A', NG: 60, NQ: 10, Nd: 100 }] };
 const ky = excelSayfalar(d2, katli).find(x => x.ad === 'Kat kolon yükleri'), kys = SAYFALAR.find(x => x.ad === 'katKolonYukleri');
@@ -204,7 +204,7 @@ assert.equal(katGorunumu(story, 2).kirisler[0].b, kr2.b);
 assert.equal(katGorunumu(story, 2).radye, r3.radye);
 assert.throws(() => katGorunumu({ ...story, katlar: [{ kat: 1, dosemeler: [] }] }, 1), /eksik/);
 const katKiris = SAYFALAR.find(x => x.ad === 'kiris'), katHTML = tabloHtml(katKiris, katGorunumu(story, 2), d2);
-assert.doesNotMatch(katHTML, /data-tip="kiris"/);
+assert.doesNotMatch(katHTML, /data-tip="kiris" data-ad="[^"]*" data-k="[bh]"/); // b, h katlarda ayrı: salt okunur (duvar bütün katlarda: yazılabilir)
 const ks = excelSayfalar(d2, story), kk = ks.find(x => x.ad === 'Kiriş'), kb = kk.sutunlar.findIndex(x => x.baslik === 'b (cm)');
 assert.deepEqual(kk.satirlar.map(row => [row[0], row[kb]]), [[1, kr1.b / 10], [2, kr2.b / 10]]);
 assert.equal(ks.find(x => x.ad === 'Radye').satirlar.length, s.find(x => x.ad === 'Radye').satirlar.length);
@@ -231,4 +231,37 @@ const sh = excelSayfalar(dh);
 assert.deepEqual(sh.map(x => x.ad), ['Girdiler', 'Notlar']); assert.ok(sh[1].satirlar[0][1].startsWith('Girdi hatası: X aks') && sh[0].satirlar.find(x => x[1] === 'X aks aralıkları')[4].startsWith('Hata:'));
 assert.equal(dosyaAdi(new Date(2026, 10, 5)), 'kesit-2026-11-05.xlsx');
 
+// Kirişe elle duvar yükü (kN/m): açıklığa bütün katlarda; boş: formdaki dış/iç duvar. Kayıtta kalır, planda kalmayan açıklık düşer.
+const dw = yeniDurum(), rw0 = hesap(dw).sonuc, kw0 = rw0.kirisler.find(e => e.aks === 'A / 1–2'), NG = r => r.kolonlar.reduce((t, c) => t + c.NG, 0);
+assert.equal(kw0.duvar, 6);
+assert.equal(ozelDegistir(dw, rw0, 'kiris', kw0.ad, 'duvar', '0'), null); assert.deepEqual(dw.kirisDuvar, { 'A / 1–2': 0 });
+const rw1 = hesap(dw).sonuc, kw1 = rw1.kirisler.find(e => e.aks === 'A / 1–2');
+assert.equal(kw1.duvar, 0); assert.ok(kw1.ozel?.duvar); assert.ok(kw0.gOrt - kw1.gOrt >= 6 - 1e-6);
+assert.equal(rw1.kirisler.find(e => e.aks === 'A / 2–3').duvar, 6); assert.ok(!rw1.kirisler.find(e => e.aks === 'A / 2–3').ozel?.duvar);
+assert.ok(NG(rw1) < NG(rw0) - 1, 'kaldırılan duvar kolon yükünden düşmeli');
+assert.match(kw1.iz.join(' '), /bu kirişe elle/);
+assert.match(ozelDegistir(dw, rw1, 'kiris', kw0.ad, 'duvar', '60'), /duvar yükü: 0–50 kN\/m/);
+assert.match(tabloHtml(SAYFALAR.find(s => s.ad === 'kiris'), rw1, dw), /data-k="duvar" value="0" class="ozel"/);
+assert.ok(excelSayfalar(dw, rw1)[0].satirlar.some(x => x[1] === 'A / 1–2 kirişi duvar yükü' && x[2] === 0));
+const dwDepo = { m: new Map(), getItem(k) { return this.m.get(k) ?? null; }, setItem(k, v) { this.m.set(k, String(v)); } };
+durumKaydet(dw, dwDepo); assert.deepEqual(durumYukle(dwDepo).kirisDuvar, { 'A / 1–2': 0 });
+dw.kirisDuvar['A / 4–5'] = 3; assert.ok(ozelTemizle(dw)); assert.deepEqual(dw.kirisDuvar, { 'A / 1–2': 0 }); // 3 X açıklığı: 4–5 yok
+assert.equal(ozelDegistir(dw, rw1, 'kiris', kw0.ad, 'duvar', ''), null); assert.deepEqual(dw.kirisDuvar, {});
+// Izgara (kolon kaldırıldı): birleşik kirişin bütün açıklıklarına yazılır
+const dz = yeniDurum(); dz.form.kolonDuzen = '2B kaldırıldı';
+const rz = hesap(dz).sonuc, kzb = rz.kirisler.find(e => e.k1 > e.k);
+assert.ok(kzb, 'kaldırılan kolonda birleşik kiriş olmalı');
+assert.equal(ozelDegistir(dz, rz, 'kiris', kzb.ad, 'duvar', '1,5'), null); assert.equal(Object.keys(dz.kirisDuvar).length, kzb.k1 - kzb.k + 1);
+const kzb2 = hesap(dz).sonuc.kirisler.find(e => e.ad === kzb.ad);
+assert.ok(Math.abs(kzb2.duvar - 1.5) < 1e-9 && kzb2.ozel?.duvar && kzb2.gOrt < kzb.gOrt);
+
+// Kat hareketli yükleri: yalnız katlı hesapta okunur; sayı kat sayısına eşit olmalı
+const dq = yeniDurum(); dq.form.kat = '2'; dq.form.katHareketli = '2 5';
+assert.equal(girdiOku(dq).katHareketli, undefined); // ortak kesit hesabında yok sayılır
+dq.form.katYukseklikleri = '300 300'; assert.deepEqual(girdiOku(dq).katHareketli, [2, 5]);
+const rq = katGorunumu(hesap(dq).sonuc, 2), kq = SAYFALAR.find(s => s.ad === 'kiris'); // katlı görünümde duvar hücresi yazılabilir, b/h salt okunur
+assert.match(tabloHtml(kq, rq, dq), /data-k="duvar"/); assert.doesNotMatch(tabloHtml(kq, rq, dq), /data-k="h"/);
+assert.equal(ozelDegistir(dq, rq, 'kiris', 'K1', 'duvar', '2'), null);
+assert.ok(hesap(dq).sonuc.katlar.every(k => k.kirisler.find(e => e.ad === 'K1').duvar === 2), 'bütün katlarda');
+dq.form.katHareketli = '2'; assert.match(hesap(dq).hata.katHareketli, /Her kat için/);
 console.log('calisma: tüm kontroller geçti');

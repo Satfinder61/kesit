@@ -118,6 +118,21 @@ const r2 = zincirHesap({ ...G0, kirisDuzen: '2+250 / A–B' });
   const { donatiTemizle } = await import('./calisma.js'); d.kirisDonati = { 'A / 2–3': { alt: { n: 4, phi: 16 } }, 'B / 9–10': { alt: { n: 4, phi: 16 } } };
   assert.ok(donatiTemizle(d, hesap(d).sonuc) && Object.keys(d.kirisDonati).join() === 'A / 2–3' && !donatiTemizle(d, hesap(d).sonuc)); }
 
+// Elle kiriş etriyesi (Enine φ/orta/sarılma): seyrekse uygun değil ama kesit büyümez; yeterse sağlanır; boyuna elle donatıdan bağımsız; kayıt ve Excel
+{ const { yeniDurum, hesap, ozelDegistir, durumMetni, durumYukle } = await import('./calisma.js'), d = yeniDurum(), r0 = hesap(d).sonuc;
+  const k0 = r0.kirisler.find(e => e.aks === 'A / 2–3'), deg = v => ozelDegistir(d, hesap(d).sonuc, 'kiris', k0.ad, 'enine', v), bul = () => hesap(d).sonuc.kirisler.find(x => x.aks === 'A / 2–3');
+  assert.match(deg('φ6/18/9'), /etriye çapı/); assert.match(deg('φ8/40/9'), /etriye çapı/); assert.match(deg('8x18'), /etriye çapı/);
+  assert.equal(deg('φ8/30/25'), null); assert.deepEqual(d.kirisDonati, { 'A / 2–3': { enine: { phi: 8, sOrta: 300, sSar: 250 } } });
+  let e = bul(), m = e.maddeler.find(x => x.ad === 'Etriye');
+  assert.ok(e.h === k0.h && e.b === k0.b && e.enine === 'φ8/30/25' && m.elle && !m.gecti && /sarılma s/.test(m.sinir), m.sinir);
+  assert.ok(!e.maddeler.some(x => x.ad === 'Elle donatı')); // boyuna elle değil
+  assert.equal(deg('8/10/7,5'), null); e = bul(); m = e.maddeler.find(x => x.ad === 'Etriye');
+  assert.ok(m.gecti && e.enine === 'φ8/10/7,5' && e.elleDonati.enine.sSar === 75, m.sinir);
+  const depo = { v: '', getItem() { return this.v; }, setItem(_, v) { this.v = v; } }; depo.v = durumMetni(d);
+  assert.deepEqual(durumYukle(depo).kirisDonati, d.kirisDonati);
+  const { excelSayfalar } = await import('./calisma.js'); assert.ok(JSON.stringify(excelSayfalar(d)).includes('Enine φ8/10/7,5'));
+  deg(''); assert.deepEqual(d.kirisDonati, {}); assert.equal(bul().enine, k0.enine); }
+
 console.log('kiris-duzen: tüm kontroller geçti');
 
 // Döşeme boşluğu (merdiven, asansör): yazı Döşeme sayfasındaki aks; döşeme listeden çıkar, karşısındaki kenar süreksiz olur, yükü kirişe gelmez

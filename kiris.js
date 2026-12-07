@@ -196,11 +196,11 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
   // Kolonlar açıklıktan genişse ℓn ≤ 0 (sehim sınırı 0/0 = NaN ya da eksi): hesapta en az 0,1 m, ayrıca 'Net açıklık' sağlanmaz
   const ln = L - (boy[0] + boy[1]) / 2, lnH = Math.max(ln, 0.1);
   Object.assign(e, { ln, maddeler: [] });
-  const elle = g.kirisDonati?.[e.aks] ?? null;
+  const elleT = g.kirisDonati?.[e.aks] ?? null, { enine: elleEn = null, ...eb } = elleT ?? {}, elle = Object.keys(eb).length ? eb : null; // enine: etriye (φ/orta/sarılma)
   const { ust, alt, AsUc, altOrta, metin, durum, yuksekKiris, sigar, tbd, ts, govdeAs, govde: govdeDonati, elleDen } = kirisDonati(e, tSlab, mz, c.surekli, c.cikinti, elle);
   const AsOrtaAlt = altOrta.n * alan(altOrta.phi);
   const altAcik = { ...alt, ...altOrta, sira: kirisCubuk(AsOrtaAlt, b, { caplar: [altOrta.phi], ortu: ORTU, etriye: ETR, net: NET }).sigar ? 1 : alt.sira };
-  if (elle) e.elleDonati = elle;
+  if (elleT) e.elleDonati = elleT;
   // Kesme: TBDY 7.4.5.1 kapasite kesmesi Ve kirişin tüm boyunda enine donatıyı belirler; orta bölgede Vc = 0,8Vcr (7.4.5.3 →
   // TS 500 8.1.4), sarılma bölgesinde Vc = 0 (güvenli yan). TS 500 8.1 düşey yük kesmesi Vd de sağlanır.
   // Konsolda serbest uçta mafsal oluşmaz: V_e = V_dy; bir ucu kirişe oturan kirişte yalnız kolon ucunun M_p'si (Denk. 7.9, yorum).
@@ -210,9 +210,11 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
   const Ve = c.mafsal === 2 ? Vdy + (MpU + MpA) / lnH : c.mafsal === 1 ? Vdy + Math.max(MpU, MpA) / lnH : Vdy;
   const awsMin = 0.3 * mz.fctd * b / fywd;
   const Vo = Math.max(e.Vd, Ve);                                                                  // orta bölge tasarım kesmesi
-  const orta = etriyeSec(Math.max((Vo - Vc) * 1000 / (fywd * d), awsMin), Vo > 3 * Vcr ? d / 4 : d / 2); // TS 500 8.1.5 aralık sınırı
-  const phiMin = Math.min(ust.phi, alt.phi, govdeDonati?.phi ?? Infinity);
-  const sar = etriyeSec(Math.max(Ve * 1000 / (fywd * d), awsMin), Math.min(d / 4, 8 * phiMin, 150));
+  const oG = Math.max((Vo - Vc) * 1000 / (fywd * d), awsMin), oS = Vo > 3 * Vcr ? d / 4 : d / 2; // TS 500 8.1.5 aralık sınırı
+  const phiMin = Math.min(ust.phi, alt.phi, govdeDonati?.phi ?? Infinity), sG = Math.max(Ve * 1000 / (fywd * d), awsMin), sS = Math.min(d / 4, 8 * phiMin, 150);
+  // Elle etriye (iki kollu): konan aralık sınırı ve A_sw/s ≥ gereken denetlenir; seçim yapılmaz
+  const elleE = (phi, s, gerek, sMax) => ({ phi, s, kol: 2, gerek, sMax, yeter: s >= 50 && s <= sMax + TOL && 2 * alan(phi) / s >= gerek - TOL });
+  const orta = elleEn ? elleE(elleEn.phi, elleEn.sOrta, oG, oS) : etriyeSec(oG, oS), sar = elleEn ? elleE(elleEn.phi, elleEn.sSar, sG, sS) : etriyeSec(sG, sS);
   Object.assign(e, metin, { Ve, ust: durum ?? cn(ust), alt: durum ?? cn(altAcik), surekliUst: metin.montaj, yuksekKiris, etrSar: aralik(sar.phi, sar.s), etrOrta: aralik(orta.phi, orta.s),
     enine: sar.phi === orta.phi ? `φ${orta.phi}/${bicim(orta.s / 10, 1)}/${bicim(sar.s / 10, 1)}` : `${aralik(orta.phi, orta.s)} · ${aralik(sar.phi, sar.s)}`, // ideCAD: φ/orta/sarılma (cm)
     AsUst: ust.As, AsAlt: alt.As, sarilma: 2 * h,
@@ -246,7 +248,13 @@ function kirisTasarla(e, c, { g, mz, dos, tur, dis }) {
   madde(e, 'Kesme kuvveti', e.Vd, `≤ 0,22·fcd·b·d = ${tr(Vmax, 1)} kN`, e.Vd <= Vmax, 'TS 500 8.1.5, Denk. 8.7', e.Vd / Vmax);
   const VeMax = 0.85 * b * d * Math.sqrt(mz.fck) / 1000;
   madde(e, 'Deprem kesmesi (kapasite)', Ve, `≤ 0,85·b·d·√fck = ${tr(VeMax, 1)} kN`, Ve <= VeMax, 'TBDY 7.4.5.1–7.4.5.2, Denk. 7.9–7.10', Ve / VeMax);
-  madde(e, 'Etriye', `${e.etrSar} / ${e.etrOrta}`, 'φ8/φ10, aralık ≥ 5 cm', sar.yeter && orta.yeter, 'TBDY 7.4.4; TS 500 8.1.4–8.1.6');
+  if (elleEn) {
+    const kotu = [['sarılma', sar], ['orta', orta]].flatMap(([a, x]) => [x.s < 50 && `${a} s < 5 cm`, x.s > x.sMax + TOL && `${a} s ${cm(x.s)} > ${cm(x.sMax)} cm`,
+      2 * alan(x.phi) / x.s < x.gerek - TOL && `${a} A_sw/s ${tr(2 * alan(x.phi) / x.s, 3)} < ${tr(x.gerek, 3)} mm²/mm`]).filter(Boolean);
+    madde(e, 'Etriye', `${e.enine} (elle)`, kotu.length ? kotu.join('; ') : `iki kollu; sarılma s ≤ ${cm(sS)} cm, orta s ≤ ${cm(oS)} cm, A_sw/s ≥ gereken`, !kotu.length, 'TBDY 7.4.4; TS 500 8.1.4–8.1.6',
+      Math.max(...[sar, orta].map(x => Math.max(x.gerek * x.s / (2 * alan(x.phi)), x.s / x.sMax))));
+    e.maddeler.at(-1).elle = true;
+  } else madde(e, 'Etriye', `${e.etrSar} / ${e.etrOrta}`, 'φ8/φ10, aralık ≥ 5 cm', sar.yeter && orta.yeter, 'TBDY 7.4.4; TS 500 8.1.4–8.1.6');
   // Sehim: T (iç hat) ya da L (dış hat) kesit, TS 500 6.3.6 tabla genişliği
   const lp = c.lp * L * 1000;
   const bf = dis ? Math.min(b + 0.1 * lp, b + 6 * tSlab) : Math.min(b + 0.2 * lp, b + 12 * tSlab);

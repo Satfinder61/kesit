@@ -4,7 +4,7 @@ import { depremCoz, katIstem } from './deprem.js';
 import { dosemeBul, GAMMA_BA } from './doseme.js';
 import { kirisBul } from './kiris.js';
 import { kontrol, kolonOner, beta } from './kurallar.js';
-import { boyunaDonati, etriye, kirisMr, katNarinlik, kolonYazim, KOLON_YAZIM } from './kolon.js';
+import { boyunaDonati, etriye, kirisMr, katNarinlik, kolonYazim, KOLON_YAZIM, elleMadde } from './kolon.js';
 import { alan, kolonYuzMax } from './donati.js';
 import { radyeBul } from './radye.js';
 import { perdeOku, perdeDisari, perdeAg, perdeDugumOlcu, perdeKismiDenetle, perdeTasarla, perdeYaz, duraylilikKatli } from './perde.js';
@@ -159,6 +159,7 @@ export function katliHesap(g, mz) {
   // aynı düğüm için ≥ 0,6·ΣMr,kiriş sağlayacak şekilde seçilir; toplamları 1,2·ΣMr'yi sağlar.
   const tasarla = (k, c, katOran) => {
     const kat = katlar[k], eski = boyut[k].get(c.ad), sabit = ozel[c.ad] != null, y = kat.yukler.get(c.ad);
+    const elle = g.kolonDonati?.[c.ad]; // elle donatı her katta aynı çubuklarla denetlenir; yetmezse kesit büyütülmez (kolon.js elleMadde)
     const bt = beta(g.kullanim, n - k), Q = y.Q * bt;
     const beamH = Math.max(0, ...['x', 'y'].flatMap(yon => kirisAt(k, c, yon)).filter(Boolean).map(e => e.h));
     const kirissizL = kirissiz ? Math.max(...kolonPay(ag, c).acik.filter(Boolean)) * 1000 : null;
@@ -177,7 +178,7 @@ export function katliHesap(g, mz) {
       const M = ['x', 'y'].map(yon => Math.max(k < n - 1 ? moment(k, c, yon) : 0, k > 0 ? moment(k - 1, c, yon) : 0));
       const Gust = Math.max(0, G2 - b * h * H[k] / 1e9 * GAMMA_BA);
       const strongest = m => m > 0 ? { Mr: m, dugum: [[0.9 * G2, 0.9 * G2], [0.9 * Gust, 0.9 * Gust]] } : null;
-      const bd0 = boyunaDonati(b, h, Nd2, mz, strongest(M[0]), strongest(M[1]), nar[0].beta ?? Infinity, nar[1].beta ?? Infinity, istem), bd = bd0?.cubuk ? bd0 : null;
+      const bd0 = boyunaDonati(b, h, Nd2, mz, strongest(M[0]), strongest(M[1]), nar[0].beta ?? Infinity, nar[1].beta ?? Infinity, istem, elle?.boyuna), bd = bd0?.cubuk ? bd0 : null;
       // ponytail: eksenel kuvvetten bağımsız moment üst sınırı kullanılır; daha az etriye için gerçek N-M zarfı gerekir.
       const kesme = () => {
         if (kirissiz || !bd || H[k] <= beamH) return null;
@@ -190,12 +191,12 @@ export function katliHesap(g, mz) {
         };
         return { VeX: V('x'), VeY: V('y'), Nmin };
       };
-      let kes = kesme(), et = bd && (kirissiz || kes) && etriye(b, h, bd.cubuk.phi, Nd2, ln, mz, bd.nb, bd.nh, kes);
+      let kes = kesme(), et = bd && (kirissiz || kes) && etriye(b, h, bd.cubuk.phi, Nd2, ln, mz, bd.nb, bd.nh, kes, elle);
       for (let t = 0; t < 3 && bd && et?.nGerek; t++) {
         const A = alan(bd.cubuk.phi), nt = et.nGerek;
         if (!(nt * A <= 0.04 * b * h && et.nb <= kolonYuzMax(b, bd.cubuk.phi) && et.nh <= kolonYuzMax(h, bd.cubuk.phi))) { et = null; break; }
         Object.assign(bd, { cubuk: { ...bd.cubuk, n: nt, As: nt * A }, nb: et.nb, nh: et.nh });
-        kes = kesme(); et = etriye(b, h, bd.cubuk.phi, Nd2, ln, mz, bd.nb, bd.nh, kes);
+        kes = kesme(); et = etriye(b, h, bd.cubuk.phi, Nd2, ln, mz, bd.nb, bd.nh, kes, elle);
       }
       e = { ad: c.ad, aks: c.aks, i: c.i, j: c.j, b, h, NG: G2, NQ: Q, Nd: Nd2, Ndm: Ndm2, Nk: G2 + Q, NE, ozel: sabit, tur: r.tur,
         maddeler: [...r.maddeler], iz: [`${k + 1}. kat: G = ${fmt(G2)} kN, βQ = ${fmt(Q)} kN; üst kat yükleri ve gerçek kat öz ağırlıkları biriktirildi.`] };
@@ -234,9 +235,9 @@ export function katliHesap(g, mz) {
         etrSar: aralik(et.phi, et.sSar), etrOrta: aralik(et.phi, et.sOrta), kol: `${et.kx}×${et.ky}` });
       if (kes) e.iz.push(`Kapasite kesmesi: N-M zarfının beton ve tüm boyuna çubuklar için moment üst sınırıyla X ${fmt(kes.VeX)} / Y ${fmt(kes.VeY)} kN; net boy ${cm(H[k] - beamH)} cm. Depremli minimum eksenel kuvvet bilinmediğinden sarılmada V_c = 0.`);
       if (bd && et && !et.nGerek) e.iz.push(KOLON_YAZIM);
-      e.narinlik = nar; sonla(e);
+      e.narinlik = nar; if (elle) elleMadde(e, elle, bd, et); sonla(e);
       const kontrolEdilen = e.maddeler.every(m => m.gecti || m.uyari);
-      const yalnizEgik = bd && et && !et.nGerek && e.maddeler.every(m => m.gecti || m.uyari || m.ad === 'Eğik eğilme'); // deprem yetmezliği ana döngüde, birlikte büyütmeyle
+      const yalnizEgik = bd && (et && !et.nGerek || elle) && e.maddeler.every(m => m.gecti || m.uyari || m.elle || m.ad === 'Eğik eğilme'); // deprem yetmezliği ana döngüde, birlikte büyütmeyle; elle donatı büyütmez
       if (sabit || kontrolEdilen || yalnizEgik || bd0?.enAz || step === 29) break;
       const narM = e.maddeler.find(m => m.ad === 'Narinlik');
       if (!narM.gecti) {
@@ -262,7 +263,7 @@ export function katliHesap(g, mz) {
     yeni.forEach((satir, k) => { katlar[k].kolonlar = satir; boyut[k] = new Map(satir.map(e => [e.ad, { b: e.b, h: e.h }])); });
     // Eğik eğilme (deprem) en çok donatıyla da yetmiyorsa: o katta o kolon ve ondan büyük olmayan kolonlar birlikte bir adım büyür
     // (tek başına büyüyen kolon daha çok moment çeker, ıraksar; zincir.js ile aynı). Dört turda en büyük oran iyileşmezse en iyi boyutlara dönülür.
-    const egik = yeni.flatMap((satir, k) => satir.filter(e => !e.ozel && e.maddeler.some(m => m.ad === 'Eğik eğilme' && !m.gecti)).map(e => ({ e, k })));
+    const egik = yeni.flatMap((satir, k) => satir.filter(e => !e.ozel && e.maddeler.some(m => m.ad === 'Eğik eğilme' && !m.gecti && !m.elle)).map(e => ({ e, k })));
     if (egik.length && !depDur && tur < 19) {
       const enb = Math.max(...egik.map(({ e }) => e.maddeler.find(m => m.ad === 'Eğik eğilme').kullanim));
       if (!depEn || enb < depEn.oran - 0.01) { depEn = { oran: enb, boyut: boyut.map(m => new Map(m)) }; depBos = 0; } else depBos++;

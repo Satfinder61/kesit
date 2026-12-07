@@ -186,9 +186,10 @@ export function duzenSonuc(ag, kr, kolonlar, { kirissiz = false } = {}) { // kol
   for (const c of sil) duzen[c.aks] = { sil: true };
   for (const c of kay) duzen[c.aks] = c.dx ? { dx: c.dx } : { dy: c.dy };
   const kesisim = kr?.izgara?.kesisim ?? [];
-  if (ag.kirisDuzen && !kirissiz) notlar.push(`Kiriş düzeni (bütün katlarda aynı): ${[...ag.kirisDuzen.sil.map(a => `${a} kaldırıldı`), ...ag.kirisDuzen.ara, ...(ag.kirisDuzen.bos ?? []).map(a => `${a} boşluk`)].join('; ')}. ` +
+  if (ag.kirisDuzen && !kirissiz) notlar.push(`Kiriş düzeni (bütün katlarda aynı): ${[...ag.kirisDuzen.sil.map(a => `${a} kaldırıldı`), ...ag.kirisDuzen.ara, ...(ag.kirisDuzen.bos ?? []).map(a => `${a} boşluk`), ...(ag.kirisDuzen.mer ?? []).map(a => `${a} merdiven`)].join('; ')}. ` +
     'Kaldırılan kirişin iki yanındaki döşeme tek döşeme olarak, ara kirişin böldüğü gözün parçaları ayrı döşeme olarak tasarlandı; döşeme yükü kenarı değen kirişlere kenarın düştüğü boy kadar aktarıldı. Ara kiriş iki ucuyla kirişe oturur (dolaylı mesnet, TS 500 8.1.2), kolona birleşmez.' +
-    (ag.kirisDuzen.bos?.length ? ' Döşeme boşluğunda döşeme yok, yükü kirişlere gelmez; boşluğa bakan döşeme kenarı süreksiz sayıldı. Merdiven yükü ayrıca hesaplanmalı.' : ''));
+    (ag.kirisDuzen.bos?.length ? ' Döşeme boşluğunda döşeme yok, yükü kirişlere gelmez; boşluğa bakan döşeme kenarı süreksiz sayıldı.' : '') +
+    (ag.kirisDuzen.mer?.length ? ' Merdiven gözünde döşeme tasarlanmadı; merdiven yükü (g = 8 kN/m², q TS 498 Çizelge 7: konutta 3,5, genel yapıda 5 kN/m²) kısa kenar kirişlerine p·ℓ/2 olarak verildi; merdivene bakan döşeme kenarı süreksiz sayıldı. Merdiven plağı ayrıca boyutlandırılmalı.' : ''));
   if (ag.duzen) notlar.push(`Kolon düzeni (bütün katlarda aynı): ${kolonDuzenYaz(duzen)}. Kat kat farklı düzen (kolonun bir katta kalkması, aktarma kirişi; TBDY 3.6.2.4 B3 düzensizliği) bu ön hesabın kapsamı dışında. ` +
     'TBDY 17.2.4: taşıyıcı sistem eksenlerinde süreksizlik ya da eksen dışına kayma bulunan bina Bölüm 17 basitleştirilmiş yöntemiyle tasarlanamaz.');
   const uzun = kirissiz ? [] : uzunAciklik(ag, kr?.kirisler); // bilgi: uzun birleşik açıklık / konsol (kirişte 'Not' maddesi)

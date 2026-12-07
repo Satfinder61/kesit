@@ -124,6 +124,7 @@ function seritKatsayi(ag, tur) {
 // Dönüş: kenar boyu Le olan kenarın parçası (kat: süreklilik katsayısı, > 1 ise).
 export function dosemedenKenar(d, kenar, p, tur, ag = null, bil = 'G') {
   const Le = kenar === 'alt' || kenar === 'ust' ? d.lx : d.ly, geo = panoGeo(d);
+  if (d.merdiven) return (kenar === 'alt' || kenar === 'ust') === geo.uzunX ? { w: 0, a: 0 } : { w: p * geo.s * geo.m / 2, a: 0 };
   const kat = () => Math.max(1, (ag && seritKatsayi(ag, tur).get(`${d.ad}:${kenar}`)?.[bil]) ?? 1);
   const parca = w => { const k = kat(); return k > 1 + TOL ? { w: w * k, a: 0, kat: k } : { w, a: 0 }; };
   if (tur !== 'disli') { const r = kenarParcasi(Le, d.lx, d.ly, p); return tur === 'plak' && geo.m > 2 + TOL && r.w > 0 ? parca(r.w) : r; }
@@ -131,6 +132,10 @@ export function dosemedenKenar(d, kenar, p, tur, ag = null, bil = 'G') {
   return uzunKenar ? parca(p * geo.s / 2) : { w: 0, a: 0 };
 }
 
+// Merdiven (kiriş düzeninde "1–2 / A–B merdiven"): uzun doğrultuda koşar, yükü kısa kenar kirişlerine p·L/2 (basit mesnetli eğik plak).
+// Plan alanı başına g = 8 kN/m² (≈15 cm eğik plak, basamak, kaplama ve sıva), q TS 498 Çizelge 7: konut merdiveni 3,5, genel yapı
+// merdiveni 5 kN/m² (döşeme q'sundan az değil). ponytail: g sabit; eğim ve plak kalınlığı girdisi yok, gerekirse forma alan eklenir.
+export const MERDIVEN_G = 8, merdivenQ = (kullanim, qAlan) => Math.max(qAlan, ['konut', 'catiArasi', 'dukkan'].includes(kullanim) ? 3.5 : 5);
 // Bir açıklığa döşemelerden gelen G ve Q parçaları; Q parçası hangi panodan geldiğini taşır (p: döşeme sırası; ızgarada pano başına
 // hareketli yük yerleşimi, TS 500 6.3.3). k: hattaki açıklık sırası.
 // Açıklığa kenarı değen döşemeler: kenarı bu hattın doğrusunda ve açıklıkla örtüşen (kiriş düzeninde birleşen döşemenin kenarı
@@ -140,7 +145,7 @@ function kenarDosemeler(ag, hat, k) {
   let m = KENAR_ONB.get(ag); if (!m) KENAR_ONB.set(ag, m = new Map());
   const x = hat.yon === 'x', key = `${hat.yon}:${hat.no ?? hat.kirisler[0].aks}:${k}`; if (m.has(key)) return m.get(key);
   const c0 = hat.ara ? hat.ara.c0 : (x ? ag.ys : ag.xs)[hat.no], P = hat.ara ? [hat.ara.s0, hat.ara.s1] : x ? ag.xs : ag.ys, s0 = P[k], s1 = P[k + 1], l = [];
-  ag.dosemeler.forEach((d, p) => {
+  [...ag.dosemeler, ...(ag.merdivenler ?? [])].forEach((d, p) => { // merdiven p'si döşemelerden sonra
     const [a0, a1, b0, b1] = x ? [d.x0, d.x0 + d.lx, d.y0, d.y0 + d.ly] : [d.y0, d.y0 + d.ly, d.x0, d.x0 + d.lx];
     if (Math.min(a1, s1) - Math.max(a0, s0) <= 1e-6) return;
     const kenar = Math.abs(b1 - c0) < 1e-6 ? (x ? 'ust' : 'sag') : Math.abs(b0 - c0) < 1e-6 ? (x ? 'alt' : 'sol') : null;
@@ -148,11 +153,11 @@ function kenarDosemeler(ag, hat, k) {
   });
   m.set(key, l); return l;
 }
-function dosemeYukleri(ag, hat, k, tur, gAlan, qAlan, L = hat.L[k]) {
+function dosemeYukleri(ag, hat, k, tur, gAlan, qAlan, L = hat.L[k], qMer = qAlan) {
   const pG = [], pQ = [], z = [];
   for (const { d, p, kenar, o, Le } of kenarDosemeler(ag, hat, k)) {
-    const pg = dosemedenKenar(d, kenar, gAlan, tur, ag, 'G'), pq = dosemedenKenar(d, kenar, qAlan, tur, ag, 'Q');
-    if (pg.w === 0) { z.push(`${d.ad}: yük vermez (tek doğrultuda taşır)`); continue; }
+    const pg = dosemedenKenar(d, kenar, d.merdiven ? MERDIVEN_G : gAlan, tur, ag, 'G'), pq = dosemedenKenar(d, kenar, d.merdiven ? qMer : qAlan, tur, ag, 'Q');
+    if (pg.w === 0) { z.push(`${d.ad}: yük vermez (${d.merdiven ? 'merdiven kısa kenar kirişlerine' : 'tek doğrultuda'} taşır)`); continue; }
     const kismi = Math.abs(o) > 1e-6 || Math.abs(Le - L) > 1e-6;
     if (kismi) for (const y of [pg, pq]) Object.assign(y, { o, Le });
     pG.push(pg); pQ.push(Object.assign(pq, { p }));
@@ -168,7 +173,7 @@ function dosemeYukleri(ag, hat, k, tur, gAlan, qAlan, L = hat.L[k]) {
 function hatYukleri(ag, hat, g, tur, gAlan, qAlan, govde, dvK) {
   const G = [], Q = [], iz = [];
   hat.kirisler.forEach((_, k0) => {
-    const { pG, pQ, z } = dosemeYukleri(ag, hat, k0 + (hat.ofs ?? 0), tur, gAlan, qAlan, hat.L[k0]), dv = dvK(k0);
+    const { pG, pQ, z } = dosemeYukleri(ag, hat, k0 + (hat.ofs ?? 0), tur, gAlan, qAlan, hat.L[k0], merdivenQ(g.kullanim, qAlan)), dv = dvK(k0);
     pG.push({ w: dv.w + (govde ?? 0), a: 0 });
     z.push(`${hat.dis ? 'Dış' : 'İç'} duvar ${dv.yazi}${govde == null ? '' : ` + kiriş gövdesi ${tr(govde)} kN/m`}`);
     G.push(pG); Q.push(pQ); iz.push(z);
@@ -539,13 +544,13 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
   // (zincir/katlı turlarında aynı ağ ve döşeme yüküyle defalarca çağrılır: ağ başına önbellek)
   const ortaS = new Map(kirisPar.map(sg => [sg.orta.e, sg.orta.s]));
   let onb = YUK_ONB.get(ag); if (!onb) YUK_ONB.set(ag, onb = new Map());
-  const yukOn = new Map(), panolar = new Set(), yk = `${tur}:${dos.gAlan}:${dos.qAlan}`;
+  const qMer = merdivenQ(g.kullanim, dos.qAlan), yukOn = new Map(), panolar = new Set(), yk = `${tur}:${dos.gAlan}:${dos.qAlan}:${qMer}`;
   for (const e of elemanlar) {
     const s = Array.from({ length: NS + 1 }, (_, i) => i * e.L / NS), m = ortaS.get(e);
     if (m != null && !s.some(x => Math.abs(x - m) < 1e-9)) s.push(m);
     e.s = s.sort((a, b) => a - b);
     const key = `${e.hi}:${e.k}`, ok = `${yk}:${key}`;
-    if (!onb.has(ok)) onb.set(ok, dosemeYukleri(ag, ag.hatlar[e.hi], e.k, tur, dos.gAlan, dos.qAlan));
+    if (!onb.has(ok)) onb.set(ok, dosemeYukleri(ag, ag.hatlar[e.hi], e.k, tur, dos.gAlan, dos.qAlan, undefined, qMer));
     const y = onb.get(ok); yukOn.set(key, y);
     const ek = `${ok}:${e.ua}:${e.ub}:${e.L}:${m}`; // örnek noktaları e.L ve m ile belirli
     if (!onb.has(ek)) {
@@ -567,7 +572,7 @@ function izgaraBul(ag, g, mz, dos, kolonOlcu, { perde, hEk, ozel, hBas, perdeYuk
   const kolonAd = [...kolonSira.keys()];
   // Mekanik çözüm önbelleği: yalnız dizilerin rijitliği (EI) ve yayılı yükü (w) ile döşeme yüküne bağlı (mesnet ölçüsünden bağımsız);
   // komşu katlar ve turlar aynı kesit dizilerinden geçer. Eleman dizileri hesaptan sonra yalnız okunur. En çok MEK_EN kayıt.
-  const mekK = `${ag.kirisDuzen ? JSON.stringify(ag.kirisDuzen) : ''}|${[...perde].sort()}|${tur}|${dos.gAlan}|${dos.qAlan}|${Ec}|`;
+  const mekK = `${ag.kirisDuzen ? JSON.stringify(ag.kirisDuzen) : ''}|${[...perde].sort()}|${tur}|${dos.gAlan}|${dos.qAlan}|${qMer}|${Ec}|`;
   let mekOnb = boyOnb.get('mekanik'); if (!mekOnb) boyOnb.set('mekanik', mekOnb = new Map());
   // Bir çözüm: dizilerin o anki b × h kesitleriyle bütün kirişler
   const coz = () => {

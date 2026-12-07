@@ -153,7 +153,26 @@ console.log('kiris-duzen: tüm kontroller geçti');
   assert.ok(z.dosemeler.length === 5 && z.kolonlar.find(c => c.aks === '2A').Nd < z0.kolonlar.find(c => c.aks === '2A').Nd);
   assert.deepEqual(bosKirp(kirisDuzenOku('2–3 / A–B boşluk; 1–2 / A–B boşluk; B / 2–3 kaldırıldı').duzen, G0.ax, G0.ay).bos, { '1–2 / A–B': true }); }
 
+// Merdiven: döşeme tasarlanmaz; yükü kısa kenar kirişlerine p·ℓ/2 (g 8 kN/m², q konutta 3,5, büroda 5 kN/m²)
+{ const r = kirisDuzenOku('2–3 / A–B merdiven; 1–2 / B–C boşluk');
+  assert.deepEqual(r.hata, []); assert.deepEqual(r.duzen.bos, { '2–3 / A–B': 'merdiven', '1–2 / B–C': true });
+  assert.equal(kirisDuzenYaz(r.duzen), '1–2 / B–C boşluk; 2–3 / A–B merdiven');
+  assert.match(kirisDuzenOku('2–3 / A–B merdiven; 2–3 / A–B boşluk').hata.join(), /iki kez/);
+  assert.deepEqual(bosKirp(kirisDuzenOku('2–3 / A–B merdiven; 1–2 / A–B merdiven; B / 2–3 kaldırıldı').duzen, G0.ax, G0.ay).bos, { '1–2 / A–B': 'merdiven' });
+  const { ag, dos } = kur(G0, '2–3 / A–B merdiven');
+  assert.deepEqual(ag.dosemeler.map(x => x.ad), ['D1', 'D2', 'D3', 'D4', 'D5']); assert.deepEqual(ag.merdivenler.map(x => [x.ad, x.aks]), [['Mer1', '2–3 / A–B']]);
+  assert.deepEqual(ag.bosluklar, []); assert.equal(ag.dosemeler.find(x => x.aks === '1–2 / A–B').kenar.sag, false); // merdivene bakan kenar süreksiz
+  for (const [g, qm] of [[G0, 3.5], [{ ...G0, kullanim: 'buro' }, 5]]) {
+    const rk = kirisBul(ag, g, mz, dos, olcu, {}), q = rk.kirisler.reduce((t, e) => t + e.qOrt * e.L, 0), K = a => rk.kirisler.find(e => e.aks === a);
+    yakin(q, (13 * 9.5 - 5 * 5) * dos.qAlan + 5 * 5 * qm, 1e-9, `merdiven Q ${g.kullanim}`);
+    assert.equal(K('A / 2–3').qOrt, 0); assert.ok(K('2 / A–B').qOrt > K('2 / B–C').qOrt, 'kısa kenar kirişi merdiven yükünü alır');
+  }
+  const zb = zincirHesap({ ...G0, kirisDuzen: '2–3 / A–B boşluk' }), z = zincirHesap({ ...G0, kirisDuzen: '2–3 / A–B merdiven' });
+  assert.ok(z.dosemeler.length === 5 && z.kolonlar.find(c => c.aks === '2A').Nd > zb.kolonlar.find(c => c.aks === '2A').Nd && z.katYukAlan > zb.katYukAlan);
+  assert.ok(z.notlar.some(n => /2–3 \/ A–B merdiven/.test(n) && /Merdiven gözünde/.test(n))); }
+
 // Plandan: boşluk koy/kaldır; komşu kiriş kaldırılınca birleşen döşemenin boşluğu düşer
 { const { yeniDurum, kirisDuzenDegistir } = await import('./calisma.js'), d = yeniDurum(), a = '2–3 / A–B';
   kirisDuzenDegistir(d, z => { z.bos[a] = true; }); assert.equal(d.form.kirisDuzen, `${a} boşluk`);
-  kirisDuzenDegistir(d, z => { z.sil['B / 2–3'] = true; }); assert.equal(d.form.kirisDuzen, 'B / 2–3 kaldırıldı'); }
+  kirisDuzenDegistir(d, z => { z.sil['B / 2–3'] = true; }); assert.equal(d.form.kirisDuzen, 'B / 2–3 kaldırıldı');
+  kirisDuzenDegistir(d, z => { z.bos['2–3 / A–C'] = 'merdiven'; }); assert.equal(d.form.kirisDuzen, 'B / 2–3 kaldırıldı; 2–3 / A–C merdiven'); }

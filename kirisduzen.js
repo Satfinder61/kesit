@@ -3,7 +3,8 @@
 //  · B / 2–3 kaldırıldı: B aksının 2–3 açıklığında kiriş yok; iki yanındaki döşemeler tek döşeme olur.
 //  · 2+150 / A–B: 2 aksının 150 cm sağında, A–B gözünde Y doğrultusunda ara kiriş; B+120 / 2–3: B aksının 120 cm üstünde, 2–3 gözünde
 //    X doğrultusunda. Ara kirişin iki ucu gözün kirişlerine oturur (kolonsuz kesişim, ızgara çözümü), döşemeyi ikiye böler.
-//  · 1–2 / A–B boşluk: o döşeme yok (merdiven, asansör boşluğu); yazı Döşeme sayfasındaki aks yazısı (bölünen döşemede 3–3+150 / A–B).
+//  · 1–2 / A–B boşluk: o döşeme yok (asansör, şaft boşluğu); yazı Döşeme sayfasındaki aks yazısı (bölünen döşemede 3–3+150 / A–B).
+//  · 1–2 / A–B merdiven: döşeme yerine merdiven; döşeme tasarlanmaz, merdiven yükü kirişlere gelir (kiris.js dosemedenKenar).
 // ponytail: birleşen döşeme tek sıra ya da tek sütun göz (iç düğümde kirişsiz kolon kalmaz); ara kiriş tek gözde, bir gözde tek
 // doğrultuda; dış aks kirişi kaldırılmaz (döşeme kenarı boşta kalır). Katlara göre farklı düzen kapsam dışı.
 import { mcm } from './bicim.js';
@@ -11,7 +12,7 @@ import { mcm } from './bicim.js';
 const TOL = 1e-9, harf = j => String.fromCharCode(65 + j);
 const AKS = '([A-Z]|\\d{1,2})', SIL = new RegExp(`^${AKS}\\s*/\\s*${AKS}\\s*–\\s*${AKS}\\s+(kald[ıi]r[ıi]ld[ıi]|kald[ıi]r|sil|silindi|yok)$`, 'i'),
   ARA = new RegExp(`^${AKS}\\s*\\+\\s*(\\d+(?:[.,]\\d)?)\\s*(?:cm)?\\s*/\\s*${AKS}\\s*–\\s*${AKS}$`, 'i'),
-  UC = `${AKS}(?:\\s*\\+\\s*(\\d+(?:[.,]\\d)?))?`, BOS = new RegExp(`^${UC}\\s*–\\s*${UC}\\s*/\\s*${UC}\\s*–\\s*${UC}\\s+(bo[şs]luk)$`, 'i');
+  UC = `${AKS}(?:\\s*\\+\\s*(\\d+(?:[.,]\\d)?))?`, BOS = new RegExp(`^${UC}\\s*–\\s*${UC}\\s*/\\s*${UC}\\s*–\\s*${UC}\\s+(bo[şs]luk|merdiven)$`, 'i');
 const sayiMi = s => /^\d+$/.test(s), no = s => sayiMi(s) ? +s - 1 : s.toLocaleUpperCase('en').charCodeAt(0) - 65; // aks adı → sıra
 const ad = (s, yon) => yon === 'sayi' ? String(s + 1) : harf(s);
 
@@ -44,7 +45,7 @@ export function kirisDuzenOku(metin) {
       if (![m[1], m[3]].every(sayiMi) || [m[5], m[7]].some(sayiMi)) { hata.push(`${yaz}: döşemeyi Döşeme sayfasındaki gibi yaz (1–2 / A–B boşluk)`); continue; }
       const a = `${x0}–${x1} / ${y0}–${y1}`;
       if (duzen.bos[a]) { hata.push(`${yaz}: ${a} iki kez yazıldı`); continue; }
-      duzen.bos[a] = true; continue;
+      duzen.bos[a] = /^m/i.test(m[9]) ? 'merdiven' : true; continue; // bos değeri: true boşluk, 'merdiven'
     }
     m = ARA.exec(s);
     if (m) {
@@ -57,7 +58,7 @@ export function kirisDuzenOku(metin) {
       if (duzen.ara[a]) { hata.push(`${yaz}: ${a} iki kez yazıldı`); continue; }
       duzen.ara[a] = { yon, no: no(b), t, k: no(p) }; continue;
     }
-    hata.push(`${yaz}: kirişi kaldırmak için "B / 2–3 kaldırıldı", ara kiriş için "2+150 / A–B" (2 aksının 150 cm sağında, A–B gözünde), döşeme boşluğu için "1–2 / A–B boşluk" yaz`);
+    hata.push(`${yaz}: kirişi kaldırmak için "B / 2–3 kaldırıldı", ara kiriş için "2+150 / A–B" (2 aksının 150 cm sağında, A–B gözünde), döşeme boşluğu için "1–2 / A–B boşluk", merdiven için "1–2 / A–B merdiven" yaz`);
   }
   return { duzen, hata };
 }
@@ -65,7 +66,7 @@ export function kirisDuzenOku(metin) {
 export const araAd = o => o.yon === 'y' ? `${o.no + 1}+${mcm(o.t)} / ${harf(o.k)}–${harf(o.k + 1)}` : `${harf(o.no)}+${mcm(o.t)} / ${o.k + 1}–${o.k + 2}`;
 const sirala = (a, b) => a.localeCompare(b, 'tr', { numeric: true });
 export const kirisDuzenYaz = d => [...Object.keys(d.sil ?? {}).sort(sirala).map(a => `${a} kaldırıldı`), ...Object.keys(d.ara ?? {}).sort(sirala),
-  ...Object.keys(d.bos ?? {}).sort(sirala).map(a => `${a} boşluk`)].join('; ');
+  ...Object.keys(d.bos ?? {}).sort(sirala).map(a => `${a} ${d.bos[a] === 'merdiven' ? 'merdiven' : 'boşluk'}`)].join('; ');
 export const kirisDuzenBos = d => !Object.keys(d?.sil ?? {}).length && !Object.keys(d?.ara ?? {}).length && !Object.keys(d?.bos ?? {}).length;
 
 // Ara kirişin gözü: yon 'y' (2+150 / A–B) → göz (i = no, j = k); yon 'x' (B+120 / 2–3) → göz (i = k, j = no)
@@ -86,7 +87,7 @@ function plDuzen(ax, ay, d) {
 export function bosKirp(d, ax, ay) {
   if (!Object.keys(d.bos ?? {}).length) return d;
   const var_ = new Set(plDuzen(ax, ay, d).map(p => p.aks));
-  return { ...d, bos: Object.fromEntries(Object.keys(d.bos).filter(a => var_.has(a)).map(a => [a, true])) };
+  return { ...d, bos: Object.fromEntries(Object.keys(d.bos).filter(a => var_.has(a)).map(a => [a, d.bos[a]])) };
 }
 
 // Kaldırılan açıklıkların ayırdığı gözleri birleştir: göz sırası (j·nx + i) → kök
@@ -135,7 +136,7 @@ export function kirisDuzenHatalari(g, d, { perdeBay = new Set() } = {}) {
   if (Object.keys(d.bos ?? {}).length && !h.length) { // döşeme boşluğu: kaldırma ve ara kirişten sonra oluşan döşemelerden biri olmalı
     const pl = plDuzen(g.ax, g.ay, d), var_ = new Set(pl.map(p => p.aks));
     for (const a of Object.keys(d.bos)) if (!var_.has(a)) h.push(`${a}: planda böyle döşeme yok (Döşeme sayfasındaki aks yazısını kullan: ${pl.slice(0, 3).map(p => p.aks).join(', ')}…)`);
-    if (!h.length && pl.every(p => d.bos[p.aks])) h.push('Bütün döşemeler boşluk olamaz: en az bir döşeme kalmalı');
+    if (!h.length && pl.every(p => d.bos[p.aks])) h.push('Bütün döşemeler boşluk ya da merdiven olamaz: en az bir döşeme kalmalı');
   }
   return h;
 }
@@ -155,9 +156,10 @@ export function kirisDuzenUygula(ag, d = {}) {
       ara: { ...o, c0, s0, s1, tasiyan: [hatNo(dik, o.k), hatNo(dik, o.k + 1)] }, kirisler: [{ ad: `K${++kn}`, L: s1 - s0, aks: a }] });
   }
   const pl = panolar(ag, sil, ara.map(([, o]) => o)), bos = d.bos ?? {};
-  ag.bosluklar = pl.filter(p => bos[p.aks]);
+  ag.bosluklar = pl.filter(p => bos[p.aks] === true);
+  ag.merdivenler = kenarlar(pl.filter(p => bos[p.aks] === 'merdiven')).map((p, n) => ({ ...p, ad: `Mer${n + 1}`, merdiven: true }));
   ag.dosemeler = kenarlar(pl.filter(p => !bos[p.aks])).map((p, n) => ({ ...p, ad: `D${n + 1}` }));
-  ag.kirisDuzen = { sil: Object.keys(d.sil ?? {}), ara: ara.map(([a]) => a), bos: ag.bosluklar.map(p => p.aks) };
+  ag.kirisDuzen = { sil: Object.keys(d.sil ?? {}), ara: ara.map(([a]) => a), bos: ag.bosluklar.map(p => p.aks), mer: ag.merdivenler.map(p => p.aks) };
   return ag;
 }
 // Kenar sürekliliği: karşısında döşeme olan kenar sürekli (boşluğa ya da plan dışına bakan kenar süreksiz; kısmi komşuluk da sürekli sayılır)

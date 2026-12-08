@@ -4,7 +4,7 @@ import { depremCoz, katIstem } from './deprem.js';
 import { dosemeBul, GAMMA_BA } from './doseme.js';
 import { kirisBul } from './kiris.js';
 import { kontrol, kolonOner, beta } from './kurallar.js';
-import { boyunaDonati, etriye, kirisMr, katNarinlik, kolonYazim, KOLON_YAZIM, elleMadde, elleBoyuna, cubukYaz } from './kolon.js';
+import { boyunaDonati, etriye, kirisMr, katNarinlik, kolonYazim, KOLON_YAZIM, elleMadde, elleBoyuna } from './kolon.js';
 import { alan, kolonYuzMax } from './donati.js';
 import { radyeBul } from './radye.js';
 import { perdeOku, perdeDisari, perdeAg, perdeDugumOlcu, perdeKismiDenetle, perdeTasarla, perdeYaz, duraylilikKatli } from './perde.js';
@@ -207,7 +207,7 @@ export function katliHesap(g, mz) {
       e = { ad: c.ad, aks: c.aks, i: c.i, j: c.j, b, h, NG: G2, NQ: Q, Nd: Nd2, Ndm: Ndm2, Nk: G2 + Q, NE, ozel: sabit, tur: r.tur,
         maddeler: [...r.maddeler], iz: [`${k + 1}. kat: G = ${fmt(G2)} kN, βQ = ${fmt(Q)} kN; üst kat yükleri ve gerçek kat öz ağırlıkları biriktirildi.`] };
       if (NE) e.iz.push(`N_dm = max((G + βQ + 0,2·S_DS·G)·k; G + βQ + N_E) (N_E = ${fmt(NE, 0)} kN, bu katta deprem devrilmesi) = ${fmt(Ndm2, 0)} kN`);
-      madde(e, 'Boyuna donatı', bd ? cubukYaz(bd.cubuk) : 'yetmez', `e_min${istem ? ', çerçeve momentleri (eğik eğilme)' : ''} ve her komşu düğüm için güçlü kolon`, !!bd, `TBDY 7.3.2, 7.3.5${istem ? ', 4.4.4' : ''}`);
+      madde(e, 'Boyuna donatı', bd ? `${bd.cubuk.n}φ${bd.cubuk.phi}` : 'yetmez', `e_min${istem ? ', çerçeve momentleri (eğik eğilme)' : ''} ve her komşu düğüm için güçlü kolon`, !!bd, `TBDY 7.3.2, 7.3.5${istem ? ', 4.4.4' : ''}`);
       if (bd?.istemEn) { const q = bd.istemEn;
         madde(e, 'Eğik eğilme', `${q.kat}. kat ${q.ad}: N ${fmt(q.N, 0)} kN, M_x ${fmt(q.mx, 0)} / M_y ${fmt(q.my, 0)} kNm`,
           `β·M_x/M_rx + β·M_y/M_ry ≤ 1 (M_rx ${fmt(q.MrX, 0)}, M_ry ${fmt(q.MrY, 0)} kNm; e_min bir doğrultuda)`, bd.istemOran <= 1 + 1e-9, 'TBDY 4.4.4, 4.7; TS 500 7.4, 7.6.2.5', bd.istemOran);
@@ -237,7 +237,7 @@ export function katliHesap(g, mz) {
         madde(e, 'Kolon kapasite kesmesi', V, 'V_e ≤ V_r, her iki doğrultuda ve sarılma/orta bölgede', !!et && !et.nGerek && et.kesme && kul <= 1 + 1e-9, 'TBDY 7.3.7; TS 500 8.1', kul);
       } else if (kirissiz) e.maddeler.push({ ad: 'Deprem kesmesi', deger: 'kesin hesapta', sinir: 'Kirişsiz sistemin deprem çözümlemesiyle denetlenmeli', gecti: false, kaynak: 'TBDY 7.3.7', kullanim: null, uyari: true });
       else madde(e, 'Kolon kapasite kesmesi', 'hesaplanamadı', 'Geçerli donatı ve net kolon boyu gerekli', false, 'TBDY 7.3.7');
-      if (bd && et && !et.nGerek) Object.assign(e, { boyuna: cubukYaz(bd.cubuk), nb: bd.nb, nh: bd.nh,
+      if (bd && et && !et.nGerek) Object.assign(e, { boyuna: `${bd.cubuk.n}φ${bd.cubuk.phi}`, nb: bd.nb, nh: bd.nh,
         ...kolonYazim(b, h, bd, et, e.sBirlesim),
         etrSar: aralik(et.phi, et.sSar), etrOrta: aralik(et.phi, et.sOrta), kol: `${et.kx}×${et.ky}` });
       if (kes) e.iz.push(`Kapasite kesmesi: N-M zarfının beton ve tüm boyuna çubuklar için moment üst sınırıyla X ${fmt(kes.VeX)} / Y ${fmt(kes.VeY)} kN; net boy ${cm(H[k] - beamH)} cm. Depremli minimum eksenel kuvvet bilinmediğinden sarılmada V_c = 0.`);

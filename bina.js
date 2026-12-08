@@ -106,14 +106,12 @@ const yay = (n, ua, ub) => Array.from({ length: n }, (_, i) => n > 1 ? ua + (ub 
 const dizi = (a, b, s, ilk = 0.05) => { const l = []; if (!(s > 0)) return l; for (let t = a + ilk; t <= b - ilk + 1e-9; t += s) l.push(t); return l; };
 
 function kolonDonati({ e, geo: { x, y, z0, z1, kirisH } }) {
-  const [L, Lm = L] = String(e.boyuna ?? '').split('+').map(cubukOku), es = cubukOku(e.etrSar), eo = cubukOku(e.etrOrta) ?? es, eb = cubukOku(e.etrBirlesim) ?? es, l = [];
+  const L = cubukOku(e.boyuna), es = cubukOku(e.etrSar), eo = cubukOku(e.etrOrta) ?? es, eb = cubukOku(e.etrBirlesim) ?? es, l = [];
   if (!L) return l;
   const phiE = es?.phi ?? 8, c = m(ORTU + phiE + L.phi / 2), bx = m(e.b) / 2 - c, by = m(e.h) / 2 - c;
   const nb = Math.max(2, e.nb ?? 2), nh = Math.max(2, e.nh ?? 2); // nb: b yüzlerinde (X boyunca), nh: h yüzlerinde (Y boyunca), köşeler ortak
-  // "8φ16 + 4φ14": köşeler ve majör yüzler ilk çap, minör yüzün araları ikinci (kolon.js: b ≤ h ise b yüzleri majör)
-  const [pB, pH] = e.b <= e.h ? [L.phi, Lm.phi] : [Lm.phi, L.phi];
-  yay(nb, -bx, bx).forEach((t, i) => { for (const s of [-by, by]) cubukEkle(l, [x + t, y + s, z0], [x + t, y + s, z1], i && i < nb - 1 ? pB : L.phi); });
-  for (const t of yay(nh, -by, by).slice(1, -1)) for (const s of [-bx, bx]) cubukEkle(l, [x + s, y + t, z0], [x + s, y + t, z1], pH);
+  for (const t of yay(nb, -bx, bx)) for (const s of [-by, by]) cubukEkle(l, [x + t, y + s, z0], [x + t, y + s, z1], L.phi);
+  for (const t of yay(nh, -by, by).slice(1, -1)) for (const s of [-bx, bx]) cubukEkle(l, [x + s, y + t, z0], [x + s, y + t, z1], L.phi);
   if (![es, eo, eb].every(x => x?.s > 0)) return l; // aralık yok ya da 0 (motor 'φ10/0' yazabilir): etriye çizilmez, döngü ilerlemezdi
   const ce = m(ORTU + phiE / 2), ex = m(e.b) / 2 - ce, ey = m(e.h) / 2 - ce, zt = z1 - kirisH, sar = m(e.sarBoy ?? 500);
   for (let t = z0 + 0.05; t <= z1 - 0.03; ) {

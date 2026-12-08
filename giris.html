@@ -35,22 +35,37 @@ body { margin: 0; min-height: 100svh; background: var(--zemin); color: var(--mur
 h1, p { margin: 0; }
 [hidden] { display: none !important; }
 
-/* İki yarım: solda form, sağda kontur alanı üstünde pafta. Dar ekranda pafta gizlenir, kontur ince bant olur. */
+/* Form ve canlı pafta */
 .giris { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 34rem) minmax(0, 1fr); }
-.yan { display: flex; flex-direction: column; gap: 2.5rem; padding: 1.75rem var(--kenar) 2rem; border-right: 1px solid var(--cizgi); }
+.yan { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 2.5rem; padding: 1.75rem var(--kenar) 2rem; border-right: 1px solid var(--cizgi);
+  background-color: var(--zemin); background-image: linear-gradient(color-mix(in srgb, var(--murekkep) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--murekkep) 5%, transparent) 1px, transparent 1px), linear-gradient(color-mix(in srgb, var(--murekkep) 3%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--murekkep) 3%, transparent) 1px, transparent 1px); background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px; }
+.yan::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .04; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E"); }
+:root[data-tema='acik'] .yan::before, :root[data-tema='krem'] .yan::before { opacity: .14; }
 .marka { display: inline-flex; align-items: center; gap: .625rem; align-self: flex-start; font-weight: 600; font-size: 1.1875rem; text-decoration: none; color: inherit; }
 .marka svg { width: 26px; height: 26px; color: var(--turuncu); }
 .kutu { width: 100%; max-width: 24rem; margin: auto 0; }
-.ust-yazi { font: 600 .8125rem var(--yazi); letter-spacing: .06em; text-transform: uppercase; color: var(--soluk); }
-.ust-yazi i { font: 400 .8125rem var(--olcu); font-style: normal; color: var(--turuncu); margin-right: .5rem; }
-h1 { margin-top: .75rem; font-size: clamp(2.25rem, 4vw, 2.75rem); line-height: 1.05; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }
-h1 span { color: var(--turuncu); }
+.ust-yazi { font: 400 .75rem var(--olcu); letter-spacing: .04em; color: var(--soluk); }
+h1 { margin-top: .75rem; font-size: clamp(2.5rem, 4.5vw, 3.5rem); line-height: 1.05; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; padding-bottom: .1em; }
+h1 span { font-family: ui-serif, Georgia, serif; font-weight: 400; font-style: italic; color: inherit; }
 .lede { margin-top: .875rem; color: var(--soluk); font-size: 1.0625rem; max-width: 26rem; }
 
-.sekme { display: inline-flex; gap: 2px; margin-top: 2rem; padding: 3px; border: 1px solid var(--cizgi); border-radius: 999px; background: var(--alan); }
-.sekme button { height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--soluk); font: 600 .8125rem var(--yazi); cursor: pointer; transition: color var(--hizli), background var(--hizli); }
+.sekme { position: relative; isolation: isolate; display: inline-grid; grid-template-columns: repeat(2, 1fr); margin-top: 2rem; padding: 3px; border: 1px solid var(--cizgi); border-radius: 999px; background: var(--alan); }
+.sekme::before { content: ''; position: absolute; z-index: -1; left: 3px; top: 3px; bottom: 3px; width: calc((100% - 6px) / 2); border-radius: 999px; background: var(--murekkep); transition: transform 240ms cubic-bezier(.16, 1, .3, 1); }
+.sekme:has(#sekme-kayit[aria-selected="true"])::before { transform: translateX(100%); }
+.sekme button { height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--soluk); font: 600 .8125rem var(--yazi); white-space: nowrap; cursor: pointer; transition: color var(--hizli); }
 .sekme button:hover { color: var(--murekkep); }
-.sekme button[aria-selected="true"] { background: var(--murekkep); color: var(--zemin); }
+.sekme button[aria-selected="true"] { color: var(--zemin); }
+
+.kutu > :is(.ust-yazi, h1, .lede, .sekme, form) { animation: acilis 180ms ease-out both; }
+.kutu > h1 { animation-delay: 50ms; }
+.kutu > .lede { animation-delay: 100ms; }
+.kutu > .sekme { animation-delay: 150ms; }
+.kutu > form { animation-delay: 200ms; }
+.kutu > .kip-giris { animation: kip-giris 260ms ease-out both; }
+@keyframes acilis { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes kip-giris { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes salla { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.kuyu.salla { animation: salla 320ms; }
 
 form { display: grid; gap: 1.125rem; margin-top: 1.5rem; }
 .alan { display: grid; gap: .375rem; }
@@ -59,8 +74,8 @@ form { display: grid; gap: 1.125rem; margin-top: 1.5rem; }
 .kuyu { position: relative; display: flex; }
 .kuyu input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--cizgi-2); border-radius: 3px; background: var(--alan); color: var(--murekkep); font: 400 1rem var(--yazi);
   caret-color: var(--turuncu); transition: border-color var(--hizli), box-shadow var(--hizli); }
-.kuyu input:hover { border-color: rgb(236 230 218 / .34); }
-.kuyu input:focus { outline: none; border-color: var(--turuncu); box-shadow: 0 0 0 3px rgb(255 106 43 / .22); }
+.kuyu input:hover { border-color: var(--cizgi-3); }
+.kuyu input:focus { outline: none; border-color: var(--turuncu); box-shadow: 0 0 0 3px var(--vurgu-halka); }
 .kuyu input:user-invalid, .kuyu input[aria-invalid="true"] { border-color: var(--kirmizi); }
 .kuyu input[type=password], .kuyu input[name=sifre] { padding-right: 46px; }
 .goster { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 3px; background: transparent; color: var(--soluk); cursor: pointer; transition: color var(--hizli); }
@@ -77,13 +92,26 @@ form { display: grid; gap: 1.125rem; margin-top: 1.5rem; }
   color: var(--murekkep); font: 600 .9375rem var(--yazi); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background var(--hizli), border-color var(--hizli), transform var(--hizli), opacity var(--hizli); }
 .dugme:hover { border-color: var(--murekkep); }
 .dugme:active { transform: scale(.97); }
-.dugme.ana { background: var(--turuncu); border-color: var(--turuncu); color: #140c08; }
-.dugme.ana:hover { background: #ff7d45; }
+.dugme.ana { background: var(--turuncu); border-color: var(--turuncu); color: var(--turuncu-ustu); }
+.dugme.ana:hover { background: var(--turuncu-acik); }
 .dugme svg { width: 16px; height: 16px; }
 .dugme[aria-busy="true"] { opacity: .7; pointer-events: none; }
-.dugme[aria-busy="true"] svg { animation: don 0.9s linear infinite; }
-@keyframes don { to { transform: rotate(1turn); } }
+.dugme[aria-busy="true"] svg { display: none; }
 form .dugme { margin-top: .375rem; }
+
+/* Kod ve şifre sıfırlama adımları */
+.lede b { color: var(--murekkep); font-weight: 600; overflow-wrap: anywhere; }
+.kuyu input.kod { height: 52px; font: 500 1.375rem var(--olcu); letter-spacing: .5em; text-indent: .5em; text-align: center; font-variant-numeric: tabular-nums; }
+.ek { display: grid; gap: 1.125rem; }
+.ek.kip-giris { animation: kip-giris 260ms ease-out both; }
+.bag { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem 0; border: 0; background: none; color: var(--soluk); font: 400 .8125rem var(--yazi); font-variant-numeric: tabular-nums;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--cizgi-2); cursor: pointer; transition: color var(--hizli), text-decoration-color var(--hizli), opacity var(--hizli); }
+.bag:hover { color: var(--murekkep); text-decoration-color: var(--turuncu); }
+.bag:disabled, .bag[aria-busy="true"] { color: var(--soluk); text-decoration-color: transparent; opacity: .7; cursor: default; pointer-events: none; }
+.bag svg { width: 14px; height: 14px; }
+.unuttum { justify-self: end; margin-top: -.75rem; }
+.ikincil { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; }
+.gizli { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .girisli { margin-top: 2rem; padding: 1rem; border: 1px solid var(--cizgi-2); border-radius: 3px; background: var(--panel); }
 .girisli p { color: var(--soluk); }
@@ -95,10 +123,15 @@ form .dugme { margin-top: .375rem; }
 .not a:hover { text-decoration-color: var(--turuncu); }
 .alt { font-size: .8125rem; color: var(--soluk); }
 
-/* Sağ: kontur (kontur.js) ve canlı pafta. Antetteki "Çizen" kullanıcı adıyla dolar. */
-.sahne { position: relative; overflow: hidden; display: grid; place-items: center; padding: 3rem clamp(1.5rem, 5vw, 5rem); }
-.sahne canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.pafta { position: relative; width: min(100%, 42rem); margin: 0; border: 1px solid var(--cizgi-2); border-radius: 3px; background: color-mix(in srgb, var(--levha) 94%, transparent); box-shadow: 0 30px 80px -20px rgb(0 0 0 / .7); }
+/* Görsel ve canlı pafta. */
+.sahne { position: relative; isolation: isolate; overflow: hidden; display: grid; padding: 3rem clamp(1.5rem, 5vw, 5rem); }
+.sahne::before, .sahne::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.sahne::before { z-index: -2; background-size: cover; background-position: 70% 50%; animation: hero-yakinlas 30s ease-in-out infinite alternate; }
+:root[data-tema='koyu'] .sahne::before { background-image: url('img/hero-gece.webp'); }
+:root[data-tema='krem'] .sahne::before, :root[data-tema='acik'] .sahne::before { background-image: url('img/hero-eskiz.webp'); }
+.sahne::after { z-index: -1; background: linear-gradient(to top, var(--zemin), transparent 30%), linear-gradient(to right, var(--zemin), transparent 35%); }
+@keyframes hero-yakinlas { from { transform: scale(1); } to { transform: scale(1.06); } }
+.pafta { position: relative; align-self: end; justify-self: end; width: min(100%, 30rem); margin: 0; border: 1px solid var(--cizgi-2); border-radius: 3px; background: color-mix(in srgb, var(--levha) 92%, transparent); box-shadow: var(--ornek-golge); }
 .pafta-bas { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1rem; border-bottom: 1px solid var(--cizgi); font-size: .875rem; }
 .pafta-bas small { color: var(--soluk); font-size: .8125rem; }
 .cizim { display: block; width: 100%; height: auto; color: var(--murekkep);
@@ -115,20 +148,28 @@ form .dugme { margin-top: .375rem; }
 .antet dt { font-size: .75rem; color: var(--soluk); }
 .antet dd { margin: .125rem 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .antet .olcu { font: 400 .9375rem var(--olcu); font-feature-settings: "tnum"; }
-#cizen:empty::before { content: "—"; color: var(--soluk); font-weight: 400; }
+#cizen:empty::before { content: "-"; color: var(--soluk); font-weight: 400; }
 #cizen { color: var(--turuncu); }
-.sahne-soz { position: absolute; left: clamp(1.5rem, 5vw, 5rem); bottom: 1.75rem; right: 1.5rem; font-size: .875rem; color: var(--soluk); }
 
 @media (max-width: 900px) {
   .giris { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .sahne { order: -1; height: 112px; padding: 0; border-bottom: 1px solid var(--cizgi); }
-  .pafta, .sahne-soz { display: none; }
+  .sahne { order: -1; height: 180px; padding: 0; }
+  .sahne::after { background: linear-gradient(to top, var(--zemin), transparent 70%); }
+  .pafta { display: none; }
   .yan { border-right: 0; gap: 2rem; }
-  .marka { position: absolute; top: 1.25rem; left: var(--kenar); z-index: 1; }
+  .marka { position: absolute; top: calc(-180px + 1.25rem); left: var(--kenar); z-index: 1; padding: .35rem .6rem; border-radius: 3px; background: var(--zemin); }
   .kutu { margin: 0; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } .cizim .ciz, .cizim .belir { animation: none; stroke-dashoffset: 0; opacity: 1; } }
-:root[data-hareket="az"] .cizim :is(.ciz, .belir) { animation: none; stroke-dashoffset: 0; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; }
+  .sahne::before, .kutu > :is(.ust-yazi, h1, .lede, .sekme, form), .kuyu.salla, .ek.kip-giris, .cizim :is(.ciz, .belir) { animation: none; }
+  .sekme::before { transition: none; }
+  .cizim :is(.ciz, .belir) { stroke-dashoffset: 0; opacity: 1; }
+}
+:root[data-hareket="az"] *, :root[data-hareket="az"] *::before, :root[data-hareket="az"] *::after { transition-duration: 0ms !important; }
+:root[data-hareket="az"] .sahne::before, :root[data-hareket="az"] .kutu > :is(.ust-yazi, h1, .lede, .sekme, form), :root[data-hareket="az"] .kuyu.salla, :root[data-hareket="az"] .ek.kip-giris, :root[data-hareket="az"] .cizim :is(.ciz, .belir) { animation: none; }
+:root[data-hareket="az"] .sekme::before { transition: none; }
+:root[data-hareket="az"] .cizim :is(.ciz, .belir) { stroke-dashoffset: 0; opacity: 1; }
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 </style>
 <link rel="stylesheet" href="gecis.css">
@@ -144,20 +185,27 @@ form .dugme { margin-top: .375rem; }
     </a>
 
     <div class="kutu">
-      <p class="ust-yazi"><i>01</i>Hesap</p>
+      <p class="ust-yazi">KESİT · PAFTA 00 · HESAP</p>
       <h1 id="baslik">Projelerin <span>her cihazda.</span></h1>
       <p class="lede" id="lede">Giriş yap; projelerin hesabında saklansın, telefondan da bilgisayardan da aynısını aç.</p>
 
       <div class="sekme" role="tablist" aria-label="Giriş ya da yeni hesap">
         <button type="button" role="tab" id="sekme-giris" aria-selected="true" aria-controls="form">Giriş yap</button>
-        <button type="button" role="tab" id="sekme-kayit" aria-selected="false" aria-controls="form" tabindex="-1">Hesap aç</button>
+        <button type="button" role="tab" id="sekme-kayit" aria-selected="false" aria-controls="form" tabindex="-1">Kayıt ol</button>
       </div>
 
       <form id="form" role="tabpanel" aria-labelledby="sekme-giris" novalidate>
-        <label class="alan"><span>Kullanıcı adı</span>
+        <label class="alan" hidden><span>Ad soyad</span>
+          <span class="kuyu"><input name="ad_soyad" id="ad-soyad" autocomplete="name" autocapitalize="words" spellcheck="false" aria-required="true" minlength="2" maxlength="80" disabled></span>
+        </label>
+        <label class="alan"><span id="kullanici-etiket">Kullanıcı adı ya da e-posta</span>
           <span class="kuyu"><input name="kullanici" id="kullanici" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required minlength="3" maxlength="32"
             pattern="[\p{L}\p{N}._\-]{3,32}" aria-describedby="kullanici-ipucu"></span>
-          <small id="kullanici-ipucu" hidden>3–32 karakter: harf, rakam, nokta, alt çizgi ya da tire. Büyük küçük harf fark etmez.</small>
+          <small id="kullanici-ipucu" hidden>3-32 karakter: harf, rakam, nokta, alt çizgi ya da tire. Büyük küçük harf fark etmez.</small>
+        </label>
+        <label class="alan" hidden><span>E-posta</span>
+          <span class="kuyu"><input name="eposta" id="eposta" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" aria-required="true" maxlength="254" aria-describedby="eposta-ipucu" disabled></span>
+          <small id="eposta-ipucu">Doğrulama kodunu bu adrese göndeririz.</small>
         </label>
         <label class="alan"><span>Şifre</span>
           <span class="kuyu"><input name="sifre" id="sifre" type="password" autocomplete="current-password" required minlength="8" maxlength="128" aria-describedby="sifre-ipucu">
@@ -165,8 +213,9 @@ form .dugme { margin-top: .375rem; }
               <svg class="acik" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1.5 9S4.25 3.75 9 3.75 16.5 9 16.5 9 13.75 14.25 9 14.25 1.5 9 1.5 9z"/><circle cx="9" cy="9" r="2.25"/></svg>
               <svg class="kapali" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7.4 4A7.6 7.6 0 0 1 9 3.75C13.75 3.75 16.5 9 16.5 9a13.6 13.6 0 0 1-1.9 2.6M10.6 10.6A2.25 2.25 0 0 1 7.4 7.4M12.9 12.9A7.4 7.4 0 0 1 9 14.25C4.25 14.25 1.5 9 1.5 9a13.4 13.4 0 0 1 3.6-3.9M2.25 2.25l13.5 13.5"/></svg>
             </button></span>
-          <small id="sifre-ipucu" hidden>En az 8 karakter. Unutursan e-postayla sıfırlama yok; bir yere not et.</small>
+          <small id="sifre-ipucu" hidden>En az 8 karakter.</small>
         </label>
+        <button type="button" class="bag unuttum" id="unuttum">Şifremi unuttum</button>
         <p class="hata" id="hata" role="alert" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.75v4M8 11v.25"/></svg><span></span></p>
         <button class="dugme ana" id="gonder">
           <span>Giriş yap</span>
@@ -174,24 +223,72 @@ form .dugme { margin-top: .375rem; }
         </button>
       </form>
 
+      <!-- E-posta doğrulama: kayıttan (202) ya da doğrulanmamış girişten (403) sonra -->
+      <form id="kod-form" aria-labelledby="baslik" novalidate hidden>
+        <label class="alan"><span>Doğrulama kodu</span>
+          <span class="kuyu"><input name="kod" id="kod" class="kod" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-required="true" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="kod-ipucu"></span>
+          <small id="kod-ipucu">E-postadaki 6 haneli kodu yaz; kod 15 dakika geçerli.</small>
+        </label>
+        <button class="dugme ana" id="dogrula">
+          <span>Doğrula</span>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+        </button>
+        <div class="ikincil">
+          <button type="button" class="bag" id="kod-geri"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg>Geri</button>
+          <button type="button" class="bag" id="kod-yeniden">Kodu yeniden gönder</button>
+        </div>
+      </form>
+
+      <!-- Şifre sıfırlama: önce e-posta, kod gidince kod + yeni şifre -->
+      <form id="sifirla-form" aria-labelledby="baslik" novalidate hidden>
+        <label class="alan" id="sifirla-eposta-alan"><span>E-posta</span>
+          <span class="kuyu"><input name="eposta" id="sifirla-eposta" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" aria-required="true" maxlength="254" aria-describedby="sifirla-eposta-ipucu"></span>
+          <small id="sifirla-eposta-ipucu">Hesabını açarken yazdığın e-posta.</small>
+        </label>
+        <div class="ek" id="sifirla-ek" hidden>
+          <label class="alan"><span>Doğrulama kodu</span>
+            <span class="kuyu"><input name="kod" id="sifirla-kod" class="kod" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" aria-required="true" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="sifirla-kod-ipucu" disabled></span>
+            <small id="sifirla-kod-ipucu">E-postadaki 6 haneli kodu yaz; kod 15 dakika geçerli.</small>
+          </label>
+          <label class="alan"><span>Yeni şifre</span>
+            <span class="kuyu"><input name="sifre" id="yeni-sifre" type="password" autocomplete="new-password" aria-required="true" minlength="8" maxlength="128" aria-describedby="yeni-sifre-ipucu" disabled>
+              <button type="button" class="goster" aria-label="Şifreyi göster" aria-pressed="false">
+                <svg class="acik" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1.5 9S4.25 3.75 9 3.75 16.5 9 16.5 9 13.75 14.25 9 14.25 1.5 9 1.5 9z"/><circle cx="9" cy="9" r="2.25"/></svg>
+                <svg class="kapali" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7.4 4A7.6 7.6 0 0 1 9 3.75C13.75 3.75 16.5 9 16.5 9a13.6 13.6 0 0 1-1.9 2.6M10.6 10.6A2.25 2.25 0 0 1 7.4 7.4M12.9 12.9A7.4 7.4 0 0 1 9 14.25C4.25 14.25 1.5 9 1.5 9a13.4 13.4 0 0 1 3.6-3.9M2.25 2.25l13.5 13.5"/></svg>
+              </button></span>
+            <small id="yeni-sifre-ipucu">En az 8 karakter.</small>
+          </label>
+        </div>
+        <button class="dugme ana" id="sifirla-gonder">
+          <span>Kod gönder</span>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+        </button>
+        <div class="ikincil">
+          <button type="button" class="bag" id="sifirla-geri"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg>Geri</button>
+          <button type="button" class="bag" id="sifirla-yeniden" hidden>Kodu yeniden gönder</button>
+        </div>
+      </form>
+      <p class="gizli" id="duyuru" role="status"></p>
+
       <div class="girisli" id="girisli" hidden>
         <p>Bu tarayıcıda <b id="girisli-ad"></b> olarak girişlisin.</p>
         <div><a class="dugme ana" id="devam" href="sira.html">Devam et</a><a class="dugme" id="cikis" href="/api/cikis">Çıkış yap</a></div>
       </div>
 
-      <p class="not">Hesapsız da kullanabilirsin; projeler bu tarayıcıda kalır. <a href="sira.html" id="hesapsiz">Hesaba dön</a></p>
+      <p class="not">Hesapsız da kullanabilirsin; projeler bu tarayıcıda kalır. <a href="sira.html" id="hesapsiz">Hesaplamaya dön</a></p>
     </div>
 
     <p class="alt">Ön boyutlandırma aracıdır; kesin statik hesabın yerine geçmez.</p>
   </section>
 
   <aside class="sahne" aria-hidden="true">
-    <canvas id="kontur"></canvas>
     <figure class="pafta">
-      <div class="pafta-bas"><span>Kesit A–A · Kolon S1</span><small>pafta K-01</small></div>
+      <div class="pafta-bas"><span>Kesit A-A · Kolon S1</span><small>pafta K-01</small></div>
       <svg class="cizim" viewBox="0 0 480 300">
+        <defs><filter id="kalem"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.2"/></filter><pattern id="tarama" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-2 8L8 -2M2 10L10 2" stroke="currentColor" stroke-width=".6"/></pattern></defs>
+        <path d="M180 60h120v180H180z M192 72v156h96V72z" fill="url(#tarama)" fill-rule="evenodd" opacity=".3"/>
         <!-- Kolon 40 × 60 cm (3 px/cm), 8φ16, etriye φ8/10 -->
-        <g fill="none" stroke="currentColor">
+        <g fill="none" stroke="currentColor" filter="url(#kalem)">
           <path class="ciz" style="--u:600;--g:100ms" d="M180 60h120v180H180z" stroke-width="1.6"/>
           <rect class="ciz" style="--u:520;--g:260ms" x="192" y="72" width="96" height="156" rx="5" stroke-width="1"/>
           <path class="ciz" style="--u:300;--g:420ms" d="M240 40v220M160 150h160" stroke-width=".7" stroke-dasharray="14 4 2 4" opacity=".55"/>
@@ -217,16 +314,16 @@ form .dugme { margin-top: .375rem; }
         <div><dt>Ölçek</dt><dd class="olcu">1:20</dd></div>
       </dl>
     </figure>
-    <p class="sahne-soz">Hesap ücretsizdir. Yalnız kullanıcı adı ve şifre; e-posta istenmez.</p>
   </aside>
 </main>
 
 <script type="module">
-import { kontur } from './kontur.js';
-kontur(document.getElementById('kontur'));
-
 const $ = s => document.querySelector(s);
 const form = $('#form'), hataEl = $('#hata'), gonder = $('#gonder'), k = form.kullanici, s = form.sifre;
+const adSoyad = $('#ad-soyad'), ep = $('#eposta'), unuttum = $('#unuttum'), baslikEl = $('#baslik'), ledeEl = $('#lede'), sekme = $('.sekme'), duyuruEl = $('#duyuru');
+const kodForm = $('#kod-form'), kod = $('#kod'), dogrula = $('#dogrula'), kodYeniden = $('#kod-yeniden');
+const sifirlaForm = $('#sifirla-form'), sEposta = $('#sifirla-eposta'), sifirlaEk = $('#sifirla-ek'), sKod = $('#sifirla-kod'), sSifre = $('#yeni-sifre'), sGonder = $('#sifirla-gonder'), sYeniden = $('#sifirla-yeniden');
+const DESEN = k.getAttribute('pattern');
 // Dönüş yolu: yalnız bu sitenin bir sayfası (sunucudaki returnPath ile aynı kural)
 const donus = (d => typeof d === 'string' && /^\/(?![/\\])/.test(d) && !/[\u0000-\u001f]/.test(d) ? d : '/sira.html')(new URLSearchParams(location.search).get('donus'));
 $('#devam').href = $('#hesapsiz').href = donus;
@@ -235,52 +332,233 @@ $('#tarih').textContent = new Date().toLocaleDateString('tr-TR');
 
 const METIN = {
   giris: { h1: 'Projelerin <span>her cihazda.</span>', lede: 'Giriş yap; projelerin hesabında saklansın, telefondan da bilgisayardan da aynısını aç.', dugme: 'Giriş yap', yol: 'oturum', sifre: 'current-password' },
-  kayit: { h1: 'Kendi <span>hesabını aç.</span>', lede: 'Yalnız kullanıcı adı ve şifre. Bu tarayıcıdaki projelerin yeni hesabına taşınır.', dugme: 'Hesabı aç', yol: 'kayit', sifre: 'new-password' },
+  kayit: { h1: 'Kendi <span>hesabını aç.</span>', lede: 'Ad, e-posta ve şifreyle hesabını aç; e-postana gelen kodla doğrula.', dugme: 'Kayıt ol', yol: 'kayit', sifre: 'new-password' },
+  kod: { h1: 'E-postanı <span>doğrula.</span>' },
+  sifirla: { h1: 'Şifreni <span>sıfırla.</span>', lede: 'Hesabının e-postasını yaz; şifreni yenilemen için 6 haneli bir kod gönderelim.' },
 };
-let kip = location.hash === '#hesap-ac' ? 'kayit' : 'giris';
+const FORM = { giris: form, kayit: form, kod: kodForm, sifirla: sifirlaForm };
+const KULLANICI = 'Kullanıcı adı 3-32 karakter olmalı: harf, rakam, nokta, alt çizgi ya da tire.';
+let kip = ['#kayit-ol', '#hesap-ac'].includes(location.hash) ? 'kayit' : 'giris', sekmeKip = kip;
+let kodEposta = '', sifirlaIki = false, sifirlaMaske = '';
+
+const kalin = t => Object.assign(document.createElement('b'), { textContent: t });
+const ilkAlan = f => [...f.querySelectorAll('input')].find(i => !i.disabled && i.offsetParent);
+function canlandir(...els) { for (const el of els) { el.classList.remove('kip-giris'); void el.offsetWidth; el.classList.add('kip-giris'); } }
+function ledeYaz(yeni) {
+  const kac = yeni ? 'yeni' : '6 haneli', son = ' Gelmediyse istenmeyen kutusuna bak.';
+  if (kip === 'kod') ledeEl.replaceChildren(...(kodEposta ? [kalin(kodEposta), ` adresine ${kac} bir kod gönderdik.${son}`] : [`E-postana ${kac} bir kod gönderdik.${son}`]));
+  else if (kip === 'sifirla' && sifirlaIki) ledeEl.replaceChildren('Bu e-postayla açılmış bir hesap varsa ', kalin(sifirlaMaske), ` adresine ${kac} bir kod gönderdik.${son}`);
+  else ledeEl.textContent = METIN[kip].lede;
+}
+
+// Adımlar: giris / kayit (sekmeli #form), kod (#kod-form), sifirla (#sifirla-form). Hash yalnız sekmelerde değişir.
 function kipYap(yeni, odak) {
-  kip = yeni; const m = METIN[kip];
-  for (const b of document.querySelectorAll('[role=tab]')) { const sec = b.id === `sekme-${kip}`; b.setAttribute('aria-selected', sec); b.tabIndex = sec ? 0 : -1; }
-  form.setAttribute('aria-labelledby', `sekme-${kip}`);
-  $('#baslik').innerHTML = m.h1; $('#lede').textContent = m.lede; gonder.firstElementChild.textContent = m.dugme;
-  s.autocomplete = m.sifre; $('#kullanici-ipucu').hidden = $('#sifre-ipucu').hidden = kip !== 'kayit';
-  hata(''); history.replaceState(null, '', kip === 'kayit' ? '#hesap-ac' : location.pathname + location.search);
-  if (odak) $(`#sekme-${kip}`).focus();
+  const onceki = FORM[kip], degisti = kip !== yeni; kip = yeni;
+  const f = FORM[kip], sekmeli = f === form;
+  for (const x of [form, kodForm, sifirlaForm]) x.hidden = x !== f;
+  sekme.hidden = !sekmeli;
+  baslikEl.innerHTML = METIN[kip].h1;
+  if (sekmeli) {
+    sekmeKip = kip; const kayit = kip === 'kayit', m = METIN[kip];
+    for (const b of document.querySelectorAll('[role=tab]')) { const sec = b.id === `sekme-${kip}`; b.setAttribute('aria-selected', sec); b.tabIndex = sec ? 0 : -1; }
+    form.setAttribute('aria-labelledby', `sekme-${kip}`);
+    if (!gonder.hasAttribute('aria-busy')) gonder.firstElementChild.textContent = m.dugme;
+    // Girişte ilk alan kullanıcı adı ya da e-posta alır; ad ve e-posta alanları yalnız kayıtta görünür ve gönderilir
+    $('#kullanici-etiket').textContent = kayit ? 'Kullanıcı adı' : 'Kullanıcı adı ya da e-posta';
+    if (kayit) k.pattern = DESEN; else k.removeAttribute('pattern');
+    k.maxLength = kayit ? 32 : 254;
+    for (const el of [adSoyad, ep]) { el.disabled = !kayit; el.closest('.alan').hidden = !kayit; }
+    unuttum.hidden = kayit; s.autocomplete = m.sifre;
+    for (const [el, id] of [[k, 'kullanici-ipucu'], [s, 'sifre-ipucu']]) { $(`#${id}`).hidden = !kayit; if (kayit) el.setAttribute('aria-describedby', id); else el.removeAttribute('aria-describedby'); }
+    history.replaceState(null, '', kayit ? '#kayit-ol' : location.pathname + location.search);
+  }
+  ledeYaz();
+  f.insertBefore(hataEl, f.querySelector('.dugme.ana')); hata('');
+  if (degisti) canlandir(baslikEl, ledeEl, ...(f === onceki ? [] : sekmeli ? [sekme, f] : [f]));
+  if (odak === 'alan') ilkAlan(f)?.focus(); else if (odak) $(`#sekme-${kip}`).focus();
 }
 document.querySelector('[role=tablist]').addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b) kipYap(b.id.slice(6)); });
 document.querySelector('[role=tablist]').addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') { e.preventDefault(); kipYap(kip === 'giris' ? 'kayit' : 'giris', true); } });
 
-const goster = $('.goster');
-goster.addEventListener('click', () => { const acik = s.type === 'password'; s.type = acik ? 'text' : 'password'; goster.setAttribute('aria-pressed', acik); goster.setAttribute('aria-label', acik ? 'Şifreyi gizle' : 'Şifreyi göster'); });
+for (const g of document.querySelectorAll('.goster')) g.addEventListener('click', () => {
+  const i = g.previousElementSibling, acik = i.type === 'password';
+  i.type = acik ? 'text' : 'password'; g.setAttribute('aria-pressed', acik); g.setAttribute('aria-label', acik ? 'Şifreyi gizle' : 'Şifreyi göster');
+});
 
-k.addEventListener('input', () => { $('#cizen').textContent = k.value.trim(); k.removeAttribute('aria-invalid'); });
-s.addEventListener('input', () => s.removeAttribute('aria-invalid'));
+for (const i of document.querySelectorAll('.kuyu input')) i.addEventListener('input', () => i.removeAttribute('aria-invalid'));
+k.addEventListener('input', () => { $('#cizen').textContent = k.value.trim(); });
+// Kod alanı yalnız rakam alır ("123 456" yapıştırmak da olur); 6 hane dolunca doğrula ya da yeni şifreye geç
+for (const [i, dolunca] of [[kod, () => kodForm.requestSubmit()], [sKod, () => { if (!sSifre.value) sSifre.focus(); }]]) {
+  i.addEventListener('paste', e => { const d = (e.clipboardData?.getData('text') ?? '').replace(/\D/g, ''); if (!d) return; e.preventDefault(); i.value = d.slice(0, 6); i.dispatchEvent(new Event('input')); });
+  i.addEventListener('input', () => { const d = i.value.replace(/\D/g, '').slice(0, 6); if (d !== i.value) i.value = d; if (d.length === 6) dolunca(); });
+}
 
 function hata(metin, alan) {
   hataEl.hidden = !metin; hataEl.lastElementChild.textContent = metin;
-  if (alan) { alan.setAttribute('aria-invalid', 'true'); alan.focus(); }
+  if (alan) { alan.setAttribute('aria-invalid', 'true'); alan.focus(); const kutu = alan.closest('.kuyu'); kutu.classList.remove('salla'); void kutu.offsetWidth; kutu.classList.add('salla'); }
 }
 const dk = sn => Math.max(1, Math.ceil(sn / 60));
-form.addEventListener('submit', async e => {
+const duyur = t => { duyuruEl.textContent = ''; setTimeout(() => { duyuruEl.textContent = t; }, 100); };
+async function istek(yol, govde) {
+  const r = await fetch(`/api/${yol}`, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json', 'X-Kesit': '1' }, body: JSON.stringify(govde) });
+  const j = await r.json().catch(() => null);
+  return [r, j && typeof j === 'object' ? j : {}, +r.headers.get('Retry-After') || 0];
+}
+// Gönderirken düğme etiketi değişir, ikinci tık yutulur; iş adımı değiştirdiyse eski etiket geri yazılmaz
+async function mesgul(btn, etiket, is, son) {
+  if (btn.hasAttribute('aria-busy')) return;
+  const yer = btn.querySelector('span') ?? btn, eski = yer.textContent;
+  btn.setAttribute('aria-busy', 'true'); yer.textContent = etiket;
+  try { await is(); }
+  catch { hata('Bağlantı kurulamadı. İnternetini denetleyip yeniden dene.'); }
+  finally { btn.removeAttribute('aria-busy'); if (yer.textContent === etiket) yer.textContent = son ? son() : eski; }
+}
+function genelHata(r, j, bekle) {
+  if (j.hata === 'posta') return hata('E-posta gönderimi henüz kurulmadı. Biraz sonra yeniden dene.');
+  if (j.hata === 'gonderilemedi') return hata('Kod gönderilemedi. Birazdan yeniden dene.');
+  if (r.status === 429) return hata(`Çok fazla deneme. ${dk(bekle || 900)} dakika sonra yeniden dene.`);
+  hata('Sunucu şu an yanıt vermiyor. Biraz sonra yeniden dene.');
+}
+// /api/dogrula ve /api/sifre-yenile için ortak kod yanıtları
+function kodHatasi(r, j, alan, yeniden) {
+  if (j.hata === 'kod') {
+    hata(typeof j.kalan !== 'number' ? 'Kod yanlış. Yeniden dene.' : j.kalan > 0 ? `Kod yanlış. ${j.kalan} deneme hakkın kaldı.` : 'Kod yanlış ve deneme hakkın bitti. Yeni kod iste.', alan);
+    alan.select(); return true;
+  }
+  if (r.status === 410 || j.hata === 'sure' || j.hata === 'deneme') {
+    alan.value = ''; hata(j.hata === 'deneme' ? 'Çok sayıda yanlış kod girildi. Yeni kod iste.' : 'Bu kodun süresi doldu. Yeni kod iste.');
+    (yeniden.disabled ? alan : yeniden).focus(); return true;
+  }
+  return false;
+}
+// Yeniden gönder sayacı: bitince düğme etkinleşir. Metin canlı bölge değil, her saniye okunmaz.
+function sayacYap(btn) {
+  const etiket = btn.textContent; let t;
+  return sn => {
+    clearInterval(t); const bitis = Date.now() + sn * 1000;
+    const tik = () => {
+      const kalan = Math.ceil((bitis - Date.now()) / 1000);
+      if (kalan <= 0) { clearInterval(t); btn.disabled = false; btn.textContent = etiket; return; }
+      btn.disabled = true; btn.textContent = `Yeniden gönder (${kalan > 60 ? `${Math.floor(kalan / 60)}:${String(kalan % 60).padStart(2, '0')}` : kalan})`;
+    };
+    tik(); t = setInterval(tik, 1000);
+  };
+}
+const kodSayac = sayacYap(kodYeniden), sifirlaSayac = sayacYap(sYeniden);
+
+// Giriş ve kayıt
+form.addEventListener('submit', e => {
   e.preventDefault();
-  const ad = k.value.trim();
-  if (!ad) return hata('Kullanıcı adını yaz.', k);
-  if (kip === 'kayit' && !k.checkValidity()) return hata('Kullanıcı adı 3–32 karakter olmalı: harf, rakam, nokta, alt çizgi ya da tire.', k);
+  const kayit = kip === 'kayit', ad = k.value.trim(), adsoy = adSoyad.value.trim().replace(/\s+/g, ' '), eposta = ep.value.trim();
+  if (kayit && !adsoy) return hata('Adını ve soyadını yaz.', adSoyad);
+  if (kayit && (adsoy.length < 2 || adsoy.length > 80)) return hata('Ad soyad 2-80 karakter olmalı.', adSoyad);
+  if (!ad) return hata(kayit ? 'Kullanıcı adını yaz.' : 'Kullanıcı adını ya da e-postanı yaz.', k);
+  if (kayit && !k.checkValidity()) return hata(KULLANICI, k);
+  if (kayit && !eposta) return hata('E-posta adresini yaz.', ep);
+  if (kayit && !ep.checkValidity()) return hata('Geçerli bir e-posta adresi yaz.', ep);
   if (!s.value) return hata('Şifreni yaz.', s);
-  if (kip === 'kayit' && s.value.length < 8) return hata('Şifre en az 8 karakter olmalı.', s);
-  hata(''); gonder.setAttribute('aria-busy', 'true');
-  try {
-    const r = await fetch(`/api/${METIN[kip].yol}`, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'X-Kesit': '1' }, body: JSON.stringify({ kullanici: ad, sifre: s.value }) });
+  if (kayit && s.value.length < 8) return hata('Şifre en az 8 karakter olmalı.', s);
+  hata('');
+  mesgul(gonder, kayit ? 'Kayıt olunuyor…' : 'Giriş yapılıyor…', async () => {
+    const [r, j, bekle] = await istek(kayit ? 'kayit' : 'oturum', kayit ? { ad_soyad: adsoy, kullanici: ad, eposta, sifre: s.value } : { kullanici: ad, sifre: s.value });
+    // 202: kayıt alındı, kod gitti. 403 dogrulama: hesap doğrulanmamış, kod gitti. İkisi de henüz girişli değil.
+    if (r.status === 202 || (r.status === 403 && j.hata === 'dogrulama')) return kodaGec(j.eposta);
     if (r.ok) return location.replace(donus);
-    const j = await r.json().catch(() => ({})), bekle = +r.headers.get('Retry-After') || 900;
-    if (r.status === 401) { s.value = ''; return hata('Kullanıcı adı ya da şifre yanlış.', s); }
-    if (r.status === 409) return hata('Bu kullanıcı adı alınmış. Başka bir ad dene.', k);
-    if (r.status === 429) return hata(j.hata === 'kilit' ? `Çok sayıda yanlış şifre girildi. Hesap ${dk(bekle)} dakika kilitli.` : `Çok fazla deneme. ${dk(bekle)} dakika sonra yeniden dene.`);
-    if (r.status === 400) return j.hata === 'sifre' ? hata('Şifre 8 ile 128 karakter arası olmalı.', s) : hata('Kullanıcı adı 3–32 karakter olmalı: harf, rakam, nokta, alt çizgi ya da tire.', k);
-    hata('Sunucu şu an yanıt vermiyor. Biraz sonra yeniden dene.');
-  } catch { hata('Bağlantı kurulamadı. İnternetini denetleyip yeniden dene.'); }
-  finally { gonder.removeAttribute('aria-busy'); }
+    if (r.status === 401) { s.value = ''; return hata('Kullanıcı adı, e-posta ya da şifre yanlış.', s); }
+    if (r.status === 409) return j.hata === 'eposta' ? hata('Bu e-postayla bir hesap var. Giriş yap ya da şifreni sıfırla.', ep) : hata('Bu kullanıcı adı alınmış. Başka bir ad dene.', k);
+    if (r.status === 429 && j.hata === 'kilit') return hata(`Çok sayıda yanlış şifre girildi. Hesap ${dk(bekle || 900)} dakika kilitli.`);
+    if (r.status === 400) {
+      if (j.hata === 'sifre') return hata('Şifre 8 ile 128 karakter arası olmalı.', s);
+      if (!kayit) return hata('Kullanıcı adını ya da e-postanı denetle.', k);
+      if (j.hata === 'ad') return hata('Ad soyad 2-80 karakter olmalı.', adSoyad);
+      if (j.hata === 'eposta') return hata('Geçerli bir e-posta adresi yaz.', ep);
+      return hata(KULLANICI, k);
+    }
+    genelHata(r, j, bekle);
+  }, () => METIN[sekmeKip].dugme);
+});
+
+// E-posta doğrulama
+function kodaGec(eposta) { kodEposta = eposta || ''; kod.value = ''; kipYap('kod', 'alan'); kodSayac(60); duyur(ledeEl.textContent); }
+function oturumYok() { kipYap('giris', 'alan'); hata('Doğrulama oturumu bulunamadı. Yeniden giriş yap.'); }
+$('#kod-geri').addEventListener('click', () => kipYap('giris', 'alan'));
+kodForm.addEventListener('submit', e => {
+  e.preventDefault();
+  if (dogrula.hasAttribute('aria-busy')) return;
+  const v = kod.value;
+  if (!v) return hata('E-postana gelen 6 haneli kodu yaz.', kod);
+  if (!/^\d{6}$/.test(v)) return hata('Kod 6 haneli olmalı.', kod);
+  hata('');
+  mesgul(dogrula, 'Doğrulanıyor…', async () => {
+    const [r, j, bekle] = await istek('dogrula', { kod: v });
+    if (r.ok) return location.replace(donus);
+    if (kodHatasi(r, j, kod, kodYeniden)) return;
+    if (j.hata === 'oturum') return oturumYok();
+    genelHata(r, j, bekle);
+  });
+});
+kodYeniden.addEventListener('click', () => { hata(''); mesgul(kodYeniden, 'Gönderiliyor…', async () => {
+  const [r, j, bekle] = await istek('kod-gonder', {});
+  if (r.ok) { kodEposta = j.eposta || kodEposta; ledeYaz(true); canlandir(ledeEl); kodSayac(60); kod.value = ''; kod.focus(); return duyur('Yeni kod gönderildi.'); }
+  if (j.hata === 'oturum') return oturumYok();
+  if (r.status === 429) { kodSayac(bekle || 60); kod.focus(); }
+  if (j.hata === 'bekle') return hata('Yeni kod için sayacın bitmesini bekle.');
+  genelHata(r, j, bekle);
+}); });
+
+// Şifre sıfırlama: önce e-posta, kod gidince aynı ekranda kod + yeni şifre
+function sifirlaAsama(iki) {
+  sifirlaIki = iki; sifirlaEk.hidden = sYeniden.hidden = !iki; $('#sifirla-eposta-alan').hidden = iki;
+  sKod.disabled = sSifre.disabled = !iki; sKod.value = ''; if (!iki) sSifre.value = '';
+  sGonder.firstElementChild.textContent = iki ? 'Şifreyi değiştir' : 'Kod gönder';
+  if (kip === 'sifirla') ledeYaz();
+}
+// Sunucu hesap olsa da olmasa da aynı yanıtı verir; metin de "hesap varsa" der
+async function kodIste(eposta, yeniden) {
+  const [r, j, bekle] = await istek('sifre-unut', { eposta });
+  if (r.ok) {
+    sifirlaMaske = j.eposta || eposta; sifirlaSayac(60);
+    if (yeniden) { ledeYaz(true); canlandir(ledeEl); sKod.value = ''; sKod.focus(); return duyur('Yeni kod gönderildi.'); }
+    sifirlaAsama(true); canlandir(ledeEl, sifirlaEk); sKod.focus(); return duyur(ledeEl.textContent);
+  }
+  if (r.status === 429 && yeniden) { sifirlaSayac(bekle || 60); sKod.focus(); }
+  if (j.hata === 'bekle') return hata(yeniden ? 'Yeni kod için sayacın bitmesini bekle.' : `Az önce bir kod istendi. ${bekle || 60} saniye sonra yeniden dene.`);
+  if (j.hata === 'eposta') { if (yeniden) sifirlaAsama(false); return hata('Geçerli bir e-posta adresi yaz.', sEposta); }
+  genelHata(r, j, bekle);
+}
+unuttum.addEventListener('click', () => {
+  if (!sEposta.value && k.value.includes('@')) sEposta.value = k.value.trim();
+  sifirlaAsama(false); kipYap('sifirla', 'alan');
+});
+$('#sifirla-geri').addEventListener('click', () => {
+  if (!sifirlaIki) return kipYap('giris', 'alan');
+  sifirlaAsama(false); hata(''); canlandir(ledeEl); sEposta.focus();
+});
+sYeniden.addEventListener('click', () => { hata(''); mesgul(sYeniden, 'Gönderiliyor…', () => kodIste(sEposta.value.trim(), true)); });
+sifirlaForm.addEventListener('submit', e => {
+  e.preventDefault();
+  if (sGonder.hasAttribute('aria-busy')) return;
+  if (!sifirlaIki) {
+    const v = sEposta.value.trim();
+    if (!v) return hata('E-posta adresini yaz.', sEposta);
+    if (!sEposta.checkValidity()) return hata('Geçerli bir e-posta adresi yaz.', sEposta);
+    hata(''); return mesgul(sGonder, 'Gönderiliyor…', () => kodIste(v));
+  }
+  const kv = sKod.value;
+  if (!kv) return hata('E-postana gelen 6 haneli kodu yaz.', sKod);
+  if (!/^\d{6}$/.test(kv)) return hata('Kod 6 haneli olmalı.', sKod);
+  if (!sSifre.value) return hata('Yeni şifreni yaz.', sSifre);
+  if (sSifre.value.length < 8) return hata('Şifre en az 8 karakter olmalı.', sSifre);
+  hata('');
+  mesgul(sGonder, 'Değiştiriliyor…', async () => {
+    const [r, j, bekle] = await istek('sifre-yenile', { kod: kv, sifre: sSifre.value });
+    if (r.ok) return location.replace(donus);
+    if (kodHatasi(r, j, sKod, sYeniden)) return;
+    if (j.hata === 'sifre') return hata('Şifre 8 ile 128 karakter arası olmalı.', sSifre);
+    if (j.hata === 'oturum') { sifirlaAsama(false); canlandir(ledeEl); hata('Sıfırlama oturumu bulunamadı. Kodu yeniden iste.'); return sEposta.focus(); }
+    genelHata(r, j, bekle);
+  });
 });
 
 kipYap(kip);
@@ -288,9 +566,9 @@ kipYap(kip);
 try {
   const r = await fetch('/api/ben', { credentials: 'same-origin', cache: 'no-store' });
   const j = r.ok && /json/.test(r.headers.get('content-type') ?? '') ? await r.json() : null;
-  if (j?.id) { $('#girisli-ad').textContent = j.ad || j.id; $('#girisli').hidden = false; form.hidden = $('.sekme').hidden = true; $('#cizen').textContent = j.ad || ''; }
-  else if (!j) { hata('Hesap hizmetine ulaşılamadı. Projeler bu tarayıcıda saklanmaya devam eder.'); gonder.disabled = true; }
-  else k.focus();
+  if (j?.id) { $('#girisli-ad').textContent = j.ad || j.id; $('#girisli').hidden = false; form.hidden = kodForm.hidden = sifirlaForm.hidden = sekme.hidden = true; $('#cizen').textContent = j.ad || ''; }
+  else if (!j) { hata('Hesap hizmetine ulaşılamadı. Projeler bu tarayıcıda saklanmaya devam eder.'); gonder.disabled = unuttum.disabled = true; }
+  else ilkAlan(FORM[kip])?.focus();
 } catch { hata('Bağlantı kurulamadı. Projeler bu tarayıcıda saklanmaya devam eder.'); }
 </script>
 </body>

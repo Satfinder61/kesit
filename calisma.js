@@ -548,12 +548,12 @@ function donatiHucre(tip, k, e, baski) {
 // Düzenlenebilir hücre: hesaba giren değeri gösterir; elle değer uygulandıysa turuncu (kolonda durumla karşılaştırılır: aks sayısı yazılırken uygulanmaz)
 const girisDeger = (tip, k, e) => tip === 'radye' && !RADYE(e) ? undefined : e[k];
 const elleMi = (tip, k, e, d) => tip === 'kolon' ? d.ozel[e.ad]?.[k] != null && d.ozel[e.ad][k] === e[k] : !!e.ozel?.[k];
-function hucre([, , sayi, dg, sinif = ''], e, d, baski, salt = false) {
+function hucre([, , sayi, dg, sinif = ''], e, d, baski) {
   const [tip, t2, k] = sinif.split(' ');
   if (tip === 'giris' && (t2 === 'kiris' ? k in DONATI_ALAN : t2 === 'kolon' && k in KOLON_DONATI)) return donatiHucre(t2, k, e, baski);
   const cls = [sayi && 'sayi', tip === 'ayrac' && 'sinir-sol'].filter(Boolean).join(' ');
   const v = tip === 'giris' ? girisDeger(t2, k, e) : undefined;
-  if (v != null && (!salt || (t2 === 'perde' && k === 'lw') || k === 'duvar')) { // katlı görünümde yalnız bütün katlara uygulanan değerler
+  if (v != null) { // katlı görünümde de yazılır: elle değer (boyut, kalınlık, duvar) bütün katlara uygulanır
     const elle = elleMi(t2, k, e, d), yaz = tr(k === 'a' ? v * 100 : k === 'duvar' ? v : v / 10, k === 'lw' || k === 'duvar' ? 2 : 1).replace(/\./g, ''); // cm (duvar kN/m), binlik ayraçsız
     if (baski) return `<td class="sayi">${yaz}${elle ? ' (elle)' : ''}</td>`;
     return `<td class="hucre-gir"><input size="1" data-tip="${t2}" data-ad="${e.ad}" data-k="${k}" value="${yaz}"${elle ? ' class="ozel"' : ''} inputmode="decimal" spellcheck="false" aria-label="${e.ad} ${k === 'bw' ? 'b w' : k === 'lw' ? 'uzunluğu' : k === 'a' ? 'taşma' : k === 'duvar' ? 'duvar yükü' : k}, ${k === 'duvar' ? 'kN/m' : 'cm'}"></td>`;
@@ -569,14 +569,13 @@ function hucre([, , sayi, dg, sinif = ''], e, d, baski, salt = false) {
 // Sayfa tablosu (HTML). baski: süslemesiz tablo (yazdırma)
 export function tabloHtml(sf, r, d, baski = false) {
   const spec = sf.spec(r), l = sf.dizi(r);
-  const salt = !!r.aktifKat && sf.adim !== 'temel';
   const ad = s => `<th scope="col"${s[2] || s[4] === 'ayrac' ? ` class="${[s[2] && 'sayi', s[4] === 'ayrac' && 'sinir-sol'].filter(Boolean).join(' ')}"` : ''}>${s[0]}</th>`;
   const not = simge(sayfaNot(sf, r));
-  if (baski) return `<table>${not ? `<caption>${not}</caption>` : ''}<thead><tr>${spec.map(ad).join('')}</tr></thead><tbody>${l.map(e => `<tr>${spec.map(s => hucre(s, e, d, true, salt)).join('')}</tr>`).join('')}</tbody></table>`;
+  if (baski) return `<table>${not ? `<caption>${not}</caption>` : ''}<thead><tr>${spec.map(ad).join('')}</tr></thead><tbody>${l.map(e => `<tr>${spec.map(s => hucre(s, e, d, true)).join('')}</tr>`).join('')}</tbody></table>`;
   return `<colgroup><col style="width:2.75rem">${spec.map(s => `<col style="width:${s[1] / 16}rem">`).join('')}</colgroup>` + // rem: tema yazı boyutuyla büyür
     `<thead><tr class="harfler"><th class="no"></th>${spec.map((s, j) => `<th aria-hidden="true"${s[4] === 'ayrac' ? ' class="sinir-sol"' : ''}>${HARF[j]}</th>`).join('')}</tr>` +
     `<tr class="adlar"><th class="no" aria-hidden="true">1</th>${spec.map(ad).join('')}</tr></thead>` +
-    `<tbody>${l.map((e, i) => `<tr data-ad="${e.ad}" tabindex="-1"><th scope="row" class="no">${i + 2}</th>${spec.map(s => hucre(s, e, d, false, salt)).join('')}</tr>`).join('')}</tbody>`;
+    `<tbody>${l.map((e, i) => `<tr data-ad="${e.ad}" tabindex="-1"><th scope="row" class="no">${i + 2}</th>${spec.map(s => hucre(s, e, d, false)).join('')}</tr>`).join('')}</tbody>`;
 }
 export function maddeTablosu(e) {
   return `<table class="tablo"><thead><tr><th scope="col">Koşul</th><th scope="col">Değer</th><th scope="col">Sınır</th><th scope="col">Kaynak</th><th scope="col">Kullanım</th><th scope="col"><span class="gizli">Sonuç</span></th></tr></thead><tbody>` +
@@ -588,8 +587,8 @@ export function maddeTablosu(e) {
 const IPUCU = {
   girdi: ' · Değer hücresine yaz, Enter ya da ↓ sonraki satır; hesap kendiliğinden yenilenir',
   doseme: r => ` · h${r.tur === 'disli' || r.tur === 'kaset' ? ', t' : ''} hücresine yaz: kat döşemesi elle (turuncu, denetlenir), sil: otomatik`,
-  kiris: ' · Düşey yük ön hesabı · b, h hücresine yaz: aks boyunca elle (turuncu, denetlenir) · donatı (3φ16) ve Enine (φ8/18/9) hücresine yaz: elle, bütün katlarda · sil: otomatik',
-  kolon: ' · b, h hücresine yaz: elle boyut · Boyuna toplam (8φ16) ya da Majör/Minör (8φ14, 4φ14; aynı çap) ve Etriye (φ8/15/6/10/10: φ/orta/sarılma/birleşim/ek, cm; birleşim ve ek yazılmazsa türetilir) hücresine yaz: elle donatı, bütün katlarda (turuncu, denetlenir; yetmezse kesit büyütülmez) · sil: otomatik',
+  kiris: ' · Düşey yük ön hesabı · b, h hücresine yaz: aks boyunca elle, bütün katlarda (turuncu, denetlenir) · donatı (3φ16) ve Enine (φ8/18/9) hücresine yaz: elle, bütün katlarda · sil: otomatik',
+  kolon: ' · b, h hücresine yaz: elle boyut, bütün katlarda (turuncu, denetlenir) · Boyuna toplam (8φ16) ya da Majör/Minör (8φ14, 4φ14; aynı çap) ve Etriye (φ8/15/6/10/10: φ/orta/sarılma/birleşim/ek, cm; birleşim ve ek yazılmazsa türetilir) hücresine yaz: elle donatı, bütün katlarda (turuncu, denetlenir; yetmezse kesit büyütülmez) · sil: otomatik',
   perde: ' · ℓ<sub>w</sub> tüm katlar için toplam perde uzunluğu, sil: otomatik',
   subasman: ' · Net uzunluk mevcut mesnet yüzleri arasındadır. Radyeye perde öz ağırlığı eklenir.',
   radye: ' · Radye satırında h, taşma hücresine yaz: elle (turuncu, denetlenir), sil: otomatik',

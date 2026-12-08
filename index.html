@@ -51,8 +51,6 @@ h1, h2 { font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
 
 /* Hero: tam genişlik kontur alanı, solda söz, sağda canlı örnek pafta */
 .hero { position: relative; min-height: min(calc(100svh - 64px), 820px); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); align-items: center; gap: clamp(2rem, 5vw, 5rem); padding: 4rem var(--kenar); overflow: hidden; border-bottom: 1px solid var(--cizgi); }
-.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.hero > :not(canvas) { position: relative; }
 .hero h1 { font-size: clamp(3rem, 7.2vw, 6rem); line-height: .95; }
 .hero h1 span { color: var(--turuncu); }
 .hero p { margin-top: 1.5rem; max-width: 34rem; font-size: 1.1875rem; line-height: 1.55; color: var(--soluk); }
@@ -161,9 +159,126 @@ h1, h2 { font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; scroll-behavior: auto !important; } }
 /* Sayfa geçişi izni satır içinde de olmalı: yalnız gecis.css'te kalınca önbelleksiz açılışta Chrome geçişi iptal ediyor */
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+
+/* Ana sayfa: ölçülü, sıcak bir çizim paftası. */
+.ust { background: color-mix(in srgb, var(--zemin) 90%, transparent); gap: 1rem; }
+.ust nav { gap: clamp(.65rem, 1.2vw, 1.5rem); font-size: .875rem; }
+.hero { min-height: 0; padding-block: clamp(5rem, 10vw, 10rem); grid-template-columns: 1fr 1fr; }
+.hero h1 { font-size: clamp(3.5rem, 7vw, 6.5rem); line-height: .98; max-width: 10ch; }
+.hero h1 span { color: inherit; font-family: ui-serif, Georgia, serif; font-weight: 400; font-style: italic; }
+.hero p { max-width: 29rem; font-size: 1.125rem; }
+.kaynaklar span { background: transparent; border: 0; border-radius: 0; padding: 0; }
+.kaynaklar span + span::before { content: ' / '; padding: 0 .25rem; }
+.ornek { background: var(--levha); box-shadow: none; }
+.ornek svg { background-image: linear-gradient(var(--cizgi) 1px, transparent 1px), linear-gradient(90deg, var(--cizgi) 1px, transparent 1px); background-size: 24px 24px; }
+.ornek-alt #ornek-oran { white-space: normal; }
+.yol { padding: clamp(5rem, 9vw, 9rem) var(--kenar); }
+.yol-giris { display: grid; grid-template-columns: 1fr 2fr; gap: 2rem; padding-bottom: 4rem; border-bottom: 1px solid var(--cizgi-2); }
+.yol-giris small, .pafta-not { color: var(--soluk); font: .75rem var(--olcu); letter-spacing: .04em; }
+.yol h2 { max-width: 14ch; font-size: clamp(2.5rem, 5vw, 4.5rem); line-height: 1; }
+.duraklar { max-width: 70rem; margin: 0 auto; }
+.durak { position: relative; display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 2rem; align-items: center; min-height: 18rem; padding: 3rem 0; border-bottom: 1px solid var(--cizgi); }
+.durak::before { content: ''; position: absolute; left: 1.4rem; top: 0; bottom: 0; border-left: 1px solid var(--cizgi-2); }
+.durak-no { position: relative; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; background: var(--zemin); border: 1px solid var(--cizgi-2); border-radius: 50%; font: .75rem var(--olcu); color: var(--turuncu); }
+.durak h3 { font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 400; letter-spacing: -.035em; }
+.durak p { color: var(--soluk); margin-top: .5rem; max-width: 30ch; }
+.durak-olcu { border-top: 1px solid var(--cizgi-2); padding-top: .75rem; color: var(--soluk); font-size: .8125rem; }
+.durak-olcu strong { display: block; margin-top: .5rem; color: var(--murekkep); font: 400 clamp(1.25rem, 2vw, 1.75rem) var(--olcu); white-space: nowrap; }
+.adimlar { padding-top: 2rem; }
+.adimlar h2 { max-width: none; }
+.ekran { margin-top: 2rem; }
+.kapanis { padding-block: 7rem; }
+@media (max-width: 960px) { .hero { grid-template-columns: 1fr; } .ust nav { min-width: 0; } }
+@media (max-width: 640px) {
+  .hero { padding-block: 4rem; } .hero h1 { font-size: clamp(3rem, 13vw, 4.5rem); }
+  .yol-giris { grid-template-columns: 1fr; gap: 1rem; }
+  .durak { grid-template-columns: 3rem 1fr; gap: 1rem; min-height: 15rem; }
+  .durak-olcu { grid-column: 2; } .durak::before { left: 1.4rem; }
+  .ust { gap: .5rem; } .ust .dugme { padding-inline: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 <link rel="stylesheet" href="gecis.css">
 <link rel="stylesheet" href="tema.css">
+<style>
+.ornek { background: var(--levha); box-shadow: none; }
+.kaynaklar span { background: transparent; }
+.ust .tema { margin-right: 0; }
+@media (max-width: 960px) { .ust nav { width: 100%; } }
+</style>
+<style>
+main { position: relative; background-color: var(--zemin); background-image: linear-gradient(color-mix(in srgb, var(--murekkep) 5%, transparent) 1px, transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--murekkep) 5%,transparent) 1px,transparent 1px),linear-gradient(color-mix(in srgb,var(--murekkep) 3%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--murekkep) 3%,transparent) 1px,transparent 1px); background-size: 50px 50px,50px 50px,10px 10px,10px 10px; }
+main::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .04; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E"); }
+:root[data-tema='acik'] main::before, :root[data-tema='krem'] main::before { opacity: .14; }
+main > section { position: relative; }
+main > section:not(.hero)::before { content: '⊕'; position: absolute; top: 1rem; right: var(--kenar); color: var(--soluk); font: 1rem var(--olcu); }
+.hero { min-height: calc(100svh - 64px); grid-template-columns: 1fr; border-bottom: 0; isolation: isolate; }
+.hero::before, .hero::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+.hero::before { z-index: -2; background-size: cover; background-position: 70% 50%; animation: hero-yakinlas 30s ease-in-out infinite alternate; }
+:root[data-tema='koyu'] .hero::before { background-image: url('img/hero-gece.webp'); }
+:root[data-tema='krem'] .hero::before, :root[data-tema='acik'] .hero::before { background-image: url('img/hero-eskiz.webp'); }
+.hero::after { z-index: -1; background: linear-gradient(to top, var(--zemin), transparent 30%), linear-gradient(to right, var(--zemin) 0%, color-mix(in srgb, var(--zemin) 96%, transparent) 45%, transparent 85%); }
+@keyframes hero-yakinlas { from { transform: scale(1); } to { transform: scale(1.06); } }
+.hero > div:not(.imlec) { z-index: 1; width: fit-content; max-width: 55%; }
+.hero h1 { max-width: 11ch; font-size: clamp(3.5rem, 8vw, 7.5rem); }
+.hero p:not(.pafta-not) { color: var(--murekkep); }
+.hero .pafta-not { margin: 0 0 1.5rem; font: .75rem var(--olcu); color: var(--murekkep); }
+.hero .kaynaklar { color: var(--murekkep); }
+.hero .kaynaklar span { background: var(--zemin); }
+.hero .dugme:not(.ana) { background: var(--zemin); }
+.sayac-seridi { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; padding: 1.25rem var(--kenar); border-block: 1px solid var(--cizgi-2); background: var(--zemin); color: var(--murekkep); font: .75rem/1.5 var(--olcu); }
+.sayac-seridi > span[aria-hidden] { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
+.sayac-seridi b { font: inherit; display: inline-block; min-width: 2ch; text-align: end; font-variant-numeric: tabular-nums; }
+.gizli-metin { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (max-width: 699px) {
+  .hero > div:not(.imlec) { max-width: 100%; }
+  .hero::before { background-position: 75% 100%; }
+  .hero::after { background: linear-gradient(to top, var(--zemin), transparent 12%), linear-gradient(to bottom, color-mix(in srgb, var(--zemin) 94%, transparent) 0%, color-mix(in srgb, var(--zemin) 88%, transparent) 62%, color-mix(in srgb, var(--zemin) 30%, transparent) 100%); }
+  .hero h1 { font-size: clamp(3.5rem, 13vw, 4.5rem); }
+}
+.imlec { display: none; pointer-events: none; position: absolute !important; inset: 0; z-index: 2; overflow: hidden; }
+@media (pointer:fine) { .hero:hover .imlec { display:block; } }
+.imlec::before, .imlec::after { content: ''; position: absolute; background: var(--murekkep); opacity: .25; }
+.imlec::before { left: var(--x); top: 0; width: 1px; height: 100%; }
+.imlec::after { top: var(--y); left: 0; height: 1px; width: 100%; }
+.imlec span { position:absolute; left: var(--x); top: var(--y); margin: .7rem; color: var(--murekkep); background: var(--zemin); font: .65rem var(--olcu); white-space: nowrap; }
+.yol-duzen { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: clamp(2rem,5vw,5rem); align-items: start; }
+.duraklar { width: 100%; }
+.durak { grid-template-columns: 3rem minmax(0,1fr); min-height: 65vh; gap: 1rem; }
+.durak-olcu { grid-column: 2; }
+.durak::after { content: ''; position: absolute; top: 0; left: 1.4rem; width: 2px; height: 100%; background: var(--turuncu); transform: scaleY(0); transform-origin: top; }
+.durak.etkin::after { transform: scaleY(1); transition: transform .9s; }
+@supports (animation-timeline: view()) { .durak::after { animation: yuk-dol linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; } @keyframes yuk-dol { to { transform: scaleY(1); } } }
+.durak-no { z-index: 1; }
+.pafta-panel { position: sticky; top: 12vh; margin-top: 2rem; border: 1px solid var(--cizgi-2); background: var(--levha); }
+.pafta-panel .ornek { border: 0; border-bottom: 1px solid var(--cizgi-2); }
+.pafta-panel { max-height: 84vh; overflow: hidden; }
+.pafta-panel .ornek svg { max-height: 40vh; }
+.pafta-panel .kesit svg { max-height: 26vh; }  /* ponytail: panel 800 px ekrana sığsın diye; daha kısa ekranda alt kısım kırpılır */
+#kesit-panel { display: grid; }
+#kesit-panel .kesit { grid-area: 1 / 1; visibility: hidden; }
+#kesit-panel .kesit.etkin { visibility: visible; }
+.kesit svg { display:block; width:100%; max-height: 270px; color: var(--murekkep); }
+.kesit text { fill: currentColor; font: 10px var(--olcu); }
+.kesit .cizim { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.etkin .kesit .cizim, .kesit.etkin .cizim { animation: ciz .9s ease-out forwards; }
+@keyframes ciz { to { stroke-dashoffset: 0; } }
+.mobil-kesit { display: none; }
+.liste { padding: 6rem var(--kenar); }
+.liste h2 { margin: 1rem 0 2rem; font-size: clamp(2.5rem,5vw,4.5rem); }
+.lejant { border-top: 1px solid var(--cizgi-2); }
+.lejant a { display:grid; grid-template-columns: 3rem minmax(9rem,1fr) 2fr auto; gap: 1rem; align-items:center; padding: 1rem 0; border-bottom: 1px solid var(--cizgi-2); color: var(--murekkep); text-decoration:none; }
+.lejant a:hover span { text-decoration: underline; }
+.lejant svg { width: 40px; height: 40px; color: var(--turuncu); }
+.lejant small { color: var(--murekkep); font-size: .875rem; }
+.lejant b { font-weight: 400; }
+@media (max-width: 899px) { .yol-duzen { display:block; } .pafta-panel { display:none; } .durak { min-height: 0; } .mobil-kesit { display:block; grid-column:2; width:100%; } }
+@media (max-width: 640px) { .hero { min-height: calc(100svh - 64px); } .lejant a { grid-template-columns: 2.5rem 1fr auto; } .lejant small { grid-column: 2; } .lejant b { grid-column: 3; grid-row: 1; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } .kesit .cizim { stroke-dashoffset: 0; } .durak::after { transform: scaleY(1); } }
+:root[data-hareket='az'] *, :root[data-hareket='az'] *::before, :root[data-hareket='az'] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+:root[data-hareket='az'] .kesit .cizim { stroke-dashoffset: 0; }
+:root[data-hareket='az'] .durak::after { transform: scaleY(1); }
+</style>
 <script type="module" src="tema.js"></script>
 </head>
 <body>
@@ -186,34 +301,42 @@ h1, h2 { font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
 
 <main>
   <section class="hero" aria-labelledby="baslik">
-    <canvas id="kontur" aria-hidden="true"></canvas>
+    <div class="imlec" aria-hidden="true"><span></span></div>
     <div>
-      <h1 id="baslik">Döşemeden temele. <span>Kesit boyutlasın.</span></h1>
-      <p>Aks ağını ve yükleri girin; döşeme kalınlığı, kiriş, kolon ve radye temel boyutu donatısıyla bulunsun. Kirişli plak, dişli, kaset ve kirişsiz döşeme; sehim ve zımbalama dahil her koşul yönetmelik maddesiyle denetlensin.</p>
+      <p class="pafta-not">KESİT · PAFTA 01/04 · ÖLÇEK 1:20</p>
+      <h1 id="baslik">Yükün <span>yolculuğu.</span></h1>
+      <p>Bir yük döşemeye gelir, temele kadar yol alır. Kesit, bu yolu sizinle birlikte hesaplar.</p>
       <div class="eylem">
-        <a class="dugme ana" href="sira.html">Hesaba başla
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+        <a class="dugme ana" href="sira.html">Hesaba başla <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
         <a class="dugme" href="hesap.html">Tek kolon / perde</a>
-        <a class="dugme" href="tablo.html">Excel tarzı tablo</a>
-        <a class="dugme" href="hesap.html#kurallar">Kuralları gör</a>
       </div>
       <div class="kaynaklar" aria-label="Dayandığı kaynaklar"><span>1 Mart kararnamesi</span><span>TBDY 2018</span><span>TS 500</span><span>TS 498</span></div>
     </div>
 
-    <figure class="ornek" aria-label="Örnek: döşemeden temele hesap zinciri; kat planında döşeme, kiriş, kolon ve radye sırayla boyutlanır" style="margin:0">
+
+  </section>
+  <div class="sayac-seridi">
+    <span aria-hidden="true"><span>DÖŞEME <b data-sayac>—</b> cm</span><span>· KİRİŞ <b data-sayac>—</b> × <b data-sayac>—</b></span><span>· KOLON <b data-sayac>—</b> × <b data-sayac>—</b></span><span>· RADYE h <b data-sayac>—</b> cm</span></span>
+    <span class="gizli-metin" id="sayac-metin"></span>
+  </div>
+
+  <section class="yol" id="nasil" aria-labelledby="yol-baslik">
+    <div class="yol-giris"><small>KESİT · PAFTA 02/04 · ÖLÇEK 1:20</small><h2 id="yol-baslik">Her yükün bir yolu var.</h2></div>
+    <div class="yol-duzen"><div class="duraklar">
+      <article class="durak" data-durak="0"><span class="durak-no">01</span><div><h3>Döşeme</h3><p>Yük önce döşemede karşılanır.</p></div><div class="durak-olcu">Kalınlık<strong id="olcu-doseme">—</strong></div></article>
+      <article class="durak" data-durak="1"><span class="durak-no">02</span><div><h3>Kiriş</h3><p>Döşemeden gelen yük kirişlere aktarılır.</p></div><div class="durak-olcu">En büyük yükseklikli kiriş · b × h<strong id="olcu-kiris">—</strong></div></article>
+      <article class="durak" data-durak="2"><span class="durak-no">03</span><div><h3>Kolon</h3><p>Kirişlerin yükü kolonlarda toplanır.</p></div><div class="durak-olcu">En büyük alanlı kolon · b × h<strong id="olcu-kolon">—</strong></div></article>
+      <article class="durak" data-durak="3"><span class="durak-no">04</span><div><h3>Radye temel</h3><p>Yük, temelden zemine yayılır.</p></div><div class="durak-olcu">Kalınlık<strong id="olcu-radye">—</strong></div></article>
+    </div><aside class="pafta-panel">    <figure class="ornek" aria-label="Örnek: döşemeden temele hesap zinciri; kat planında döşeme, kiriş, kolon ve radye sırayla boyutlanır" style="margin:0">
       <div class="ornek-bas"><span>Örnek pafta · Kat planı</span><small>canlı hesap</small></div>
       <svg id="ornek" viewBox="0 0 480 290" aria-hidden="true"></svg>
       <figcaption class="ornek-alt"><b id="ornek-tur">Döşeme</b><span id="ornek-oran"></span><span class="etiket" id="ornek-etiket" data-tur="kolon"></span></figcaption>
-    </figure>
+    </figure><div id="kesit-panel" aria-hidden="true"></div></aside></div>
   </section>
-
-  <section class="adimlar" id="nasil" aria-labelledby="nasil-baslik">
-    <h2 id="nasil-baslik">Üç adımda ön boyut, sıfır tahmin.</h2>
-    <ol>
-      <li><i>01</i><h3>Aks ağını girin</h3><p>Aks aralıkları, kat sayısı ve yüksekliği, döşeme türü, kaplama ve hareketli yük, duvarlar, zemin taşıma gücü. Öz ağırlıkları araç kendisi hesaplar.</p></li>
-      <li><i>02</i><h3>Zinciri izleyin</h3><p>Önce döşeme kalınlığı, sonra kiriş, kolon ve radye boyutlanır; yük her adımdan bir sonrakine geçer. Donatı φ8–φ16 seçilir, sehim ve zımbalama denetlenir.</p></li>
-      <li><i>03</i><h3>Raporu yazdırın</h3><p>Kat planı, Excel tarzı sayfalar ve her koşulun yönetmelik maddesi A4 rapora tek tıkla dökülür.</p></li>
-    </ol>
+  <section class="liste" aria-labelledby="liste-baslik"><p class="pafta-not">KESİT · PAFTA 03/04 · ÖLÇEK 1:20</p><h2 id="liste-baslik">Neler hesaplar</h2><div class="lejant"><a href="sira.html"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true"><path d="M4 10h32M8 12v18h24V12M4 32h32"/></svg><span>Döşemeden temele</span><small>Yük aktarımı ve ön boyutlandırma</small><b aria-hidden="true">↗</b></a><a href="hesap.html"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true"><path d="M10 6h20v28H10z M14 10h12v20H14z"/></svg><span>Kolon / perde</span><small>Kesit ön kontrolü</small><b aria-hidden="true">↗</b></a><a href="tablo.html"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 7h30v26H5z M5 16h30M5 25h30M18 7v26"/></svg><span>Tablo</span><small>Kesitleri tabloda inceleyin</small><b aria-hidden="true">↗</b></a><a href="bina.html"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true"><path d="M6 13l14-8 14 8v16l-14 7-14-7z M6 13l14 8 14-8M20 21v15"/></svg><span>3B Bina</span><small>Bina modelini inceleyin</small><b aria-hidden="true">↗</b></a><a href="hesap.html#kurallar"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true"><path d="M9 5h22v30H9z M13 13h14M13 19h14M13 25h10"/></svg><span>Kurallar</span><small>Hesap kurallarını inceleyin</small><b aria-hidden="true">↗</b></a></div></section>
+  <section class="adimlar" aria-labelledby="kurgu-baslik">
+    <p class="pafta-not">KESİT · PAFTA 04/04 · ÖLÇEK 1:20</p>
+    <h2 id="kurgu-baslik">Bir hesap, bütün yapı.</h2>
     <figure class="ekran">
       <div class="kurgu" id="kurgu" hidden><div class="kurgu-alan" role="img" aria-label="Örnek bina, hesap sırasıyla kendini kurar: aks ağı, döşeme, kiriş, kolon, radye ve rapor anteti."></div></div>
       <img src="img/zincir.webp" width="1440" height="900" loading="lazy" alt="Döşemeden temele ekranı: üstte Döşeme, Kiriş, Kolon, Temel adımları ve özetleri; solda aks ağı ve malzeme girdileri; sağda döşeme panoları, kirişler ve kolonlarla ölçülü kat planı.">
@@ -224,6 +347,7 @@ h1, h2 { font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
   </section>
 
   <section class="kapanis" aria-labelledby="kapanis-baslik">
+    <p class="pafta-not">KESİT · PAFTA 04/04 · ÖLÇEK 1:20</p>
     <h2 id="kapanis-baslik">Bir sonraki projeyi burada boyutlayın.</h2>
     <a class="dugme ana" href="sira.html">Hesabı aç
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
@@ -236,9 +360,9 @@ h1, h2 { font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
 </footer>
 
 <script type="module">
-import { kontur } from './kontur.js';
+import { anasayfa } from './anasayfa.js';
 import { zincirHesap } from './zincir.js';
-kontur(document.getElementById('kontur'));
+
 
 // Örnek pafta: Döşemeden temele sayfasının varsayılan projesi gerçekten hesaplanır; adımlar sırayla vurgulanır.
 const g = { ax: [4, 5, 4], ay: [5, 4.5], katSayisi: 5, H: 3000, beton: 'C30', celik: 'B420C', dosemeTuru: 'plak', disAralik: 500, disGen: 120, dolgu: 0,
@@ -268,6 +392,31 @@ $('ornek').innerHTML = svg;
 const enBuyuk = (l, f) => l.reduce((m, e) => f(e) > f(m) ? e : m);
 const kr = enBuyuk(r.kirisler, e => e.h), ko = enBuyuk(r.kolonlar, e => e.b * e.h);
 const bad = l => l.filter(e => !e.gecti).length, cm = v => tr(v / 10, 1); // ekranda cm (motor mm)
+$('olcu-doseme').textContent = `${cm(r.h)} cm`;
+$('olcu-kiris').textContent = `${cm(kr.b)} × ${cm(kr.h)} cm`;
+$('olcu-kolon').textContent = `${cm(ko.b)} × ${cm(ko.h)} cm`;
+$('olcu-radye').textContent = `${cm(r.radye.h)} cm`;
+const sayilar = [r.h, kr.b, kr.h, ko.b, ko.h, r.radye.h];
+const sayaclar = document.querySelectorAll('[data-sayac]');
+$('sayac-metin').textContent = `Döşeme ${cm(r.h)} cm · Kiriş ${cm(kr.b)} × ${cm(kr.h)} cm · Kolon ${cm(ko.b)} × ${cm(ko.h)} cm · Radye h ${cm(r.radye.h)} cm`;
+const azHareket = matchMedia('(prefers-reduced-motion: reduce)');
+function say(t = 1) { sayaclar.forEach((el, i) => { el.textContent = cm(sayilar[i] * t); }); }
+if (azHareket.matches || document.documentElement.dataset.hareket === 'az') say();
+else {
+  let baslangic;
+  function ilerle(zaman) {
+    baslangic ??= zaman;
+    const t = azHareket.matches || document.documentElement.dataset.hareket === 'az' ? 1 : Math.min((zaman - baslangic) / 900, 1);
+    say(1 - (1 - t) ** 3);
+    if (t < 1) requestAnimationFrame(ilerle);
+  }
+  say(0);
+  requestAnimationFrame(ilerle);
+}
+const kesitGoster = anasayfa(r, kr, ko);
+// Tema seçilmeden önce öbür hero görseli de insin: yeni tema geçişte görselsiz görünmesin
+const heroYukle = () => ['img/hero-gece.webp', 'img/hero-eskiz.webp'].forEach(s => { new Image().src = s; });
+['pointerenter', 'focusin'].forEach(o => document.querySelector('.tema')?.addEventListener(o, heroYukle, { once: true }));
 const ADIM = [
   ['Döşeme', `Kirişli plak · h = ${cm(r.h)} cm`, bad(r.dosemeler)],
   ['Kiriş', `${r.kirisler.length} kiriş · ${cm(kr.b)} × ${cm(kr.h)} cm, ${kr.ust}`, bad(r.kirisler)],
@@ -275,6 +424,7 @@ const ADIM = [
   ['Temel', `Radye h = ${cm(r.radye.h)} cm · taşma ${tr(a * 100, 1)} cm`, bad([r.radye, ...r.radyeSerit, ...r.radyeZimb])],
 ];
 function goster(n) {
+  kesitGoster(n);
   for (const k of document.querySelectorAll('#ornek .kat')) {
     const i = +k.dataset.k;
     k.style.opacity = i === n ? 1 : i < n ? .55 : .15;
@@ -286,20 +436,19 @@ function goster(n) {
   $('ornek-etiket').textContent = kotu ? `${kotu} uygun değil` : 'tümü uygun';
   $('ornek-etiket').dataset.tur = kotu ? 'gecersiz' : 'kolon';
 }
-let n = 0;
 goster(0);
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  // ponytail: ekran dışındayken de döner; pil derdi olursa IntersectionObserver ile durdur
-  setInterval(() => {
-    if (document.documentElement.dataset.hareket === 'az') return; // görünüm panelinde "Hareketi azalt"
-    goster(n = (n + 1) % ADIM.length);
-  }, 2600);
+// ponytail: sabit sonuçlar her zaman görünür; gözlemci yalnız plan vurgusunu değiştirir.
+if ('IntersectionObserver' in window) {
+  const izleyici = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) goster(Number(entry.target.dataset.durak));
+  }, { rootMargin: '-30% 0px -50% 0px' });
+  document.querySelectorAll('[data-durak]').forEach(el => izleyici.observe(el));
 }
 
 // «Üç adım» figürü: aynı örnek proje kendini kurar (montaj.js). three.js ve hesap figür yakına gelince yüklenir;
 // WebGL ya da modül olmazsa ekran resmi geri gelir (figürün yanındaki satır betiği 3B'yi açtıysa). Oynarken üstteki adım (01–03) vurgulanır.
-const kurgu = $('kurgu'), resim = kurgu.nextElementSibling, adimlar = document.querySelectorAll('#nasil ol > li');
-const vurgula = i => adimlar.forEach((li, j) => j === i ? li.setAttribute('aria-current', 'step') : li.removeAttribute('aria-current'));
+const kurgu = $('kurgu'), resim = kurgu.nextElementSibling;
+const vurgula = () => {};
 const resmeDon = e => { if (e) console.warn('3B figür açılamadı, resim gösteriliyor:', e); kurgu.hidden = true; resim.src = resim.dataset.src; resim.hidden = false; vurgula(-1); };
 if (!kurgu.hidden) {
   const yakin = new IntersectionObserver(([e]) => {

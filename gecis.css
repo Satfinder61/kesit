@@ -52,6 +52,13 @@ html[data-vt]::view-transition-new(sayfa) { animation: vt-yan-gir 260ms cubic-be
 html[data-vt="sekme"]::view-transition-old(sayfa) { animation-duration: 110ms; }
 html[data-vt="sekme"]::view-transition-new(sayfa) { animation-duration: 200ms; animation-delay: 30ms; }
 
+/* Tema değişimi (tema.js html'e data-tema-gecis koyar): eski tema yerinde durur, yenisi görünüm düğmesinden
+   daire olarak yayılır. Adlı parçalar (üst çubuk, menü bağlantısı) ayrı yakalanmaz, tüm sayfa birlikte değişir. */
+html[data-tema-gecis] .ust, html[data-tema-gecis] .ust nav a { view-transition-name: none !important; }
+@keyframes vt-tema { from { clip-path: circle(0 at var(--vt-x) var(--vt-y)); } to { clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y)); } }
+html[data-tema-gecis]::view-transition-old(root) { animation: none; }
+html[data-tema-gecis]::view-transition-new(root) { animation: vt-tema 620ms cubic-bezier(.4, 0, .2, 1) both; }
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

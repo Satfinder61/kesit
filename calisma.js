@@ -690,8 +690,7 @@ export function kitapKur(el, { yenile, secildi = () => {}, katDegisti = () => {}
     else if (zorla || !isci.iste(g, anahtar)) { isci.birak(); k.tumSonuc = metrajli(zincirHesap(g), g); k.anahtar = anahtar; }
     k.hesapta = anahtar !== k.anahtar; // işçi hesaplıyor: önceki sonuç görünür
     if (!k.hesapta) yazilan.clear();
-    const a = document.activeElement, yaziyor = el.sayfa.contains(a) && a.dataset.k === 'v' && a.tagName === 'INPUT' && a.type !== 'checkbox'; // Girdiler hücresi: yeniden çizim (innerHTML) Chrome'da change verip yarım değeri kesinleştirir; elle donatı o an düşmesin
-    if (!k.hesapta && k.tumSonuc && !yaziyor && donatiTemizle(k.d, k.tumSonuc)) k.anahtar = JSON.stringify(girdiOku(k.d)); // sonuç değişmez
+    if (!k.hesapta && k.tumSonuc && donatiTemizle(k.d, k.tumSonuc)) k.anahtar = JSON.stringify(girdiOku(k.d)); // sonuç değişmez
     const katlar = k.tumSonuc?.katlar ?? []; if (katlar.length && !katlar.some(x => x.kat === k.kat)) k.kat = katlar[0].kat;
     k.sonuc = katGorunumu(k.tumSonuc, k.kat); katAlan.hidden = !katlar.length;
     boySifirla.hidden = !k.hata.perdeBoyOzel;
@@ -722,18 +721,24 @@ export function kitapKur(el, { yenile, secildi = () => {}, katDegisti = () => {}
   };
   // Yeniden çizimde odak ve imleç korunur (Girdiler'e yazarken hesap araya girer; Enter'la geçilen hücre yerinde kalır).
   // Hesap sürerken: yazılıp sonucu gelmemiş hücre o değeri gösterir; yazılmakta olan (henüz change olmamış) hücrenin metni korunur.
+  // Yeniden çizim (innerHTML) odaktaki hücreyi kaldırırken Chrome change verir: yazılmakta olan değer o an kesinleşmesin
+  // (aks yazılırken perde, kolon düzeni, elle değerler kırpılıyordu). Yerine konan hücre data-bekle alır; hücreden çıkınca kesinleşir.
+  let cizimde = false, bekleyen = false;
   k.sayfaCiz = () => {
     const t = el.sayfa, a = document.activeElement, icinde = t.contains(a);
-    const odak = icinde && a.dataset.k ? { ad: a.dataset.ad, k: a.dataset.k, s: a.selectionStart, e: a.selectionEnd, v: a.dataset.tip && a.value !== a.defaultValue ? a.value : null } : null;
+    const odak = icinde && a.dataset.k ? { ad: a.dataset.ad, k: a.dataset.k, s: a.selectionStart, e: a.selectionEnd, v: a.dataset.tip && a.value !== a.defaultValue ? a.value : null, bekle: 'bekle' in a.dataset } : null;
     const sf = k.aktif();
+    cizimde = true; try {
     if (sf.girdi) { t.style.width = `max(100%, ${(44 + GSUT.reduce((x, s) => x + s[1], 0)) / 16}rem)`; t.innerHTML = girdiHtml(k.d, k.hata); }
     else if (!k.sonuc) t.innerHTML = '';
     else { t.style.width = `max(100%, ${(44 + sf.spec(k.sonuc).reduce((x, s) => x + s[1], 0)) / 16}rem)`; t.innerHTML = tabloHtml(sf, k.sonuc, k.d);
       if (k.hesapta) for (const [s, v] of yazilan) { const x = $s(s); if (x) { x.defaultValue = v; x.classList.toggle('ozel', !!v.trim()); } } }
+    } finally { cizimde = false; }
     t.setAttribute('role', 'grid'); t.setAttribute('aria-label', `${sf.baslik} sayfası`); t.classList.toggle('girdi', !!sf.girdi); // satırlarda aria-selected var
     const el2 = odak && $s(`[data-ad="${odak.ad}"][data-k="${odak.k}"]`);
-    if (el2) { if (odak.v != null) el2.value = odak.v; el2.focus({ preventScroll: true }); if (odak.s != null) try { el2.setSelectionRange(odak.s, odak.e); } catch {} }
+    if (el2) { if (odak.v != null) el2.value = odak.v; if (bekleyen || odak.bekle) el2.dataset.bekle = ''; el2.focus({ preventScroll: true }); if (odak.s != null) try { el2.setSelectionRange(odak.s, odak.e); } catch {} }
     else if (icinde && document.activeElement === document.body) $s(`tr[data-ad="${k.secili}"]`)?.focus({ preventScroll: true });
+    bekleyen = false; // ponytail: hücre yeniden çizimde kaybolursa yazılan değer durumda kalır, kırpma bir sonraki kesin girdide
   };
   k.durumCiz = () => {
     const sf = k.aktif(), r = k.sonuc;
@@ -817,8 +822,11 @@ export function kitapKur(el, { yenile, secildi = () => {}, katDegisti = () => {}
     if (tr_ && tr_.dataset.ad !== k.secili) { k.secili = tr_.dataset.ad; k.secimCiz(); }
   });
   t.addEventListener('input', e => { const x = e.target; if (x.dataset.k === 'v' && metinMi(x)) k.girdiYaz(x.dataset.ad, x.value, false); });
+  t.addEventListener('focusout', e => { const x = e.target; if (!cizimde && 'bekle' in x.dataset) x.dispatchEvent(new Event('change', { bubbles: true })); });
   t.addEventListener('change', e => {
     const x = e.target;
+    if (cizimde) { bekleyen = true; return; } // yeniden çizimin change'i: hücreden çıkınca kesinleşir (focusout)
+    delete x.dataset.bekle;
     if (x.dataset.k === 'v') return k.girdiYaz(x.dataset.ad, x.type === 'checkbox' ? x.checked : x.value, true);
     if (!x.dataset.tip || !k.sonuc) return;
     const h = ozelDegistir(k.d, k.sonuc, x.dataset.tip, x.dataset.ad, x.dataset.k, x.value);

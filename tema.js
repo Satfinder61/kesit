@@ -148,15 +148,16 @@ if (ana && 'popover' in HTMLElement.prototype) {
   const degisti = () => { uygula(); yaz(); panelGuncelle(); if (panel.matches(':popover-open')) yerlestir(); }; // yazı boyutu düğmenin yerini değiştirebilir
   // Tema değişimi: yeni tema görünüm düğmesinden daire olarak yayılır (gecis.css, html[data-tema-gecis]).
   // View Transition yoksa ya da hareket azaltılmışsa anında geçer.
+  let temaVt = null;
   const yumusak = guncelle => {
     if (!document.startViewTransition || azMi.matches || durum.hareket) return guncelle();
     const r = kap.querySelector('.tema-dugme').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     d.style.setProperty('--vt-x', `${x}px`); d.style.setProperty('--vt-y', `${y}px`);
     d.style.setProperty('--vt-r', `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
     d.dataset.temaGecis = '';
-    const vt = document.startViewTransition(guncelle);
+    const vt = temaVt = document.startViewTransition(guncelle);
     vt.ready.catch(() => {}); // hızlı ardışık seçimde önceki geçiş atlanır; güncelleme yine çalışır
-    vt.finished.finally(() => delete d.dataset.temaGecis);
+    vt.finished.finally(() => { if (temaVt === vt) delete d.dataset.temaGecis; }); // atlanan geçiş sonrakinin işaretini silmesin
   };
   kap.addEventListener('change', e => {
     const { name, value, checked } = e.target;

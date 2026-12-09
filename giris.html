@@ -121,7 +121,10 @@ form .dugme { margin-top: .375rem; }
 .not { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--cizgi); font-size: .875rem; color: var(--soluk); }
 .not a { color: var(--murekkep); text-underline-offset: 3px; text-decoration-color: var(--cizgi-2); transition: text-decoration-color var(--hizli); }
 .not a:hover { text-decoration-color: var(--turuncu); }
-.alt { font-size: .8125rem; color: var(--soluk); }
+.alt { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1.5rem; font-size: .8125rem; color: var(--soluk); }
+.alt a, .onay a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--cizgi-2); transition: color var(--hizli), text-decoration-color var(--hizli); }
+.alt a:hover, .onay a:hover { color: var(--murekkep); text-decoration-color: var(--turuncu); }
+.onay { margin-top: -.25rem; font-size: .75rem; color: var(--soluk); text-wrap: pretty; }
 
 /* Görsel ve canlı pafta. */
 .sahne { position: relative; isolation: isolate; overflow: hidden; display: grid; padding: 3rem clamp(1.5rem, 5vw, 5rem); }
@@ -221,6 +224,7 @@ form .dugme { margin-top: .375rem; }
           <span>Giriş yap</span>
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
         </button>
+        <p class="onay" id="onay" hidden>Hesap açarak <a href="kosullar.html">Kullanım Şartları</a>'nı kabul etmiş olursun. Kişisel verilerin <a href="gizlilik.html">Aydınlatma Metni</a>'ne göre işlenir.</p>
       </form>
 
       <!-- E-posta doğrulama: kayıttan (202) ya da doğrulanmamış girişten (403) sonra -->
@@ -275,10 +279,10 @@ form .dugme { margin-top: .375rem; }
         <div><a class="dugme ana" id="devam" href="sira.html">Devam et</a><a class="dugme" id="cikis" href="/api/cikis">Çıkış yap</a></div>
       </div>
 
-      <p class="not">Hesapsız da kullanabilirsin; projeler bu tarayıcıda kalır. <a href="sira.html" id="hesapsiz">Hesaplamaya dön</a></p>
+      <p class="not" id="hesapsiz-not" hidden>Hesapsız da kullanabilirsin; projeler bu tarayıcıda kalır. <a href="sira.html" id="hesapsiz">Hesaplamaya dön</a></p>
     </div>
 
-    <p class="alt">Ön boyutlandırma aracıdır; kesin statik hesabın yerine geçmez.</p>
+    <p class="alt"><span>Ön boyutlandırma aracıdır; kesin statik hesabın yerine geçmez.</span><span><a href="gizlilik.html">Aydınlatma Metni</a> · <a href="kosullar.html">Kullanım Şartları</a></span></p>
   </section>
 
   <aside class="sahne" aria-hidden="true">
@@ -324,9 +328,11 @@ const adSoyad = $('#ad-soyad'), ep = $('#eposta'), unuttum = $('#unuttum'), basl
 const kodForm = $('#kod-form'), kod = $('#kod'), dogrula = $('#dogrula'), kodYeniden = $('#kod-yeniden');
 const sifirlaForm = $('#sifirla-form'), sEposta = $('#sifirla-eposta'), sifirlaEk = $('#sifirla-ek'), sKod = $('#sifirla-kod'), sSifre = $('#yeni-sifre'), sGonder = $('#sifirla-gonder'), sYeniden = $('#sifirla-yeniden');
 const DESEN = k.getAttribute('pattern');
-// Dönüş yolu: yalnız bu sitenin bir sayfası (sunucudaki returnPath ile aynı kural)
-const donus = (d => typeof d === 'string' && /^\/(?![/\\])/.test(d) && !/[\u0000-\u001f]/.test(d) ? d : '/sira.html')(new URLSearchParams(location.search).get('donus'));
-$('#devam').href = $('#hesapsiz').href = donus;
+// Dönüş yolu (?donus=): yalnız bu sitenin bir sayfası. "/" ile başlar, "//" ile başlamaz, "\" ve denetim karakteri içermez; yoksa araç.
+const donusYolu = (d => typeof d === 'string' && /^\/(?!\/)/.test(d) && !/[\\\u0000-\u001f\u007f]/.test(d) ? d : null)(new URLSearchParams(location.search).get('donus'));
+const donus = donusYolu ?? '/sira.html';
+$('#devam').href = donus;
+$('#hesapsiz').href = donus.startsWith('/hesabim') ? '/sira.html' : donus; // hesapsız not yalnız sunucu yokken görünür
 $('#cikis').href = `/api/cikis?donus=${encodeURIComponent(location.pathname + location.search)}`;
 $('#tarih').textContent = new Date().toLocaleDateString('tr-TR');
 
@@ -368,7 +374,7 @@ function kipYap(yeni, odak) {
     if (kayit) k.pattern = DESEN; else k.removeAttribute('pattern');
     k.maxLength = kayit ? 32 : 254;
     for (const el of [adSoyad, ep]) { el.disabled = !kayit; el.closest('.alan').hidden = !kayit; }
-    unuttum.hidden = kayit; s.autocomplete = m.sifre;
+    unuttum.hidden = kayit; $('#onay').hidden = !kayit; s.autocomplete = m.sifre;
     for (const [el, id] of [[k, 'kullanici-ipucu'], [s, 'sifre-ipucu']]) { $(`#${id}`).hidden = !kayit; if (kayit) el.setAttribute('aria-describedby', id); else el.removeAttribute('aria-describedby'); }
     history.replaceState(null, '', kayit ? '#kayit-ol' : location.pathname + location.search);
   }
@@ -562,14 +568,15 @@ sifirlaForm.addEventListener('submit', e => {
 });
 
 kipYap(kip);
-// Zaten girişliyse form yerine devam; sunucu yoksa (yerel geliştirme) form kapalı
+// Zaten girişliyse: dönüş yolu verildiyse doğrudan oraya, yoksa form yerine devam. Sunucu yoksa (yerel geliştirme) form kapalı, hesapsız not görünür.
 try {
   const r = await fetch('/api/ben', { credentials: 'same-origin', cache: 'no-store' });
   const j = r.ok && /json/.test(r.headers.get('content-type') ?? '') ? await r.json() : null;
-  if (j?.id) { $('#girisli-ad').textContent = j.ad || j.id; $('#girisli').hidden = false; form.hidden = kodForm.hidden = sifirlaForm.hidden = sekme.hidden = true; $('#cizen').textContent = j.ad || ''; }
-  else if (!j) { hata('Hesap hizmetine ulaşılamadı. Projeler bu tarayıcıda saklanmaya devam eder.'); gonder.disabled = unuttum.disabled = true; }
+  if (j?.id && donusYolu) location.replace(donusYolu);
+  else if (j?.id) { $('#girisli-ad').textContent = j.ad || j.id; $('#girisli').hidden = false; form.hidden = kodForm.hidden = sifirlaForm.hidden = sekme.hidden = true; $('#cizen').textContent = j.ad || ''; }
+  else if (!j) { hata('Hesap hizmetine ulaşılamadı. Projeler bu tarayıcıda saklanmaya devam eder.'); gonder.disabled = unuttum.disabled = true; $('#hesapsiz-not').hidden = false; }
   else ilkAlan(FORM[kip])?.focus();
-} catch { hata('Bağlantı kurulamadı. Projeler bu tarayıcıda saklanmaya devam eder.'); }
+} catch { hata('Bağlantı kurulamadı. Projeler bu tarayıcıda saklanmaya devam eder.'); $('#hesapsiz-not').hidden = false; }
 </script>
 </body>
 </html>

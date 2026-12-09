@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<script>addEventListener("pagereveal",function(e){var v=e.viewTransition;if(v){v.ready.catch(function(){});v.finished.catch(function(){})}});(function(d){var t={},m;try{t=JSON.parse(localStorage.getItem("kesit.tema.v1"))||{}}catch(e){}m=t.mod||"koyu";if(m=="sistem")m=matchMedia("(prefers-color-scheme: light)").matches?"acik":"koyu";if(m!="acik"&&m!="krem")m="koyu";d.dataset.tema=m;if(m!="koyu")document.querySelector('meta[name="color-scheme"]').content="light";if(t.olcek==90||t.olcek==110||t.olcek==120)d.dataset.olcek=t.olcek;if(t.hareket=="az")d.dataset.hareket="az";if(t.css&&t.css[m]){var s=document.createElement("style");s.id="tema-renk";s.textContent="@media screen{:root{"+t.css[m]+"}}";document.head.appendChild(s)}})(document.documentElement)</script>
+<title>Kullanım Şartları — Kesit</title>
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<meta name="description" content="Kesit'i kullanma şartları: ön boyutlandırma aracının sınırları, hesap güvenliği, yasak kullanımlar ve sorumluluk.">
+<link rel="preload" href="fonts/HankenGrotesk-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="belge.css">
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<link rel="stylesheet" href="gecis.css">
+<link rel="stylesheet" href="tema.css">
+<script type="module" src="tema.js"></script>
+</head>
+<body>
+<header class="ust">
+  <a class="marka" href="./">
+    <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="8" width="18" height="10"/><path d="M4 13h18M13 4v18" stroke-dasharray="3 2 1 2"/><path d="M4 21.5h18M3 20.5l2 2M21 20.5l2 2" stroke-width="1.2"/></svg>
+    Kesit
+  </a>
+  <nav aria-label="Sayfa">
+    <a href="./">Ana sayfa</a>
+    <a href="gizlilik.html">Aydınlatma Metni</a>
+    <a href="kosullar.html" aria-current="page">Kullanım Şartları</a>
+  </nav>
+  <a class="dugme ana" href="sira.html">Hesabı aç</a>
+</header>
+
+<main class="zemin">
+  <article class="belge">
+    <p class="ust-yazi">KESİT · BELGE 02 · ŞARTLAR</p>
+    <h1>Kullanım <span>şartları.</span></h1>
+    <p class="tarih">Son güncelleme: 9 Aralık 2026</p>
+
+    <p class="giris-yazi">Kesit (kesital.com), betonarme binalar için döşemeden temele ön boyutlandırma yapan bir web aracıdır. Bu şartlar Kesit'i kullanan herkes için geçerlidir; hesap açarak ya da aracı kullanarak bunları kabul etmiş olursun.</p>
+
+    <div class="vurgu">
+      <b>Kesit bir ön boyutlandırma aracıdır.</b>
+      Kesin statik projenin, deprem hesabının ve yetkili bir inşaat mühendisinin denetiminin yerine geçmez. Sonuçları uygulamadan önce yetkin bir mühendise denetlet. Girdilerin doğruluğundan, sonuçları nasıl yorumladığından ve nerede kullandığından sen sorumlusun.
+    </div>
+
+    <h2>Hesabın</h2>
+    <p>Hesap açarken doğru bilgi vermelisin. Şifreni gizli tutmak ve hesabınla yapılan işlemler senin sorumluluğundadır. Hesabının izinsiz kullanıldığını düşünürsen <a href="hesabim.html">Hesabım</a> sayfasından şifreni hemen değiştir ve <a href="mailto:destek@kesital.com">destek@kesital.com</a> adresine yaz.</p>
+
+    <h2>Yapılmaması gerekenler</h2>
+    <ul>
+      <li>Kesit'i yasalara aykırı amaçlarla kullanmak,</li>
+      <li>başkasının hesabına girmeye çalışmak, şifre ya da kod tahmin etmek,</li>
+      <li>deneme sınırlarını ve öbür güvenlik önlemlerini aşmaya çalışmak,</li>
+      <li>sunucuyu aşırı yükleyecek kadar otomatik istek göndermek,</li>
+      <li>hizmetin işleyişini bozacak kod ya da içerik göndermek.</li>
+    </ul>
+
+    <h2>Projelerin</h2>
+    <p>Projelerinin içeriği senindir. Onları yalnız sana hizmet vermek için saklar ve işleriz; ayrıntısı <a href="gizlilik.html">Aydınlatma Metni</a>'nde. Önemli projelerini ayrıca saklamanı öneririz; her proje Excel'e aktarılabilir.</p>
+
+    <h2>Hizmetin değişmesi ve kesintiler</h2>
+    <p>Kesit'i geliştirmeye devam ediyoruz; özellikler, hesap yöntemleri ve arayüz önceden haber vermeden değişebilir. Bakım, arıza ya da sağlayıcılardan kaynaklanan sebeplerle hizmet kesintiye uğrayabilir. Kesit "olduğu gibi" ve "erişilebildiği kadarıyla" sunulur; kesintisiz ya da hatasız çalışacağına dair güvence vermeyiz.</p>
+
+    <h2>Sorumluluğun sınırı</h2>
+    <p>Yürürlükteki hukukun izin verdiği ölçüde; Kesit'in sonuçlarına dayanarak verilen kararlardan, veri kaybından, hizmetin kesilmesinden ve dolaylı zararlardan sorumlu değiliz. Kast ya da ağır ihmalden doğan sorumluluk ile tüketiciyi koruyan emredici hükümler saklıdır.</p>
+
+    <h2>Hesabın kapatılması</h2>
+    <p>Hesabını istediğin zaman Hesabım sayfasından silebilirsin; hesabın, projelerin ve oturumların hemen silinir. Bu şartları ağır biçimde ya da tekrar tekrar çiğnersen hesabını askıya alabilir ya da kapatabiliriz; mümkünse bunu önceden e-postayla bildiririz.</p>
+
+    <h2>Şartların değişmesi</h2>
+    <p>Bu şartları zaman zaman güncelleyebiliriz. Yeni metin bu sayfada yayımlandığı gün yürürlüğe girer ve sayfanın başındaki tarih değişir. Değişiklikten sonra Kesit'i kullanmayı sürdürmen, yeni şartları kabul ettiğin anlamına gelir.</p>
+
+    <h2>Uygulanacak hukuk</h2>
+    <p>Bu şartlara Türkiye Cumhuriyeti hukuku uygulanır.</p>
+
+    <h2>İletişim</h2>
+    <p>Sorun ve önerilerin için: <a href="mailto:destek@kesital.com">destek@kesital.com</a></p>
+  </article>
+</main>
+
+<footer class="alt">
+  <span>Ön boyutlandırma aracıdır; kesin statik hesabın yerine geçmez.</span>
+  <span><a href="gizlilik.html">Aydınlatma Metni</a> · <a href="kosullar.html">Kullanım Şartları</a></span>
+</footer>
+</body>
+</html>

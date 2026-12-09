@@ -151,9 +151,11 @@ if (ana && 'popover' in HTMLElement.prototype) {
   let temaVt = null;
   const yumusak = guncelle => {
     if (!document.startViewTransition || azMi.matches || durum.hareket) return guncelle();
-    const r = kap.querySelector('.tema-dugme').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    d.style.setProperty('--vt-x', `${x}px`); d.style.setProperty('--vt-y', `${y}px`);
-    d.style.setProperty('--vt-r', `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
+    // Konumlar body kutusuna göre (gecis.css kökü değil body'yi yakalar); açık panelin yeri resimde delik kalır
+    const b = document.body.getBoundingClientRect(), r = dugme.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const p = panel.matches(':popover-open') ? panel.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+    const olcu = { x: x - b.left, y: y - b.top, r: Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)), px: p.left - b.left, py: p.top - b.top, pw: p.width, ph: p.height };
+    for (const k in olcu) d.style.setProperty(`--vt-${k}`, `${olcu[k]}px`);
     d.dataset.temaGecis = '';
     const vt = temaVt = document.startViewTransition(guncelle);
     vt.ready.catch(() => {}); // hızlı ardışık seçimde önceki geçiş atlanır; güncelleme yine çalışır

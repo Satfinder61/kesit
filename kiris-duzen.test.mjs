@@ -118,6 +118,17 @@ const r2 = zincirHesap({ ...G0, kirisDuzen: '2+250 / A–B' });
   const { donatiTemizle } = await import('./calisma.js'); d.kirisDonati = { 'A / 2–3': { alt: { n: 4, phi: 16 } }, 'B / 9–10': { alt: { n: 4, phi: 16 } } };
   assert.ok(donatiTemizle(d, hesap(d).sonuc) && Object.keys(d.kirisDonati).join() === 'A / 2–3' && !donatiTemizle(d, hesap(d).sonuc)); }
 
+// Elle kiriş donatısı ara girdide ya da kirişsiz döşemeye gidip dönünce düşmez (c74faac gerilemesi); kitapKur her sonuçta donatiTemizle çağırır
+{ const { yeniDurum, hesap, girdiYaz, ozelDegistir, donatiTemizle } = await import('./calisma.js');
+  const kur = () => { const d = yeniDurum(), r = hesap(d).sonuc, e = r.kirisler.find(x => x.aks === 'A / 3–4');
+    assert.equal(ozelDegistir(d, r, 'kiris', e.ad, 'ust', '3φ16'), null); return d; };
+  const adim = (d, k, v, kesin) => { girdiYaz(d, k, v, kesin); const r = hesap(d).sonuc; if (r) donatiTemizle(d, r); };
+  let d = kur(); adim(d, 'ax', '400 500 ', false); adim(d, 'ax', '400 500 450', true); // yazarken son aralık bir an yok
+  assert.deepEqual(d.kirisDonati['A / 3–4']?.ust, { n: 3, phi: 16 }, 'ara girdi');
+  d = kur(); adim(d, 'dosemeTuru', 'kirissiz', true); adim(d, 'dosemeTuru', 'plak', true);
+  assert.deepEqual(d.kirisDonati['A / 3–4']?.ust, { n: 3, phi: 16 }, 'kirişsiz ↔ plak');
+  adim(d, 'ax', '400 500', true); assert.deepEqual(d.kirisDonati, {}, 'kesinleşen girdide planda kalmayan kirişin kaydı yine düşer'); }
+
 // Elle kiriş etriyesi (Enine φ/orta/sarılma): seyrekse uygun değil ama kesit büyümez; yeterse sağlanır; boyuna elle donatıdan bağımsız; kayıt ve Excel
 { const { yeniDurum, hesap, ozelDegistir, durumMetni, durumYukle } = await import('./calisma.js'), d = yeniDurum(), r0 = hesap(d).sonuc;
   const k0 = r0.kirisler.find(e => e.aks === 'A / 2–3'), deg = v => ozelDegistir(d, hesap(d).sonuc, 'kiris', k0.ad, 'enine', v), bul = () => hesap(d).sonuc.kirisler.find(x => x.aks === 'A / 2–3');

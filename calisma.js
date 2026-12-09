@@ -110,7 +110,7 @@ export function durumYukle(depo = globalThis.localStorage, temizle = true) {
   const dz = k?.dosemeOzel, dt = sec(dz, SINIR.doseme);
   if (dt && TUR_AD[dz.tur] && !(dt.h != null && dt.t != null && dt.t >= dt.h)) d.dosemeOzel = { tur: dz.tur, ...dt };
   d.radyeOzel = sec(k?.radyeOzel, SINIR.radye) ?? {};
-  if (temizle) ozelTemizle(d); // başka sekmeden gelen yarım yazılmış girdi elle değerleri sildirmesin
+  if (temizle) ozelTemizle(d); else d.gecici = true; // başka sekmeden gelen yarım yazılmış girdi elle değerleri sildirmesin (donatiTemizle de)
   return d;
 }
 // Eski kayıttaki sayı listesini cm'ye çevirir; okunamayan metin olduğu gibi kalır (hata iletisi gösterilir)
@@ -230,6 +230,7 @@ export function kirisDuzenDegistir(d, f, tasi = null, { kat = null, yalniz = fal
 export function girdiYaz(d, k, v, kesin = true) {
   const ek = new Set();
   if (k === 'duvar' || k === 'tutulu') d[k] = !!v; else d.form[k] = String(v);
+  d.gecici = !kesin; // yazılırken (input) ara değerin sonucu elle kiriş donatısını düşürmesin (donatiTemizle)
   if (k === 'kullanim') { const q = KULLANIM[v]?.q; if (q != null && d.form.q !== tr(q)) { d.form.q = tr(q); ek.add('q'); } } // q Çizelge 7 değeriyle dolar, elle değiştirilebilir
   if (kesin) {
     if (k === 'perdeler' || k === 'subasman') {
@@ -535,9 +536,12 @@ export function katGorunumu(r, secili) {
     perdeler: kat.perdeler ?? [], seritler: kat.seritler ?? [], zimbD: kat.zimbD ?? [], h: kat.h ?? kat.dosemeler[0]?.h };
 }
 
-// Planda kalmayan kirişin (kolon ya da kiriş düzeni değişince adı değişen) elle donatısı düşer; yalnız geçerli, güncel sonuçla çağrılır
+// Planda kalmayan kirişin (kolon ya da kiriş düzeni değişince adı değişen) elle donatısı düşer; yalnız geçerli, güncel sonuçla çağrılır.
+// Yarım yazılmış girdide (d.gecici) ve kirişsiz döşemede (hiç kiriş yok) düşmez: girdi tamamlanınca ya da tür geri alınınca kayıt yine geçerli.
 export function donatiTemizle(d, r) {
+  if (d.gecici) return false;
   const var_ = new Set([...(r.katlar ?? [r]).flatMap(k => k.kirisler ?? []), ...(r.kirisler ?? [])].map(e => e.aks));
+  if (!var_.size) return false;
   const sil = Object.keys(d.kirisDonati).filter(a => !var_.has(a)); for (const a of sil) delete d.kirisDonati[a];
   return sil.length > 0;
 }
@@ -686,7 +690,8 @@ export function kitapKur(el, { yenile, secildi = () => {}, katDegisti = () => {}
     else if (zorla || !isci.iste(g, anahtar)) { isci.birak(); k.tumSonuc = metrajli(zincirHesap(g), g); k.anahtar = anahtar; }
     k.hesapta = anahtar !== k.anahtar; // işçi hesaplıyor: önceki sonuç görünür
     if (!k.hesapta) yazilan.clear();
-    if (!k.hesapta && k.tumSonuc && donatiTemizle(k.d, k.tumSonuc)) k.anahtar = JSON.stringify(girdiOku(k.d)); // sonuç değişmez
+    const a = document.activeElement, yaziyor = el.sayfa.contains(a) && a.dataset.k === 'v' && a.tagName === 'INPUT' && a.type !== 'checkbox'; // Girdiler hücresi: yeniden çizim (innerHTML) Chrome'da change verip yarım değeri kesinleştirir; elle donatı o an düşmesin
+    if (!k.hesapta && k.tumSonuc && !yaziyor && donatiTemizle(k.d, k.tumSonuc)) k.anahtar = JSON.stringify(girdiOku(k.d)); // sonuç değişmez
     const katlar = k.tumSonuc?.katlar ?? []; if (katlar.length && !katlar.some(x => x.kat === k.kat)) k.kat = katlar[0].kat;
     k.sonuc = katGorunumu(k.tumSonuc, k.kat); katAlan.hidden = !katlar.length;
     boySifirla.hidden = !k.hata.perdeBoyOzel;

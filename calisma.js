@@ -327,7 +327,10 @@ export function ozelDegistir(d, r, tip, ad, k, metin) {
   const yaz = (o, x) => { if (bos) delete o[x]; else o[x] = v; return o; };
   if (tip === 'kolon') {
     if (bos) delete d.ozel[ad];
-    else { const c = r.kolonlar.find(x => x.ad === ad); d.ozel[ad] = { b: c.b, h: c.h, ...d.ozel[ad], [k]: v }; }
+    else { // yazılmayan boyut: katlı görünümde en büyük kat kesitinden (elle boyut bütün katlarda; üst katın küçük kesiti alt katlara inmesin)
+      const cs = (r.katlar?.length ? r.katlar : [r]).map(x => x.kolonlar.find(c => c.ad === ad)).filter(Boolean);
+      d.ozel[ad] = { b: Math.max(...cs.map(c => c.b)), h: Math.max(...cs.map(c => c.h)), ...d.ozel[ad], [k]: v };
+    }
   } else if (tip === 'kiris' && dv) { // kirişin açıklıkları (ızgarada birleşik kiriş birden çok açıklık), bütün katlarda
     const e = r.kirisler.find(x => x.ad === ad), hat = r.ag.hatlar[e.hat];
     for (let i = e.k; i <= (e.k1 ?? e.k); i++) yaz(d.kirisDuvar, hat.kirisler[i].aks);

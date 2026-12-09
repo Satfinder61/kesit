@@ -269,5 +269,13 @@ assert.equal(ozelDegistir(dq, rq, 'kiris', 'K1', 'duvar', '2'), null);
 assert.ok(hesap(dq).sonuc.katlar.every(k => k.kirisler.find(e => e.ad === 'K1').duvar === 2), 'bütün katlarda');
 assert.equal(ozelDegistir(dq, rq, 'kiris', 'K1', 'h', '60'), null); assert.equal(ozelDegistir(dq, rq, 'kolon', rq.kolonlar[0].ad, 'b', '45'), null);
 { const r = hesap(dq).sonuc; assert.ok(r.katlar.every(k => k.kirisler.find(e => e.ad === 'K1').h === 600 && k.kolonlar.find(c => c.ad === rq.kolonlar[0].ad).b === 450), 'elle b/h bütün katlarda'); }
+{ // üst katta yalnız b yazılınca h üst katın küçük kesitinden bütün katlara inmez (f462b0a gerilemesi): yazılmayan boyut en büyük kattan
+  const dk = yeniDurum(); dk.form.kat = '5'; dk.form.katYukseklikleri = '300 300 300 300 300';
+  const r0 = hesap(dk).sonuc, ad = r0.katlar[0].kolonlar[0].ad, hMax = Math.max(...r0.katlar.map(k => k.kolonlar.find(c => c.ad === ad).h));
+  assert.ok(r0.katlar[4].kolonlar.find(c => c.ad === ad).h < hMax, 'örnek: üst kat kolonu alt kattan küçük');
+  assert.equal(ozelDegistir(dk, katGorunumu(r0, 5), 'kolon', ad, 'b', '50'), null);
+  assert.deepEqual(dk.ozel[ad], { b: 500, h: hMax });
+  assert.ok(hesap(dk).sonuc.katlar.every(k => k.kolonlar.find(c => c.ad === ad).h === hMax), 'h en büyük kat kesitinde');
+}
 dq.form.katHareketli = '2'; assert.match(hesap(dq).hata.katHareketli, /Her kat için/);
 console.log('calisma: tüm kontroller geçti');

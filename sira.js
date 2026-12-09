@@ -224,12 +224,6 @@ function planCiz() {
     if (adim === 'kiris') h += hat.yon === 'x' ? `<text class="alt-etiket" x="${cx}" y="${cy - bw / 2 - 4}" text-anchor="middle">${k.ad} ${cm(k.b)}×${cm(k.h)}</text>`
       : `<text class="alt-etiket" x="${cx + bw / 2 + 10}" y="${cy}" text-anchor="middle" transform="rotate(-90 ${cx + bw / 2 + 10} ${cy})">${k.ad} ${cm(k.b)}×${cm(k.h)}</text>`;
   }
-  // Kaldırılan kirişler (kiriş düzeni): kesikli boş dikdörtgen; Kiriş ekle/kaldır kipinde tıklanınca geri konur
-  if (adim !== 'temel') for (const a of ag.kirisDuzen?.sil ?? []) {
-    const o = aciklikOku(a), bw = mm(250), [cx, cy, w, hh] = o.yon === 'x' ? [(X(ag.xs[o.k]) + X(ag.xs[o.k + 1])) / 2, Y(ag.ys[o.no]), (ag.xs[o.k + 1] - ag.xs[o.k]) * s, bw]
-      : [X(ag.xs[o.no]), (Y(ag.ys[o.k]) + Y(ag.ys[o.k + 1])) / 2, bw, (ag.ys[o.k + 1] - ag.ys[o.k]) * s];
-    h += `<rect class="kiris-sil" data-kd-sil="${a}" ${r(cx, cy, w, hh)}><title>${a}: kiriş kaldırıldı (${sonuc.katlar?.some(k => k.ag) ? `${sonuc.aktifKat}. kat` : 'bütün katlarda'})</title></rect>`;
-  }
   // Döşeme boşlukları (asansör, şaft): çarpı işaretli kesikli dikdörtgen; merdiven: uzun doğrultuda basamak çizgileri.
   // Kipte tıklama: boşluk → merdiven → döşeme
   if (adim !== 'temel') for (const b of [...(ag.bosluklar ?? []), ...(ag.merdivenler ?? [])]) {
@@ -239,6 +233,13 @@ function planCiz() {
       : `<line x1="${x0}" y1="${y1}" x2="${x1}" y2="${y0}"/><line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"/>`;
     h += `<g class="bosluk${mer ? ' merdiven' : ''}" data-kd-bos="${b.aks}"${mer ? ' data-mer' : ''}><rect x="${x0}" y="${y1}" width="${Math.max(0, x1 - x0)}" height="${Math.max(0, y0 - y1)}"/>${cz}` +
       `<text class="alt-etiket" x="${(x0 + x1) / 2}" y="${(y0 + y1) / 2 - 4}" text-anchor="middle">${mer ? 'Merdiven' : 'Boşluk'}</text><title>${b.aks}: ${mer ? 'merdiven, yükü kısa kenar kirişlerine' : 'döşeme boşluğu'} (bütün katlarda)</title></g>`;
+  }
+  // Kaldırılan kirişler (kiriş düzeni): kesikli boş dikdörtgen; Kiriş ekle/kaldır kipinde tıklanınca geri konur.
+  // Boşluktan sonra çizilir: boşluk/merdiven gözündeki kaldırılmış kiriş de tıklanabilsin
+  if (adim !== 'temel') for (const a of ag.kirisDuzen?.sil ?? []) {
+    const o = aciklikOku(a), bw = mm(250), [cx, cy, w, hh] = o.yon === 'x' ? [(X(ag.xs[o.k]) + X(ag.xs[o.k + 1])) / 2, Y(ag.ys[o.no]), (ag.xs[o.k + 1] - ag.xs[o.k]) * s, bw]
+      : [X(ag.xs[o.no]), (Y(ag.ys[o.k]) + Y(ag.ys[o.k + 1])) / 2, bw, (ag.ys[o.k + 1] - ag.ys[o.k]) * s];
+    h += `<rect class="kiris-sil" data-kd-sil="${a}" ${r(cx, cy, w, hh)}><title>${a}: kiriş kaldırıldı (${sonuc.katlar?.some(k => k.ag) ? `${sonuc.aktifKat}. kat` : 'bütün katlarda'})</title></rect>`;
   }
   // Perdeler: aks boyunca gerçek toplam uzunlukta taralı dikdörtgen; Perde satırına (P), temelde radye perde satırına (RP) bağlanır
   h += '<defs>' + ['tarama', 'tarama-k'].map(id => `<pattern id="${id}" class="tarama${id.endsWith('k') ? ' k' : ''}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5"/><line x1="0" y1="0" x2="0" y2="5"/></pattern>`).join('') + '</defs>';
@@ -319,6 +320,7 @@ function sayfaSec(ad, sec = null) {
   if (sayfa.contains(document.activeElement)) document.activeElement.blur();
   const sf = SAYFALAR.find(s => s.ad === ad), sira = s => SAYFALAR.findIndex(x => x.ad === s), yeni = sf.adim ?? adim;
   const tur = ad === K.sayfaAd ? null : yeni === adim ? 'sekme' : 'adim', yon = sira(ad) > sira(K.sayfaAd) ? 'ileri' : 'geri';
+  if (yeni !== adim) kirisMod = false; // kiriş kipi (Kiriş: ekle/kaldır, Döşeme: boşluk) adımlar arasında taşınmaz
   K.sayfaAd = ad; K.secili = sec; adim = yeni; // durum hemen; çizim geçiş içinde (bekleyen geçiş de son durumu çizer)
   const guncelle = () => { adimCiz(); ciz(); K.satiraKaydir(); };
   gecis?.skipTransition();

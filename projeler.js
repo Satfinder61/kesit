@@ -162,7 +162,7 @@ function kur(yer, depo = localStorage) {
       <div class="proje-bas"><h2 id="proje-baslik">Projeler</h2><button type="button" class="proje-k proje-yeni-ac">Yeni proje</button></div>
       <form class="proje-yeni" hidden><input name="ad" maxlength="80" placeholder="Proje adı" aria-label="Yeni projenin adı" autocomplete="off" required><button class="proje-k ana">Oluştur</button></form>
       <ul class="proje-liste"></ul>
-      <div class="proje-hesap"><p role="status"></p><button type="button" class="proje-k proje-giris" hidden></button></div>
+      <div class="proje-hesap"><p role="status"></p><div class="proje-hesap-k"><a class="proje-k proje-hesabim" href="hesabim.html" hidden>Hesabım</a><button type="button" class="proje-k proje-giris" hidden></button></div></div>
     </div>`;
   const $ = s => yer.querySelector(s), dugme = $('.proje-dugme'), panel = $('.proje-panel'), listeEl = $('.proje-liste'), yeniForm = $('.proje-yeni');
   let hesap = 'bekle', ad = '', zaman0 = 0, gonderZaman = 0, duzenlenen = null;
@@ -192,6 +192,7 @@ function kur(yer, depo = localStorage) {
       : hesap === 'baglanti' ? (girisli() ? 'Bağlantı yok. Çalışmaya devam et, değişiklikler bağlanınca gönderilir.' : 'Sunucuya ulaşılamadı. Projeler bu tarayıcıda saklanıyor.')
       : hesap === 'bekle' ? 'Hesap denetleniyor…' : 'Projeler bu tarayıcıda saklanır.';
     g.hidden = hesap !== 'giris' && hesap !== 'cikis'; g.textContent = hesap === 'giris' ? 'Çıkış' : 'Giriş yap';
+    $('.proje-hesabim').hidden = hesap !== 'giris';
     if (duzenlenen && !yaziliyor) { const i = listeEl.querySelector('.proje-adform input'); i.focus(); i.select(); }
   }
   const yenidenYukle = () => { clearTimeout(gonderZaman); gonderZaman = 0; location.reload(); }; // proje değişince sayfa temiz açılsın (seçim, geri al, 3B); bekleyen gönderim yeni açılışta
